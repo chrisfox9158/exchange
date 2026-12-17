@@ -28,7 +28,14 @@ function blackflameIpo(): GameState {
   s.lots['LOT:BKFL-E-1']!.owner = 'a';
   s.current = 1; // b's turn
   const landed = landOn(s, 'LOT:BKFL-S-1');
-  return apply(landed, { type: 'buyLot', player: 'b' }).state;
+  const triggered = apply(landed, { type: 'buyLot', player: 'b' }).state;
+  // Every owner sells their land in for founder shares.
+  return run(
+    triggered,
+    { type: 'founderChoice', player: 'a', lotId: 'LOT:BKFL-W-1', join: true },
+    { type: 'founderChoice', player: 'a', lotId: 'LOT:BKFL-E-1', join: true },
+    { type: 'founderChoice', player: 'b', lotId: 'LOT:BKFL-S-1', join: true },
+  );
 }
 
 describe('IPOs', () => {
@@ -41,6 +48,23 @@ describe('IPOs', () => {
     for (const id of ['LOT:BKFL-W-1', 'LOT:BKFL-E-1', 'LOT:BKFL-S-1']) {
       expect(s.lots[id]).toEqual({ owner: null, company: 'BKFL' });
     }
+  });
+
+  it('asks district owners first, and lets them keep their land', () => {
+    const s = createGame(PLAYERS, 1, FIXED);
+    s.lots['LOT:BKFL-W-1']!.owner = 'a';
+    s.lots['LOT:BKFL-E-1']!.owner = 'a';
+    s.current = 1;
+    let t = apply(landOn(s, 'LOT:BKFL-S-1'), { type: 'buyLot', player: 'b' }).state;
+    expect(t.phase).toMatchObject({ kind: 'founders', ticker: 'BKFL' });
+    expect(t.companies.BKFL.status).toBe('dormant');
+    t = run(t, { type: 'founderChoice', player: 'a', lotId: 'LOT:BKFL-W-1', join: true }, { type: 'closeFounders' });
+    expect(t.companies.BKFL.status).toBe('active');
+    expect(t.companies.BKFL.holdings).toEqual({ a: 10 });
+    expect(t.lots['LOT:BKFL-W-1']!.company).toBe('BKFL');
+    expect(t.lots['LOT:BKFL-E-1']!.owner).toBe('a'); // no answer means keep
+    expect(t.lots['LOT:BKFL-S-1']!.owner).toBe('b');
+    expect(t.phase.kind).toBe('auction');
   });
 
   it('keeps 30 shares as the public float and auctions two blocks of 10', () => {

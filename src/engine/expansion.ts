@@ -4,7 +4,7 @@
 import { getSquare, type LotSquare } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
-import { checkIpo, issueShares, lotPrice, sectorsOf, sharePrice, type Ctx } from './market';
+import { checkIpo, issueShares, lotPrice, sectorsOf, sharePrice, sharesForLot, type Ctx } from './market';
 import type { GameState } from './state';
 
 /** The company that currently controls an HQ: its own, or whoever took it over. */
@@ -107,28 +107,20 @@ export function acquireLot(ctx: Ctx, ticker: Ticker, lotId: string, cost: number
  */
 export function settle(ctx: Ctx, ticker: Ticker, lotId: string) {
   checkIpo(ctx, lotId);
-  for (let guard = 0; guard < 100; guard++) {
-    if (!absorbShareholderLots(ctx, ticker) && !takeOverReachedRivals(ctx, ticker)) return;
-  }
+  for (let guard = 0; guard < 100; guard++) if (!takeOverReachedRivals(ctx, ticker)) return;
 }
 
-/** Private lots on the frontier that belong to the company's own shareholders join it for shares. */
-function absorbShareholderLots(ctx: Ctx, ticker: Ticker): boolean {
+/** A shareholder chose to sell their own lot into the company: it joins for shares worth its price. */
+export function joinLot(ctx: Ctx, ticker: Ticker, lotId: string) {
   const { state, events } = ctx;
-  const c = state.companies[ticker];
-  let any = false;
-  for (const [lotId, ls] of Object.entries(state.lots)) {
-    if (!ls.owner || (c.holdings[ls.owner] ?? 0) === 0) continue;
-    if (!isFrontier(state, lotId, ticker)) continue;
-    const owner = ls.owner;
-    const shares = Math.max(1, Math.round(lotPrice(state, lotId) / Math.max(1, sharePrice(state, ticker))));
-    issueShares(state, ticker, owner, shares);
-    ls.owner = null;
-    ls.company = ticker;
-    events.push({ kind: 'lot-absorbed', ticker, lotId, player: owner, shares });
-    any = true;
-  }
-  return any;
+  const ls = state.lots[lotId]!;
+  const owner = ls.owner!;
+  const shares = sharesForLot(state, ticker, lotId);
+  issueShares(state, ticker, owner, shares);
+  ls.owner = null;
+  ls.company = ticker;
+  events.push({ kind: 'lot-absorbed', ticker, lotId, player: owner, shares });
+  settle(ctx, ticker, lotId);
 }
 
 /** A company holding the lot next to a rival's HQ has finished the siege: the rival is absorbed outright. */

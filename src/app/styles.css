@@ -2093,23 +2093,41 @@ select {
   opacity: 0.7;
 }
 
+.lawn {
+  fill: #d0e4cc;
+}
+
 .park-path {
   fill: none;
-  stroke: #cfe1cc;
-  stroke-width: 14;
+  stroke: #e6eedd;
+  stroke-width: 11;
   stroke-linecap: round;
 }
 
+.pond-edge {
+  fill: #e6eedd;
+}
+
 .pond {
-  fill: #c2dbd6;
+  fill: #b8d7d4;
+}
+
+.ripple {
+  fill: none;
+  stroke: #d3e8e5;
+  stroke-width: 2;
+}
+
+.tree-shade {
+  fill: #b3cfaf;
 }
 
 .tree {
-  fill: #bdd6ba;
+  fill: #a9cba4;
 }
 
 .tree-light {
-  fill: #cce2c9;
+  fill: #bedbb9;
 }
 
 .holding-ring {
@@ -2204,4 +2222,42 @@ select {
 
 .local .alert-modal {
   position: absolute;
+}
+
+.founder-lot {
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--board-edge);
+}
+
+.founder-lot small {
+  color: var(--ink-soft);
+}
+
+.founder-status {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.founder-status li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.founder-status b {
+  margin-left: auto;
+}
+
+.founder-status .pending {
+  color: var(--mint-dim);
+  font-weight: 600;
+}
+
+.founder-status .up {
+  color: var(--up);
 }

@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { EXCHANGE_ID, getSquare, isOnExchange } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
-import { lotPrice, sharePrice } from '../../engine/market';
+import { companyInfo, exchangeIncomeFor, lotPrice, sharePrice } from '../../engine/market';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
 import { Alerts, MarketView, PaceCard, route } from './Extras';
+import { listOf } from '../narrate';
 import { Co } from '../Rich';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
@@ -220,6 +221,70 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
             <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
           </div>
         </Card>
+      );
+    }
+
+    case 'founders': {
+      const mine = ph.offers.filter((o) => o.owner === me && ph.answers[o.lotId] === undefined);
+      const c = state.companies[ph.ticker];
+      const base = c.baseValue ?? state.config.baseValuation[companyInfo(ph.ticker).tier];
+      const per = state.config.founderSharesPerLot;
+      if (mine.length === 0) {
+        const waiting = [...new Set(ph.offers.filter((o) => ph.answers[o.lotId] === undefined).map((o) => name(o.owner)))];
+        return <Waiting text={`${listOf(waiting)} ${waiting.length === 1 ? 'is' : 'are'} deciding whether to sell land into ${companyInfo(ph.ticker).name} before it goes public.`} />;
+      }
+      return (
+        <section className="card">
+          <h3>
+            <Co t={ph.ticker} on="light" /> is going public
+          </h3>
+          <p>
+            You own land in its district. Sell a lot in and you get {per} founder shares ({Math.round((per / state.config.ipoShares) * 100)}% of the company) and the lot becomes company land. Keep it and it stays yours: you collect its toll, and you can sell it in later.
+            {seconds !== null && <> Decide in {seconds}s, or you keep it.</>}
+          </p>
+          {mine.map((o) => {
+            const list = lotPrice(state, o.lotId);
+            const worth = ((base + list) / state.config.ipoShares) * per;
+            return (
+              <div key={o.lotId} className="founder-lot">
+                <div>
+                  <b>{getSquare(BOARD, o.lotId).name}</b>
+                  <small>
+                    {' '}
+                    List {money(list)}. {per} shares would be worth about {money(worth)} at launch.
+                  </small>
+                </div>
+                <div className="row">
+                  <button className="primary" onClick={() => act({ type: 'founderChoice', player: me, lotId: o.lotId, join: true })}>
+                    Sell in for {per} shares
+                  </button>
+                  <button onClick={() => act({ type: 'founderChoice', player: me, lotId: o.lotId, join: false })}>Keep it</button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      );
+    }
+
+    case 'join-offer': {
+      const lot = getSquare(BOARD, ph.lotId).name;
+      if (ph.owner !== me) return <Waiting text={`${name(ph.owner)} is deciding whether to sell ${lot} into ${companyInfo(ph.ticker).name}.`} />;
+      const per = sharePrice(state, ph.ticker);
+      return (
+        <section className="card">
+          <h3>Sell {lot} into <Co t={ph.ticker} on="light" />?</h3>
+          <p>
+            It sits on the company's frontier. Sell it in for {ph.shares} new shares (about {money(ph.shares * per)}), and it becomes company land.
+            {ph.lander !== me ? ` Keep it and ${name(ph.lander)} pays you the toll.` : ' Or keep it.'}
+          </p>
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'respondJoin', player: me, join: true })}>
+              Sell in for {ph.shares} shares
+            </button>
+            <button onClick={() => act({ type: 'respondJoin', player: me, join: false })}>Keep it</button>
+          </div>
+        </section>
       );
     }
 
@@ -579,7 +644,7 @@ function Holdings({ state, me }: { state: GameState; me: string }) {
 
 function describeSquare(state: GameState, id: string, me: string, path: string[] = []): React.ReactNode {
   const sq = getSquare(BOARD, id);
-  const passes = path.includes(EXCHANGE_ID) && id !== EXCHANGE_ID ? ` Passes the Exchange: +${money(state.config.exchangeIncome)}.` : '';
+  const passes = path.includes(EXCHANGE_ID) && id !== EXCHANGE_ID ? ` Passes the Exchange: +${money(exchangeIncomeFor(state))}.` : '';
   const toll = tollFor(state, id, me);
   const tollText = toll ? (
     <span className="toll-text">
@@ -595,7 +660,7 @@ function describeSquare(state: GameState, id: string, me: string, path: string[]
     else if (l.owner) base = <>Owned by {state.players[l.owner]!.name}.{tollText}</>;
     else base = `Open, for sale at ${money(lotPrice(state, id))}.`;
   } else if (sq.kind === 'special') base = sq.deck === 'newsflash' ? 'Draw a Newsflash!' : 'Draw The Daily Report.';
-  else if (sq.kind === 'exchange') base = `The Exchange: trade and make deals. Pays ${money(state.config.exchangeIncome)} for landing here.`;
+  else if (sq.kind === 'exchange') base = `The Exchange: trade and make deals. Pays ${money(exchangeIncomeFor(state))} for landing here or passing through.`;
   else if (sq.kind === 'zone') base = 'The Exchange: trade and make deals.';
   else if (sq.kind === 'hq') base = <>{<Co t={sq.company} on="light" />} HQ.{tollText}</>;
   return (

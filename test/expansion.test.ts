@@ -78,14 +78,26 @@ describe('expanding onto open lots', () => {
 });
 
 describe('holdouts and shareholders in the path', () => {
-  it('folds a shareholder’s private lot into the company for shares', () => {
+  it('lets a shareholder sell their own frontier lot into the company for shares', () => {
     let s = game();
     activate(s, 'MRDN', { a: 30, c: 10 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2']);
     s.lots['LOT:MRDN-E-3']!.owner = 'c';
-    s = landOn(s, 'a', 'LOT:MRDN-S-1');
-    s = run(s, { type: 'companyDecision', player: 'a', accept: true });
+    s = landOn(s, 'a', 'LOT:MRDN-E-3');
+    expect(s.phase).toMatchObject({ kind: 'join-offer', owner: 'c', lander: 'a' });
+    s = run(s, { type: 'respondJoin', player: 'c', join: true });
     expect(s.lots['LOT:MRDN-E-3']).toEqual({ owner: null, company: 'MRDN' });
     expect(s.companies.MRDN.holdings.c).toBeGreaterThan(10);
+  });
+
+  it('lets that shareholder keep the lot, and the lander pays the toll', () => {
+    let s = game();
+    activate(s, 'MRDN', { a: 30, c: 10 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2']);
+    s.lots['LOT:MRDN-E-3']!.owner = 'c';
+    s = landOn(s, 'a', 'LOT:MRDN-E-3');
+    const before = s.players.a!.cash;
+    s = run(s, { type: 'respondJoin', player: 'c', join: false });
+    expect(s.lots['LOT:MRDN-E-3']!.owner).toBe('c');
+    expect(s.players.a!.cash).toBeLessThan(before);
   });
 
   it('runs offer, rejection, and the 3× buyout the holdout can’t refuse', () => {

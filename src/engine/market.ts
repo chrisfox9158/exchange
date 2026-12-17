@@ -188,17 +188,28 @@ export function ipoTriggerFor(state: GameState, ticker: Ticker): number {
   return state.companies[ticker].ipoTrigger ?? state.config.ipoTriggerLots;
 }
 
-/** Takes a dormant company public now: founders' lots become shares, and the auction opens. */
+/**
+ * A dormant company's IPO is triggered. Owners of its district lots first choose whether to sell
+ * their land into it for founder shares; with nobody to ask, it launches straight away.
+ */
 export function startIpo(ctx: Ctx, ticker: Ticker) {
   const { state, events } = ctx;
-  const c = state.companies[ticker];
-  const district = lotsInDistrict(BOARD, ticker);
+  const offers = lotsInDistrict(BOARD, ticker)
+    .filter((l) => state.lots[l.id]!.owner !== null && !state.players[state.lots[l.id]!.owner!]!.out)
+    .map((l) => ({ lotId: l.id, owner: state.lots[l.id]!.owner! }));
+  if (offers.length === 0) return launchIpo(ctx, ticker, []);
+  state.phase = { kind: 'founders', ticker, offers, answers: {} };
+  events.push({ kind: 'ipo-founders', ticker, offers });
+}
 
-  // Founders: each privately owned district lot converts into shares and becomes company land.
+/** Takes the company public: the lots offered in become company land and founder shares, and the auction opens. */
+export function launchIpo(ctx: Ctx, ticker: Ticker, joined: string[]) {
+  const { state, events } = ctx;
+  const c = state.companies[ticker];
   const cfg = state.config;
   const founders: Record<string, number> = {};
-  for (const l of district) {
-    const ls = state.lots[l.id]!;
+  for (const lotId of joined) {
+    const ls = state.lots[lotId]!;
     if (ls.owner === null) continue;
     founders[ls.owner] = (founders[ls.owner] ?? 0) + cfg.founderSharesPerLot;
     ls.owner = null;
@@ -229,7 +240,21 @@ export function startIpo(ctx: Ctx, ticker: Ticker) {
     const item = { kind: 'ipo' as const, ticker, shares: cfg.ipoBlockSize, blocksLeft: blocks };
     state.phase = { kind: 'auction', item, highBid: 0, highBidder: null, opening: openingBid(state, item) };
     events.push({ kind: 'auction-opened', item });
-  }
+  } else state.phase = { kind: 'end-turn' };
+}
+
+/** What landing on or passing the Exchange pays this round: more early on, tapering off. */
+export function exchangeIncomeFor(state: GameState): number {
+  const { exchangeIncome: late, exchangeIncomeEarly: early, exchangeTaper: [a, b] } = state.config;
+  if (early === undefined || state.round <= a) return early ?? late;
+  if (state.round >= b) return late;
+  const t = (state.round - a) / (b - a);
+  return Math.round((early + (late - early) * t) / 5) * 5;
+}
+
+/** Founder or join shares a lot is worth to a company: its price in shares, at least one. */
+export function sharesForLot(state: GameState, ticker: Ticker, lotId: string): number {
+  return Math.max(1, Math.round(lotPrice(state, lotId) / Math.max(1, sharePrice(state, ticker))));
 }
 
 /** The lowest first bid for an auction, rounded to the bid step. */

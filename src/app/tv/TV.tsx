@@ -131,6 +131,13 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
           </>
         );
         break;
+      case 'join-offer':
+        doing = (
+          <>
+            <b>{name(ph.owner)}</b> is deciding: sell {getSquare(BOARD, ph.lotId).name} into <Co t={ph.ticker} /> for {ph.shares} shares, or keep it?
+          </>
+        );
+        break;
       case 'end-turn':
         doing = current.inHolding ? <>Sitting out in the holding square.</> : <>Trading, making deals, or ending the turn.</>;
         break;
@@ -155,6 +162,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       {doing && <p className="stage-doing">{doing}</p>}
       {settled && (ph.kind === 'auction' || ph.kind === 'fire-sale') && <AuctionPanel state={state} clock={clock} now={now} />}
       {settled && ph.kind === 'vote' && <VotePanel state={state} clock={clock} now={now} />}
+      {settled && ph.kind === 'founders' && <FoundersPanel state={state} clock={clock} now={now} />}
       {outcome && (
         <p className="stage-outcome" key={outcome.id}>
           <Rich text={outcome.text} />
@@ -249,6 +257,32 @@ function AuctionPanel({ state, clock, now }: { state: GameState; clock: HostSnap
         )}
       </div>
       <Countdown clock={clock} now={now} label="Going once, going twice" />
+    </div>
+  );
+}
+
+function FoundersPanel({ state, clock, now }: { state: GameState; clock: HostSnapshot['clock']; now: number }) {
+  const ph = state.phase;
+  if (ph.kind !== 'founders') return null;
+  return (
+    <div className="panel">
+      <div className="panel-title">
+        <Co t={ph.ticker} /> is going public
+      </div>
+      <div className="panel-sub">Landowners in its district decide on their phones: sell a lot in for {state.config.founderSharesPerLot} founder shares, or keep it.</div>
+      <ul className="founder-status">
+        {ph.offers.map((o) => {
+          const a = ph.answers[o.lotId];
+          return (
+            <li key={o.lotId}>
+              <PieceBadge piece={pieceFor(state, o.owner)} size={26} />
+              <span>{getSquare(BOARD, o.lotId).name}</span>
+              <b className={a === undefined ? 'pending' : a ? 'up' : ''}>{a === undefined ? 'Deciding…' : a ? 'Sells in' : 'Keeps it'}</b>
+            </li>
+          );
+        })}
+      </ul>
+      <Countdown clock={clock} now={now} label="Deciding" />
     </div>
   );
 }

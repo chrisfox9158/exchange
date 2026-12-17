@@ -7,8 +7,12 @@ export type Stage = 'startup' | 'corporation' | 'conglomerate';
 
 export interface Config {
   startingCash: number;
-  /** Paid each time a token lands on or passes through the Exchange center tile. */
+  /** Paid each time a token lands on or passes through the Exchange center tile, once the game is under way. */
   exchangeIncome: number;
+  /** The bigger stipend paid in the opening rounds, tapering to exchangeIncome. */
+  exchangeIncomeEarly: number;
+  /** Full early stipend through the first round here; down to the regular amount by the second. */
+  exchangeTaper: [number, number];
   /** List price of a lot by its price tier (1 next to the HQ, 3 at the front line). */
   lotPrice: Record<PriceTier, number>;
   /** Edge districts are pricier, matching their busier streets. */
@@ -74,6 +78,8 @@ export interface Config {
 export const DEFAULT_CONFIG: Config = {
   startingCash: 1500,
   exchangeIncome: 50,
+  exchangeIncomeEarly: 100,
+  exchangeTaper: [4, 10],
   lotPrice: { 1: 100, 2: 140, 3: 180 },
   edgeDistrictMultiplier: 1.2,
   tollRate: 0.2,

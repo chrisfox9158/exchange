@@ -35,7 +35,10 @@ export function whoActs(state: GameState): string | null {
     case 'buyout-force':
       return ph.ceo;
     case 'buyout-offer':
+    case 'join-offer':
       return ph.owner;
+    case 'founders':
+      return ph.offers.find((o) => ph.answers[o.lotId] === undefined)?.owner ?? null;
     case 'game-over':
       return null;
     case 'auction':

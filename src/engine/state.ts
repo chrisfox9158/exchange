@@ -135,6 +135,13 @@ export type Phase =
   | { kind: 'buyout-offer'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
   /** The owner said no: the CEO pays 3× market, which can't be refused, or walks away for now. */
   | { kind: 'buyout-force'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
+  /**
+   * A company is about to go public. Owners of its district lots each choose: sell the lot into
+   * the company for founder shares, or keep it. Unanswered when the clock runs out means keep.
+   */
+  | { kind: 'founders'; ticker: Ticker; offers: { lotId: string; owner: string }[]; answers: Record<string, boolean> }
+  /** A shareholder's own lot sits on their company's frontier: the owner decides whether it joins for shares. */
+  | { kind: 'join-offer'; ticker: Ticker; lotId: string; owner: string; lander: string; shares: number }
   | { kind: 'vote'; ticker: Ticker; challenger: string; caller: string; votes: Record<string, boolean>; resume: 'roll' | 'end-turn' }
   | { kind: 'end-turn' }
   | { kind: 'game-over'; winner: string };
@@ -186,6 +193,11 @@ export type Action =
   | { type: 'respondBuyout'; player: string; accept: boolean }
   | { type: 'forceBuyout'; player: string; pay: boolean }
   | { type: 'acceptRights'; player: string; offerId: string }
+  /** At an IPO: sell this district lot into the company for founder shares (join), or keep it. */
+  | { type: 'founderChoice'; player: string; lotId: string; join: boolean }
+  /** Sent by the host when the founders' clock runs out. */
+  | { type: 'closeFounders' }
+  | { type: 'respondJoin'; player: string; join: boolean }
   | { type: 'proposeDeal'; player: string; to: string; give: DealSide; get: DealSide }
   | { type: 'respondDeal'; player: string; dealId: string; accept: boolean }
   | { type: 'cancelDeal'; player: string; dealId: string }
@@ -206,6 +218,10 @@ export type GameEvent =
   | { kind: 'auction-won'; player: string; item: AuctionItem; price: number }
   | { kind: 'auction-unsold'; item: AuctionItem }
   | { kind: 'ipo'; ticker: Ticker; founders: Record<string, number>; price: number }
+  | { kind: 'ipo-founders'; ticker: Ticker; offers: { lotId: string; owner: string }[] }
+  | { kind: 'founder-choice'; ticker: Ticker; lotId: string; owner: string; join: boolean }
+  | { kind: 'join-offered'; ticker: Ticker; lotId: string; owner: string; shares: number }
+  | { kind: 'join-declined'; ticker: Ticker; lotId: string; owner: string }
   | { kind: 'ceo'; ticker: Ticker; player: string; reason: 'ipo' | 'vote' | 'largest' }
   | { kind: 'shares-bought'; player: string; ticker: Ticker; count: number; price: number; discount: boolean }
   | { kind: 'shares-sold'; player: string; ticker: Ticker; count: number; price: number }

@@ -195,7 +195,7 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
   if (lot.company) {
     return (
       <g className={cls}>
-        <rect x={x + 1.5} y={y + 1.5} width={TILE - 3} height={TILE - 3} rx={6} fill={TINT[lot.company]} stroke={COLOR[lot.company]} strokeWidth={3} />
+        <rect x={x} y={y} width={TILE} height={TILE} rx={6} fill={TINT[lot.company]} className="tile-company" />
         {toll && (
           <text x={cx} y={cy + 6} className={money(toll.amount).length > 5 ? 'tile-toll long' : 'tile-toll'}>
             {money(toll.amount)}
@@ -204,18 +204,18 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
       </g>
     );
   }
-  const badge = 7.5;
+  const badge = 5.5;
   return (
     <g className={cls}>
       <rect x={x} y={y} width={TILE} height={TILE} rx={6} className="tile-open" />
       {lot.owner ? (
         <>
-          <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - badge - 4} y={y + badge + 4} r={badge} ringWidth={1.5} />
           {toll && (
-            <text x={cx} y={cy + 13} className={money(toll.amount).length > 5 ? 'tile-toll long' : 'tile-toll'}>
+            <text x={cx} y={cy + 6} className={money(toll.amount).length > 5 ? 'tile-toll long' : 'tile-toll'}>
               {money(toll.amount)}
             </text>
           )}
+          <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - badge - 2} y={y + badge + 2} r={badge} ringWidth={1.1} />
         </>
       ) : (
         <text x={cx} y={cy + 6} className="tile-price">
@@ -265,17 +265,10 @@ function ExchangeMark({ lit }: { lit: boolean }) {
     <g className={lit ? 'lit' : undefined}>
       <circle cx={cx} cy={cy} r={80} className="exchange-ring" />
       <circle cx={cx} cy={cy} r={71} className="exchange-core" />
-      {/* Three candlesticks, rising */}
-      {[-18, 0, 18].map((dx, i) => (
-        <g key={dx} className="exchange-candle">
-          <line x1={cx + dx} y1={cy - 46 - i * 4} x2={cx + dx} y2={cy - 14 - i * 3} />
-          <rect x={cx + dx - 5} y={cy - 40 - i * 5} width={10} height={18} rx={1.5} />
-        </g>
-      ))}
-      <text x={cx} y={cy + 14} className="exchange-mark">
+      <text x={cx} y={cy + 4} className="exchange-mark">
         EXCHANGE
       </text>
-      <line x1={cx - 24} y1={cy + 27} x2={cx + 24} y2={cy + 27} className="exchange-rule" />
+      <line x1={cx - 24} y1={cy + 18} x2={cx + 24} y2={cy + 18} className="exchange-rule" />
     </g>
   );
 }

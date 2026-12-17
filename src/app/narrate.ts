@@ -27,6 +27,11 @@ type Line = Omit<FeedLine, 'id'>;
 
 const sq = (id: string) => getSquare(BOARD, id).name;
 
+/** "Chris", "Chris and Ava", "Chris, Ava and Marcus". */
+export function listOf(names: string[]): string {
+  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
 function sideText(state: GameState, side: DealSide): string {
   const parts: string[] = [];
   if (side.cash > 0) parts.push(money(side.cash));
@@ -94,6 +99,23 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: e.item.kind === 'lot' ? `Nobody bid. ${sq(e.item.lotId)} stays open.` : `Nobody bid. Those shares go to the bank, for sale on the Exchange.` }];
     case 'ipo':
       return [{ text: `${co(e.ticker)} just went public at ${money(e.price)} a share!`, big: true }];
+    case 'ipo-founders': {
+      const owners = [...new Set(e.offers.map((o) => o.owner))];
+      return [
+        { text: `${co(e.ticker)} is going public! ${listOf(owners.map(who))}: sell your district land into it for founder shares, or keep it. Decide on your phones.`, big: true },
+        ...owners.map((o) => ({
+          text: `${co(e.ticker)} is going public. You own land in its district: choose whether to sell it in for founder shares or keep it.`,
+          privateTo: o,
+          alert: 'info' as const,
+        })),
+      ];
+    }
+    case 'founder-choice':
+      return [{ text: `${who(e.owner)} ${e.join ? 'sells' : 'keeps'} ${sq(e.lotId)}${e.join ? ` into ${co(e.ticker)} for founder shares` : ''}.` }];
+    case 'join-offered':
+      return [{ text: `${sq(e.lotId)} sits on ${co(e.ticker)}'s frontier. ${who(e.owner)}, sell it in for ${e.shares} shares, or keep it?`, big: true }];
+    case 'join-declined':
+      return [{ text: `${who(e.owner)} keeps ${sq(e.lotId)}.` }];
     case 'ceo':
       return [
         { text: `${who(e.player)} is now CEO of ${co(e.ticker)}.`, big: e.reason === 'vote' },

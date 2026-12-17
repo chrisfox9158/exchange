@@ -12,7 +12,7 @@ import { narrate, type FeedLine } from './narrate';
 
 /** A countdown the host is running: auctions and votes close themselves when it hits zero. */
 export interface Clock {
-  kind: 'auction' | 'vote';
+  kind: 'auction' | 'vote' | 'founders';
   /** Epoch milliseconds when it closes. */
   deadline: number;
 }
@@ -117,10 +117,11 @@ function freshRound(state: GameState): RoundLog {
 
 export const AUCTION_SECONDS = 10;
 export const VOTE_SECONDS = 25;
+export const FOUNDERS_SECONDS = 25;
 const FEED_KEEP = 60;
 
 /** Actions only the host's own clock may send. */
-const HOST_ONLY = new Set(['closeAuction', 'closeVote']);
+const HOST_ONLY = new Set(['closeAuction', 'closeVote', 'closeFounders']);
 
 export class Host {
   private snapshot: HostSnapshot;
@@ -320,6 +321,9 @@ export class Host {
     } else if (phase.kind === 'vote') {
       const start = Math.max(Date.now(), this.snapshot.show.paceUntil);
       if (!clock || clock.kind !== 'vote' || !samePhase) clock = { kind: 'vote', deadline: start + VOTE_SECONDS * 1000 };
+    } else if (phase.kind === 'founders') {
+      const start = Math.max(Date.now(), this.snapshot.show.paceUntil);
+      if (!clock || clock.kind !== 'founders' || !samePhase) clock = { kind: 'founders', deadline: start + FOUNDERS_SECONDS * 1000 };
     } else clock = null;
 
     if (clock !== this.snapshot.clock) {
@@ -328,7 +332,8 @@ export class Host {
       this.timer = null;
       if (clock) {
         const kind = clock.kind;
-        this.timer = setTimeout(() => this.dispatch({ type: kind === 'auction' ? 'closeAuction' : 'closeVote' }, 'host'), Math.max(0, clock.deadline - Date.now()));
+        const close = kind === 'auction' ? 'closeAuction' : kind === 'vote' ? 'closeVote' : 'closeFounders';
+        this.timer = setTimeout(() => this.dispatch({ type: close }, 'host'), Math.max(0, clock.deadline - Date.now()));
       }
     }
     this.emit();
@@ -344,6 +349,7 @@ function itemOf(phase: GameState['phase']) {
   if (phase.kind === 'auction') return phase.item;
   if (phase.kind === 'fire-sale') return phase.lots[0];
   if (phase.kind === 'vote') return [phase.ticker, phase.challenger];
+  if (phase.kind === 'founders') return phase.ticker;
   return null;
 }
 

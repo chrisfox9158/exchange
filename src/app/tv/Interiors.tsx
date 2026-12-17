@@ -94,33 +94,52 @@ function Skyline({ cx, cy }: { cx: number; cy: number }) {
         </g>
       ))}
       <rect x={cx - 160} y={ground} width={320} height={6} rx={3} className="bldg" />
-      {/* A ticker board on the tallest tower */}
-      <rect x={cx - 52} y={ground - 222} width={44} height={10} rx={2} className="ticker-strip" />
     </g>
   );
 }
 
 function Park({ cx, cy }: { cx: number; cy: number }) {
-  const trees = [
-    [-110, -90, 30],
-    [-60, -120, 22],
-    [90, -100, 34],
-    [120, -40, 24],
-    [-120, 60, 26],
-    [-80, 110, 32],
-    [70, 100, 28],
-    [120, 70, 20],
-    [20, -130, 18],
+  // Canopy clusters: [x, y, radius], drawn shadow first, then leaf, then a lit top.
+  const trees: [number, number, number][] = [
+    [-118, -112, 26],
+    [-82, -132, 19],
+    [104, -118, 30],
+    [132, -78, 18],
+    [-128, 92, 24],
+    [-96, 128, 18],
+    [96, 112, 28],
+    [130, 82, 17],
+    [-20, -140, 15],
+    [30, 138, 15],
+  ];
+  const flowers: [number, number, string][] = [
+    [-52, 52, '#e8c3c7'],
+    [-44, 60, '#efdca6'],
+    [-60, 62, '#e8c3c7'],
+    [58, -52, '#efdca6'],
+    [66, -44, '#e8c3c7'],
+    [50, -42, '#efdca6'],
   ];
   return (
-    <g className="motif">
-      <path d={`M${cx - 170} ${cy + 30} C ${cx - 60} ${cy - 10}, ${cx + 40} ${cy + 70}, ${cx + 170} ${cy + 10}`} className="park-path" />
-      <path d={`M${cx - 30} ${cy - 170} C ${cx - 10} ${cy - 60}, ${cx + 30} ${cy + 40}, ${cx + 10} ${cy + 170}`} className="park-path" />
-      <ellipse cx={cx + 5} cy={cy + 2} rx={52} ry={34} className="pond" />
+    <g className="motif park">
+      <rect x={cx - 150} y={cy - 150} width={300} height={300} rx={48} className="lawn" />
+      {/* Two winding paths that meet at the pond */}
+      <path d={`M${cx - 150} ${cy + 40} C ${cx - 90} ${cy + 40}, ${cx - 70} ${cy - 6}, ${cx - 30} ${cy - 4}`} className="park-path" />
+      <path d={`M${cx + 30} ${cy + 6} C ${cx + 72} ${cy + 8}, ${cx + 96} ${cy - 40}, ${cx + 150} ${cy - 44}`} className="park-path" />
+      <path d={`M${cx - 6} ${cy - 150} C ${cx - 10} ${cy - 96}, ${cx + 22} ${cy - 70}, ${cx + 6} ${cy - 30}`} className="park-path" />
+      <path d={`M${cx - 4} ${cy + 32} C ${cx - 20} ${cy + 74}, ${cx + 14} ${cy + 110}, ${cx + 2} ${cy + 150}`} className="park-path" />
+      <ellipse cx={cx} cy={cy + 2} rx={46} ry={32} className="pond-edge" />
+      <ellipse cx={cx} cy={cy + 2} rx={40} ry={26} className="pond" />
+      <ellipse cx={cx - 10} cy={cy - 4} rx={14} ry={5} className="ripple" />
+      <ellipse cx={cx + 14} cy={cy + 10} rx={9} ry={3.5} className="ripple" />
+      {flowers.map(([x, y, c], i) => (
+        <circle key={i} cx={cx + x} cy={cy + y} r={4} fill={c} />
+      ))}
       {trees.map(([x, y, r], i) => (
         <g key={i}>
-          <circle cx={cx + x!} cy={cy + y!} r={r} className="tree" />
-          <circle cx={cx + x! - r! * 0.3} cy={cy + y! - r! * 0.3} r={r! * 0.45} className="tree-light" />
+          <circle cx={cx + x + r * 0.18} cy={cy + y + r * 0.22} r={r} className="tree-shade" />
+          <circle cx={cx + x} cy={cy + y} r={r} className="tree" />
+          <circle cx={cx + x - r * 0.28} cy={cy + y - r * 0.3} r={r * 0.5} className="tree-light" />
         </g>
       ))}
     </g>
@@ -190,7 +209,7 @@ function Holding({ cx, cy, state }: { cx: number; cy: number; state: GameState }
       {digits.split('').map((ch, i) => (
         <Digit key={i} x={cx - 62 + i * 27} y={cy - 28} ch={ch === ' ' ? (owed === 0 && i === 4 ? '0' : ' ') : ch} />
       ))}
-      <text x={cx + 80} y={cy + 24} className="readout-unit small">
+      <text x={cx + 80} y={cy + 12} className="readout-unit small">
         k
       </text>
       <text x={cx} y={cy + 50} className="holding-sub">

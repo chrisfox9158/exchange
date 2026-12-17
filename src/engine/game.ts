@@ -19,6 +19,9 @@ import {
   lotToll,
   moveSentiment,
   newCompanyState,
+  exchangeIncomeFor,
+  launchIpo,
+  sharesForLot,
   openingBid,
   payShareholders,
   refreshCeo,
@@ -26,7 +29,7 @@ import {
   stake,
   type Ctx,
 } from './market';
-import { acquireLot, frontierCompanyFor, hqController, settle } from './expansion';
+import { acquireLot, frontierCompanyFor, hqController, joinLot } from './expansion';
 import { drawCard, freshDeck } from './cards';
 import { cancelDeal, proposeDeal, respondDeal } from './deals';
 import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
@@ -287,6 +290,38 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       break;
     }
 
+    case 'founderChoice': {
+      if (state.phase.kind !== 'founders') throw new GameError('No IPO is waiting on founders');
+      const ph = state.phase;
+      const offer = ph.offers.find((o) => o.lotId === action.lotId);
+      if (!offer || offer.owner !== action.player) throw new GameError('That isn’t your lot to decide');
+      if (ph.answers[action.lotId] !== undefined) throw new GameError('You already decided on that lot');
+      ph.answers[action.lotId] = action.join;
+      events.push({ kind: 'founder-choice', ticker: ph.ticker, lotId: action.lotId, owner: action.player, join: action.join });
+      if (ph.offers.every((o) => ph.answers[o.lotId] !== undefined)) finishFounders(ctx, ph);
+      break;
+    }
+
+    case 'closeFounders': {
+      if (state.phase.kind !== 'founders') throw new GameError('No IPO is waiting on founders');
+      finishFounders(ctx, state.phase);
+      break;
+    }
+
+    case 'respondJoin': {
+      if (state.phase.kind !== 'join-offer') throw new GameError('Nothing to answer');
+      const ph = state.phase;
+      if (action.player !== ph.owner) throw new GameError('Only the owner decides');
+      state.phase = { kind: 'end-turn' };
+      if (action.join) {
+        joinLot(ctx, ph.ticker, ph.lotId);
+        break;
+      }
+      events.push({ kind: 'join-declined', ticker: ph.ticker, lotId: ph.lotId, owner: ph.owner });
+      if (ph.lander !== ph.owner) chargeLotToll(ctx, state.players[ph.lander]!, ph.lotId);
+      break;
+    }
+
     case 'respondBuyout': {
       if (state.phase.kind !== 'buyout-offer') throw new GameError('No offer to answer');
       const ph = state.phase;
@@ -402,7 +437,7 @@ function moveTo(ctx: Ctx, playerId: string, to: string, options: { to: string; p
   // Like passing Go: landing on or passing through the Exchange's center tile pays out.
   const passes = choice.path.filter((id) => id === EXCHANGE_ID).length;
   if (passes > 0) {
-    const amount = passes * state.config.exchangeIncome;
+    const amount = passes * exchangeIncomeFor(state);
     player.cash += amount;
     events.push({ kind: 'income', player: playerId, amount });
   }
@@ -424,7 +459,11 @@ function land(ctx: Ctx, player: PlayerState) {
     if (ticker) {
       const ownerIsShareholder = lot.owner !== null && (state.companies[ticker].holdings[lot.owner] ?? 0) > 0;
       if (ownerIsShareholder) {
-        settle(ctx, ticker, square.id); // a shareholder's lot just joins the company
+        // A shareholder's lot: it's theirs to sell into the company or keep.
+        const owner = lot.owner!;
+        const shares = sharesForLot(state, ticker, square.id);
+        state.phase = { kind: 'join-offer', ticker, lotId: square.id, owner, lander: player.id, shares };
+        ctx.events.push({ kind: 'join-offered', ticker, lotId: square.id, owner, shares });
         return;
       }
       const move = lot.company ? 'capture' : lot.owner ? 'buyout' : 'expand';
@@ -501,6 +540,12 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
     events.push({ kind: 'toll', player: player.id, owner: lot.owner, lotId, amount });
     pay(ctx, player, lot.owner, amount);
   }
+}
+
+/** Every founder has answered (or time ran out): the company goes public with the lots offered in. */
+function finishFounders(ctx: Ctx, ph: Extract<Phase, { kind: 'founders' }>) {
+  const joined = ph.offers.filter((o) => ph.answers[o.lotId] === true && ctx.state.lots[o.lotId]!.owner === o.owner).map((o) => o.lotId);
+  launchIpo(ctx, ph.ticker, joined);
 }
 
 /** The lowest bid the current auction will take right now. */

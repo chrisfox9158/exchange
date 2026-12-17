@@ -1,4 +1,5 @@
 import { FIXED } from './fixed';
+import { exchangeIncomeFor } from '../src/engine/market';
 import { describe, expect, it } from 'vitest';
 import { EXCHANGE_ID } from '../src/engine/board';
 import { apply, createGame, currentPlayer, lotPrice, lotToll, minBid } from '../src/engine/game';
@@ -64,8 +65,18 @@ describe('turns', () => {
       options: [{ to: 'ZONE:Blue Chip', path: ['ZONE:Closing Bell', EXCHANGE_ID, 'ZONE:Blue Chip'], cameFrom: EXCHANGE_ID }],
     };
     const { state, events } = apply(s, { type: 'move', player: p.id, to: 'ZONE:Blue Chip' });
-    expect(state.players[p.id]!.cash).toBe(s.config.startingCash + s.config.exchangeIncome);
+    expect(state.players[p.id]!.cash).toBe(s.config.startingCash + s.config.exchangeIncomeEarly);
     expect(events.some((e) => e.kind === 'income')).toBe(true);
+  });
+
+  it('tapers the Exchange stipend from the early rate to the regular one', () => {
+    const s = fresh();
+    const at = (round: number) => exchangeIncomeFor({ ...s, round });
+    expect(at(1)).toBe(s.config.exchangeIncomeEarly);
+    expect(at(s.config.exchangeTaper[0])).toBe(s.config.exchangeIncomeEarly);
+    expect(at(7)).toBeLessThan(s.config.exchangeIncomeEarly);
+    expect(at(7)).toBeGreaterThan(s.config.exchangeIncome);
+    expect(at(30)).toBe(s.config.exchangeIncome);
   });
 
   it('goes around the table and counts rounds', () => {
@@ -164,6 +175,11 @@ describe('a whole game of random moves', () => {
         r = apply(s, { type: 'forceBuyout', player: ph.ceo, pay: rand() < 0.5 && s.players[ph.ceo]!.cash >= ph.amount });
       } else if (ph.kind === 'vote') {
         r = apply(s, { type: 'closeVote' });
+      } else if (ph.kind === 'founders') {
+        const open = ph.offers.find((o) => ph.answers[o.lotId] === undefined);
+        r = open && rand() < 0.8 ? apply(s, { type: 'founderChoice', player: open.owner, lotId: open.lotId, join: rand() < 0.6 }) : apply(s, { type: 'closeFounders' });
+      } else if (ph.kind === 'join-offer') {
+        r = apply(s, { type: 'respondJoin', player: ph.owner, join: rand() < 0.5 });
       } else if (ph.kind === 'fire-sale') {
         const bidder = s.turnOrder.find((id) => id !== ph.player && !s.players[id]!.out && !s.players[id]!.inHolding && s.players[id]!.cash >= ph.highBid + 20);
         r = bidder && rand() < 0.5 ? apply(s, { type: 'bid', player: bidder, amount: minBid(s) + 10 }) : apply(s, { type: 'closeAuction' });

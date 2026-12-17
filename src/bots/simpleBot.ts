@@ -58,6 +58,12 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       const ok = ceo.cash - ph.price >= opts.cushion;
       return { type: 'companyDecision', player: ph.ceo, accept: ok, offer: Math.round(lotPrice(state, ph.lotId) * 1.5) };
     }
+    case 'founders': {
+      const open = ph.offers.find((o) => ph.answers[o.lotId] === undefined);
+      return open ? { type: 'founderChoice', player: open.owner, lotId: open.lotId, join: rand() < 0.65 } : { type: 'closeFounders' };
+    }
+    case 'join-offer':
+      return { type: 'respondJoin', player: ph.owner, join: rand() < 0.7 };
     case 'buyout-offer':
       return { type: 'respondBuyout', player: ph.owner, accept: ph.amount >= lotPrice(state, ph.lotId) * 2 };
     case 'buyout-force':
