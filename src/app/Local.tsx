@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Action, GameState } from '../engine/state';
 import { Host, phoneView, tvView, type HostSnapshot } from './host';
 import { Phone } from './phone/Phone';
-import { TOKEN_COLORS, TOKEN_INK } from './theme';
+import { PieceBadge, pieceFor } from './pieces';
 import { TV } from './tv/TV';
 
 const KEY = 'exchange.local.v1';
@@ -92,11 +92,9 @@ export function Local({ onExit }: { onExit: () => void }) {
       <TV snap={tv} />
       <div className="local-phones">
         <nav className="phone-tabs" aria-label="Players">
-          {snap.state.turnOrder.map((id, i) => (
+          {snap.state.turnOrder.map((id) => (
             <button key={id} className={id === me ? 'on' : ''} onClick={() => setViewing(id)}>
-              <span className="token-dot" style={{ background: TOKEN_COLORS[i], color: TOKEN_INK[i] }}>
-                {snap.state.players[id]!.name.slice(0, 1).toUpperCase()}
-              </span>
+              <PieceBadge piece={pieceFor(snap.state, id)} size={28} />
               {snap.state.players[id]!.name}
             </button>
           ))}

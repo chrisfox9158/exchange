@@ -10,6 +10,9 @@ import '@fontsource/archivo/700';
 import '@fontsource/big-shoulders-display/700';
 import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/900';
+import '@fontsource/old-standard-tt/400';
+import '@fontsource/old-standard-tt/400-italic';
+import '@fontsource/old-standard-tt/700';
 import './styles.css';
 
 type Route = { name: 'home' } | { name: 'local' } | { name: 'host' } | { name: 'join'; code: string };

@@ -7,7 +7,7 @@ import type { GameState } from '../engine/state';
 import { Host, phoneView, tvView, type HostSnapshot } from './host';
 import type { FeedLine } from './narrate';
 import { HostNet, joinUrl, newRoomCode, type ToPhone } from './net';
-import { TOKEN_COLORS, TOKEN_INK } from './theme';
+import { PieceBadge, PIECES } from './pieces';
 import { TV } from './tv/TV';
 
 interface Seat {
@@ -154,9 +154,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
               <div className="conn">
                 {tv.state.turnOrder.map((id, i) => (
                   <span key={id} className={connected.has(id) ? 'conn-on' : 'conn-off'} title={connected.has(id) ? 'Connected' : 'Not connected'}>
-                    <span className="token-dot" style={{ background: TOKEN_COLORS[i], color: TOKEN_INK[i] }}>
-                      {tv.state.players[id]!.name.slice(0, 1).toUpperCase()}
-                    </span>
+                    <PieceBadge piece={PIECES[i]!} size={30} />
                   </span>
                 ))}
               </div>
@@ -187,10 +185,10 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
         <ol className="seats">
           {seats.map((s, i) => (
             <li key={s.id}>
-              <span className="token-dot" style={{ background: TOKEN_COLORS[i], color: TOKEN_INK[i] }}>
-                {s.name.slice(0, 1).toUpperCase()}
+              <PieceBadge piece={PIECES[i]!} size={40} />
+              <span className="seat-name">
+                {s.name} <small>the {PIECES[i]!.name}</small>
               </span>
-              <span className="seat-name">{s.name}</span>
               <span className={connected.has(s.id) ? 'conn-on' : 'conn-off'}>{connected.has(s.id) ? 'Here' : 'Away'}</span>
               <button
                 className="link"

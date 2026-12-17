@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HostSnapshot } from './host';
 import { normalizeCode, PhoneNet, type ToPhone } from './net';
+import { PieceBadge, PIECES } from './pieces';
 import { Phone } from './phone/Phone';
 
 const NAME_KEY = 'exchange.name';
@@ -105,8 +106,11 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
         <>
           <p>Waiting for the host to start. Players so far:</p>
           <ul className="lobby-names">
-            {lobby.map((n) => (
-              <li key={n}>{n}</li>
+            {lobby.map((n, i) => (
+              <li key={n}>
+                <PieceBadge piece={PIECES[i % PIECES.length]!} size={34} />
+                {n} <span className="muted-light">the {PIECES[i % PIECES.length]!.name}</span>
+              </li>
             ))}
           </ul>
         </>

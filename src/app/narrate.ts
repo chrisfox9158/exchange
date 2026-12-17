@@ -88,7 +88,7 @@ export function narrate(state: GameState, e: GameEvent): Omit<FeedLine, 'id'> | 
     case 'sent-to-holding':
       return { text: `${who(e.player)} is ${money(e.owed)} short and goes to the holding square.`, big: true };
     case 'card':
-      return { text: `${e.deck === 'daily' ? 'The Daily Report' : 'Newsflash!'}: ${e.title}. ${e.text}`, big: true };
+      return { text: `${e.deck === 'daily' ? 'The Daily Report:' : 'Newsflash!'} ${e.title}. ${e.text}`, big: true };
     case 'insider-tip':
       return { text: `Insider tip, just for you: the next Newsflash! is “${e.title}.” ${e.text}`, privateTo: e.player };
     case 'price-move':

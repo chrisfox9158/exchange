@@ -6,8 +6,10 @@ import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
 import { lotPrice, sharePrice } from '../../engine/market';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
-import type { HostSnapshot } from '../host';
-import { COLOR, TOKEN_COLORS, TOKEN_INK, companyName, money } from '../theme';
+import { TIMING, type HostSnapshot } from '../host';
+import { PieceBadge, pieceFor } from '../pieces';
+import { useHeld } from '../useHeld';
+import { COLOR, companyName, money } from '../theme';
 
 export type Send = (action: Action) => Promise<string | null>;
 
@@ -16,7 +18,9 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
   const player = state.players[me];
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const seat = state.turnOrder.indexOf(me);
+  const now = useClock(snap.show.paceUntil);
+  const paced = now < snap.show.paceUntil;
+  const held = useHeld(snap, paced);
 
   useEffect(() => {
     if (!error) return;
@@ -33,36 +37,43 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
     setError(err);
   };
 
-  const myLine = [...snap.feed].reverse().find((l) => l.privateTo === me);
+  const shown = held.state.players[me] ?? player;
+  const myLine = [...held.feed].reverse().find((l) => l.privateTo === me);
 
   return (
     <div className="phone">
       <header className="me">
-        <span className="token-dot big" style={{ background: TOKEN_COLORS[seat], color: TOKEN_INK[seat] }}>
-          {player.name.slice(0, 1).toUpperCase()}
-        </span>
+        <PieceBadge piece={pieceFor(state, me)} size={52} />
         <div>
-          <div className="me-name">{player.name}</div>
-          <div className="me-where">{player.out ? 'Out of the game' : player.inHolding ? 'In the holding square' : getSquare(BOARD, player.position).name}</div>
+          <div className="me-name">
+            {player.name} <span className="me-piece">the {pieceFor(state, me).name}</span>
+          </div>
+          <div className="me-where">{shown.out ? 'Out of the game' : shown.inHolding ? 'In the holding square' : getSquare(BOARD, shown.position).name}</div>
         </div>
-        <div className="cash">{money(player.cash)}</div>
+        <div className="cash">{money(shown.cash)}</div>
       </header>
 
       {error && <div className="error" role="alert">{error}</div>}
       {myLine && <div className="private-tip">{myLine.text}</div>}
 
-      <fieldset className="now" disabled={busy}>
-        <Now state={state} me={me} act={act} clock={snap.clock} />
-      </fieldset>
+      {paced ? (
+        <PaceCard snap={snap} me={me} now={now} />
+      ) : (
+        <Settled signature={phaseSignature(state)} busy={busy}>
+          <Now state={state} me={me} act={act} clock={snap.clock} />
+        </Settled>
+      )}
 
-      <fieldset className="extras" disabled={busy}>
-        <Rights state={state} me={me} act={act} />
-        <DealsInbox state={state} me={me} act={act} />
-        <Trade state={state} me={me} act={act} />
-        <TurnTools state={state} me={me} act={act} />
-        <DealMaker state={state} me={me} act={act} />
-        <Holdings state={state} me={me} />
-      </fieldset>
+      {!paced && (
+        <fieldset className="extras" disabled={busy}>
+          <Rights state={state} me={me} act={act} />
+          <DealsInbox state={state} me={me} act={act} />
+          <Trade state={state} me={me} act={act} />
+          <TurnTools state={state} me={me} act={act} />
+          <DealMaker state={state} me={me} act={act} />
+          <Holdings state={state} me={me} />
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -566,4 +577,63 @@ function useSeconds(deadline: number | null): number | null {
     return () => clearInterval(t);
   }, [deadline]);
   return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+}
+
+/** A key that changes whenever the choice in front of the player changes. */
+function phaseSignature(state: GameState): string {
+  const ph = state.phase;
+  const extra =
+    ph.kind === 'auction' ? JSON.stringify(ph.item) : ph.kind === 'fire-sale' ? ph.lots[0] : ph.kind === 'company-offer' || ph.kind === 'buyout-offer' || ph.kind === 'buyout-force' ? ph.lotId : ph.kind === 'vote' ? ph.ticker + ph.challenger : ph.kind === 'buy-lot' ? ph.lotId : '';
+  return `${state.round}:${state.current}:${ph.kind}:${extra}`;
+}
+
+/**
+ * New choices slide in and stay locked for a beat, so nobody taps through on reflex
+ * and everyone has a moment to look up at the TV.
+ */
+function Settled({ signature, busy, children }: { signature: string; busy: boolean; children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    const t = setTimeout(() => setReady(true), 550);
+    return () => clearTimeout(t);
+  }, [signature]);
+  return (
+    <fieldset className={ready ? 'now' : 'now settling'} disabled={busy || !ready} key={signature}>
+      {children}
+    </fieldset>
+  );
+}
+
+/** While the TV is animating, the phone says what's happening instead of offering the next choice early. */
+function PaceCard({ snap, me, now }: { snap: HostSnapshot; me: string; now: number }) {
+  const { state, show } = snap;
+  const mine = (id: string | undefined) => id === me;
+  const who = (id: string) => (mine(id) ? 'You' : state.players[id]!.name);
+  let text = 'Watch the TV…';
+  if (show.card && now >= show.card.at) text = `${who(show.card.player)} drew ${show.card.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'} “${show.card.title}.” Look up at the TV.`;
+  else if (show.motion && now >= show.motion.at) text = `${mine(show.motion.player) ? 'You’re' : `${state.players[show.motion.player]!.name} is`} moving to ${getSquare(BOARD, show.motion.path.at(-1)!).name}…`;
+  else if (show.dice && now >= show.dice.at) {
+    const rolled = now >= show.dice.at + TIMING.diceMs;
+    text = rolled ? `${who(show.dice.player)} rolled ${show.dice.dice[0]} and ${show.dice.dice[1]}.` : mine(show.dice.player) ? 'Rolling the dice…' : `${state.players[show.dice.player]!.name} is rolling…`;
+  }
+  return <p className="wait pace">{text}</p>;
+}
+
+/** Ticks until the given time, then stops. */
+function useClock(until: number): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (Date.now() >= until) {
+      setNow(Date.now());
+      return;
+    }
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      if (n >= until) clearInterval(t);
+    }, 150);
+    return () => clearInterval(t);
+  }, [until]);
+  return now;
 }
