@@ -1,0 +1,569 @@
+// A player's phone: their cash up top, then only the choices that matter right now.
+
+import { useEffect, useState } from 'react';
+import { getSquare, isOnExchange } from '../../engine/board';
+import { BOARD } from '../../engine/boardInstance';
+import { COMPANIES, type Ticker } from '../../engine/companies';
+import { lotPrice, sharePrice } from '../../engine/market';
+import type { Action, Deal, DealSide, GameState } from '../../engine/state';
+import type { HostSnapshot } from '../host';
+import { COLOR, TOKEN_COLORS, TOKEN_INK, companyName, money } from '../theme';
+
+export type Send = (action: Action) => Promise<string | null>;
+
+export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send: Send }) {
+  const { state } = snap;
+  const player = state.players[me];
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const seat = state.turnOrder.indexOf(me);
+
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [error]);
+
+  if (!player) return <div className="phone"><p className="wait">You're not in this game.</p></div>;
+
+  const act = async (a: Action) => {
+    setBusy(true);
+    const err = await send(a);
+    setBusy(false);
+    setError(err);
+  };
+
+  const myLine = [...snap.feed].reverse().find((l) => l.privateTo === me);
+
+  return (
+    <div className="phone">
+      <header className="me">
+        <span className="token-dot big" style={{ background: TOKEN_COLORS[seat], color: TOKEN_INK[seat] }}>
+          {player.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div>
+          <div className="me-name">{player.name}</div>
+          <div className="me-where">{player.out ? 'Out of the game' : player.inHolding ? 'In the holding square' : getSquare(BOARD, player.position).name}</div>
+        </div>
+        <div className="cash">{money(player.cash)}</div>
+      </header>
+
+      {error && <div className="error" role="alert">{error}</div>}
+      {myLine && <div className="private-tip">{myLine.text}</div>}
+
+      <fieldset className="now" disabled={busy}>
+        <Now state={state} me={me} act={act} clock={snap.clock} />
+      </fieldset>
+
+      <fieldset className="extras" disabled={busy}>
+        <Rights state={state} me={me} act={act} />
+        <DealsInbox state={state} me={me} act={act} />
+        <Trade state={state} me={me} act={act} />
+        <TurnTools state={state} me={me} act={act} />
+        <DealMaker state={state} me={me} act={act} />
+        <Holdings state={state} me={me} />
+      </fieldset>
+    </div>
+  );
+}
+
+type Act = (a: Action) => void;
+interface P {
+  state: GameState;
+  me: string;
+  act: Act;
+}
+
+function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
+  const ph = state.phase;
+  const current = state.turnOrder[state.current]!;
+  const mine = current === me;
+  const p = state.players[me]!;
+  const name = (id: string) => state.players[id]!.name;
+  const seconds = useSeconds(clock?.deadline ?? null);
+
+  switch (ph.kind) {
+    case 'roll':
+      return mine ? (
+        <Card title="Your turn">
+          <button className="primary huge" onClick={() => act({ type: 'roll', player: me })}>
+            Roll the dice
+          </button>
+        </Card>
+      ) : (
+        <Waiting text={`${name(current)} is rolling.`} />
+      );
+
+    case 'move':
+      return mine ? (
+        <Card title={`You rolled ${ph.dice[0]} and ${ph.dice[1]}. Where to?`}>
+          <div className="choices">
+            {ph.options.map((o) => (
+              <button key={o.to} className="choice" onClick={() => act({ type: 'move', player: me, to: o.to })}>
+                {getSquare(BOARD, o.to).name}
+                <small>{describeSquare(state, o.to)}</small>
+              </button>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Waiting text={`${name(current)} is choosing a direction.`} />
+      );
+
+    case 'buy-lot':
+      return mine ? (
+        <Card title={`Buy ${getSquare(BOARD, ph.lotId).name}?`}>
+          <p>Price {money(ph.price)}. If you pass, it goes to auction and anyone can bid, you included.</p>
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'buyLot', player: me })}>
+              Buy for {money(ph.price)}
+            </button>
+            <button onClick={() => act({ type: 'declineLot', player: me })}>Pass</button>
+          </div>
+        </Card>
+      ) : (
+        <Waiting text={`${name(current)} is deciding whether to buy ${getSquare(BOARD, ph.lotId).name}.`} />
+      );
+
+    case 'auction':
+    case 'fire-sale': {
+      const label =
+        ph.kind === 'fire-sale'
+          ? `Fire sale: ${getSquare(BOARD, ph.lots[0]!).name}`
+          : ph.item.kind === 'lot'
+            ? `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
+            : `${companyName(ph.item.ticker)} IPO: ${ph.item.shares} shares`;
+      const worth =
+        ph.kind === 'fire-sale' ? `List price ${money(lotPrice(state, ph.lots[0]!))}` : ph.item.kind === 'lot' ? `List price ${money(lotPrice(state, ph.item.lotId))}` : `Market value ${money(ph.item.shares * sharePrice(state, ph.item.ticker))}`;
+      const min = ph.highBid + state.config.minBidIncrement;
+      const cantBid = p.inHolding || (ph.kind === 'fire-sale' && ph.player === me);
+      return (
+        <Card title={label}>
+          <p>
+            {worth}. {ph.highBidder ? <>High bid {money(ph.highBid)} from {name(ph.highBidder)}.</> : 'No bids yet.'}
+            {seconds !== null && <> Closes in {seconds}s.</>}
+          </p>
+          {cantBid ? (
+            <p className="muted">You can't bid on this one.</p>
+          ) : ph.highBidder === me ? (
+            <p className="lead">You're the high bidder.</p>
+          ) : (
+            <div className="row wrap">
+              {[0, 40, 90].map((extra) => {
+                const amount = min + extra;
+                return (
+                  <button key={extra} className={extra === 0 ? 'primary' : ''} disabled={amount > p.cash} onClick={() => act({ type: 'bid', player: me, amount })}>
+                    Bid {money(amount)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      );
+    }
+
+    case 'company-offer': {
+      const lot = getSquare(BOARD, ph.lotId).name;
+      if (ph.ceo !== me) return <Waiting text={`${name(ph.ceo)}, CEO of ${companyName(ph.ticker)}, is deciding about ${lot}.`} />;
+      if (ph.move === 'buyout') return <BuyoutOffer state={state} me={me} act={act} lotId={ph.lotId} ticker={ph.ticker} />;
+      const what = ph.move === 'expand' ? `Expand onto ${lot}?` : `Capture ${lot}?`;
+      const why =
+        ph.move === 'expand'
+          ? `${name(ph.lander)} landed on your frontier. Buy it for the company at ${money(ph.price)}. You get new shares worth what you pay.`
+          : `${name(ph.lander)} landed on a rival lot touching your territory. Capturing costs ${money(ph.price)} (3× list), paid to the rival's shareholders. If you pass, ${name(ph.lander)} pays the rival's toll.`;
+      return (
+        <Card title={what}>
+          <p>{why}</p>
+          <div className="row">
+            <button className="primary" disabled={p.cash < ph.price} onClick={() => act({ type: 'companyDecision', player: me, accept: true })}>
+              {ph.move === 'expand' ? 'Buy' : 'Capture'} for {money(ph.price)}
+            </button>
+            <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
+          </div>
+        </Card>
+      );
+    }
+
+    case 'buyout-offer':
+      return ph.owner === me ? (
+        <Card title={`${companyName(ph.ticker)} wants ${getSquare(BOARD, ph.lotId).name}`}>
+          <p>
+            {name(ph.ceo)} offers you {money(ph.amount)}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
+          </p>
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'respondBuyout', player: me, accept: true })}>
+              Accept {money(ph.amount)}
+            </button>
+            <button onClick={() => act({ type: 'respondBuyout', player: me, accept: false })}>Hold out</button>
+          </div>
+        </Card>
+      ) : (
+        <Waiting text={`${name(ph.owner)} is weighing ${companyName(ph.ticker)}'s offer.`} />
+      );
+
+    case 'buyout-force':
+      return ph.ceo === me ? (
+        <Card title={`${name(ph.owner)} held out`}>
+          <p>Pay {money(ph.amount)} (3× list) and the lot is yours, no refusing. Or walk away and {name(ph.lander)} pays the toll.</p>
+          <div className="row">
+            <button className="primary" disabled={p.cash < ph.amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true })}>
+              Pay {money(ph.amount)}
+            </button>
+            <button onClick={() => act({ type: 'forceBuyout', player: me, pay: false })}>Walk away</button>
+          </div>
+        </Card>
+      ) : (
+        <Waiting text={`${name(ph.ceo)} is deciding whether to force the sale.`} />
+      );
+
+    case 'vote': {
+      const co = state.companies[ph.ticker];
+      const mineShares = co.holdings[me] ?? 0;
+      const voted = me in ph.votes;
+      if (mineShares === 0 || ph.challenger === me) {
+        return <Waiting text={`Shareholders of ${companyName(ph.ticker)} are voting on ${name(ph.challenger)}${seconds !== null ? `. ${seconds}s left` : ''}.`} />;
+      }
+      return (
+        <Card title={`Vote: ${name(ph.challenger)} for CEO of ${companyName(ph.ticker)}?`}>
+          <p>
+            Your {mineShares} shares are {mineShares} votes. The current CEO is {co.ceo ? name(co.ceo) : 'nobody'}. Not voting backs the CEO.
+            {seconds !== null && <> {seconds}s left.</>}
+          </p>
+          {voted ? (
+            <p className="lead">You voted {ph.votes[me] ? `for ${name(ph.challenger)}` : 'for the CEO'}.</p>
+          ) : (
+            <div className="row">
+              <button className="primary" onClick={() => act({ type: 'castVote', player: me, forChallenger: true })}>
+                Back {name(ph.challenger)}
+              </button>
+              <button onClick={() => act({ type: 'castVote', player: me, forChallenger: false })}>Back the CEO</button>
+            </div>
+          )}
+        </Card>
+      );
+    }
+
+    case 'end-turn':
+      return mine ? (
+        <Card title={p.inHolding ? 'You sit this turn out' : 'Anything else?'}>
+          <p className="muted">{isOnExchange(BOARD, p.position) && !p.inHolding ? 'You’re on the Exchange: trade shares or propose a deal below.' : state.hqOffer ? 'You’re on your company’s HQ: buy shares at a discount below.' : 'Nothing else to do here.'}</p>
+          <button className="primary huge" onClick={() => act({ type: 'endTurn', player: me })}>
+            End turn
+          </button>
+        </Card>
+      ) : (
+        <Waiting text={`${name(current)} is finishing their turn.`} />
+      );
+
+    case 'game-over':
+      return <Card title={ph.winner === me ? 'You won Exchange!' : `${name(ph.winner)} wins.`}><p>Good game.</p></Card>;
+  }
+}
+
+function BuyoutOffer({ state, me, act, lotId, ticker }: P & { lotId: string; ticker: Ticker }) {
+  const list = lotPrice(state, lotId);
+  const [offer, setOffer] = useState(Math.round(list * 1.5));
+  const owner = state.players[state.lots[lotId]!.owner!]!;
+  return (
+    <Card title={`Buy out ${getSquare(BOARD, lotId).name}?`}>
+      <p>
+        {owner.name} owns this lot in {companyName(ticker)}'s path. Make an offer. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
+      </p>
+      <label className="field">
+        Your offer
+        <input type="number" inputMode="numeric" min={1} step={10} value={offer} onChange={(e) => setOffer(Number(e.target.value))} />
+      </label>
+      <div className="row">
+        <button className="primary" onClick={() => act({ type: 'companyDecision', player: me, accept: true, offer })}>
+          Offer {money(offer)}
+        </button>
+        <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
+      </div>
+    </Card>
+  );
+}
+
+function Rights({ state, me, act }: P) {
+  const mine = state.rights.filter((r) => r.holder === me);
+  if (mine.length === 0) return null;
+  return (
+    <Card title="Keep your stake">
+      {mine.map((r) => (
+        <div key={r.id} className="row spread">
+          <span>
+            {companyName(r.ticker)} issued new shares. Buy your {r.shares} at {money(r.price)}?
+          </span>
+          <button className="primary" onClick={() => act({ type: 'acceptRights', player: me, offerId: r.id })}>
+            Buy for {money(r.shares * r.price)}
+          </button>
+        </div>
+      ))}
+      <p className="muted">Offers lapse when this turn ends.</p>
+    </Card>
+  );
+}
+
+function sideText(state: GameState, side: DealSide): string {
+  const parts: string[] = [];
+  if (side.cash) parts.push(money(side.cash));
+  for (const [t, n] of Object.entries(side.shares)) parts.push(`${n} ${t}`);
+  for (const l of side.lots) parts.push(getSquare(BOARD, l).name);
+  return parts.length ? parts.join(', ') : 'nothing';
+}
+
+function DealsInbox({ state, me, act }: P) {
+  const incoming = state.deals.filter((d) => d.to === me);
+  const outgoing = state.deals.filter((d) => d.from === me);
+  if (incoming.length + outgoing.length === 0) return null;
+  const name = (id: string) => state.players[id]!.name;
+  return (
+    <Card title="Deals">
+      {incoming.map((d: Deal) => (
+        <div key={d.id} className="deal">
+          <p>
+            {name(d.from)} gives you <b>{sideText(state, d.give)}</b> for <b>{sideText(state, d.get)}</b>.
+          </p>
+          <div className="row">
+            <button className="primary" onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: true })}>
+              Accept
+            </button>
+            <button onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: false })}>Decline</button>
+          </div>
+        </div>
+      ))}
+      {outgoing.map((d) => (
+        <div key={d.id} className="deal">
+          <p>
+            Waiting on {name(d.to)}: your {sideText(state, d.give)} for their {sideText(state, d.get)}.
+          </p>
+          <button onClick={() => act({ type: 'cancelDeal', player: me, dealId: d.id })}>Withdraw</button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function Trade({ state, me, act }: P) {
+  const p = state.players[me]!;
+  const myTurn = state.turnOrder[state.current] === me && state.phase.kind === 'end-turn';
+  const onExchange = isOnExchange(BOARD, p.position);
+  const halted = state.effects.lap.some((e) => e.kind === 'trading-halt');
+  if (!myTurn || p.inHolding || (!onExchange && !state.hqOffer)) return null;
+  const tickers = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (onExchange ? !halted : t === state.hqOffer));
+  if (tickers.length === 0) return <Card title="Trade shares"><p className="muted">{halted ? 'Trading is halted this round.' : 'No company is public yet.'}</p></Card>;
+  return (
+    <Card title={onExchange ? 'Trade shares' : 'HQ discount'}>
+      <div className="trade">
+        {tickers.map((t) => {
+          const c = state.companies[t];
+          const price = sharePrice(state, t);
+          const buyPrice = !onExchange || state.hqOffer === t ? Math.round(price * (1 - state.config.hqDiscount)) : price;
+          const held = c.holdings[me] ?? 0;
+          return (
+            <div key={t} className="trade-row" style={{ borderLeftColor: COLOR[t] }}>
+              <div>
+                <b>{t}</b> {money(buyPrice)}
+                <small>
+                  You hold {held}. Bank has {c.pool}.
+                </small>
+              </div>
+              <div className="row">
+                {[1, 5].map((n) => (
+                  <button key={`b${n}`} disabled={c.pool < n || p.cash < buyPrice * n} onClick={() => act({ type: 'buyShares', player: me, ticker: t, count: n })}>
+                    Buy {n}
+                  </button>
+                ))}
+                {onExchange &&
+                  [1, 5].map((n) => (
+                    <button key={`s${n}`} disabled={held < n} onClick={() => act({ type: 'sellShares', player: me, ticker: t, count: n })}>
+                      Sell {n}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function TurnTools({ state, me, act }: P) {
+  const [open, setOpen] = useState(false);
+  const myTurn = state.turnOrder[state.current] === me && (state.phase.kind === 'roll' || state.phase.kind === 'end-turn');
+  const p = state.players[me]!;
+  if (!myTurn || p.inHolding) return null;
+  const mine = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (state.companies[t].holdings[me] ?? 0) > 0);
+  if (mine.length === 0) return null;
+  return (
+    <Card title="Boardroom">
+      {!open ? (
+        <button onClick={() => setOpen(true)}>Call a vote or buy out a company</button>
+      ) : (
+        mine.map((t) => {
+          const c = state.companies[t];
+          const held = c.holdings[me] ?? 0;
+          const canSqueeze = held * 2 > c.totalShares && Object.entries(c.holdings).some(([id, n]) => id !== me && n > 0);
+          return (
+            <div key={t} className="row spread">
+              <span>
+                <b>{t}</b> CEO: {c.ceo ? state.players[c.ceo]!.name : 'nobody'}
+              </span>
+              {c.ceo !== me && (
+                <button onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>Vote me in</button>
+              )}
+              {canSqueeze && (
+                <button className="primary" onClick={() => act({ type: 'squeezeOut', player: me, ticker: t })}>
+                  Buy everyone out
+                </button>
+              )}
+            </div>
+          );
+        })
+      )}
+    </Card>
+  );
+}
+
+function DealMaker({ state, me, act }: P) {
+  const p = state.players[me]!;
+  const canPropose = !p.out && (isOnExchange(BOARD, p.position) || state.effects.lap.some((e) => e.kind === 'open-floor'));
+  const others = state.turnOrder.filter((id) => id !== me && !state.players[id]!.out);
+  const [to, setTo] = useState(others[0] ?? '');
+  const [open, setOpen] = useState(false);
+  const [give, setGive] = useState<DealSide>({ cash: 0, shares: {}, lots: [] });
+  const [get, setGet] = useState<DealSide>({ cash: 0, shares: {}, lots: [] });
+  if (!canPropose || others.length === 0) return null;
+  if (!open)
+    return (
+      <Card title="Make a deal">
+        <button onClick={() => setOpen(true)}>Propose a deal</button>
+      </Card>
+    );
+  const submit = () => {
+    act({ type: 'proposeDeal', player: me, to, give, get });
+    setOpen(false);
+    setGive({ cash: 0, shares: {}, lots: [] });
+    setGet({ cash: 0, shares: {}, lots: [] });
+  };
+  return (
+    <Card title="Make a deal">
+      <label className="field">
+        With
+        <select value={to} onChange={(e) => setTo(e.target.value)}>
+          {others.map((id) => (
+            <option key={id} value={id}>
+              {state.players[id]!.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <SideEditor state={state} owner={me} side={give} onChange={setGive} title="You give" />
+      <SideEditor state={state} owner={to} side={get} onChange={setGet} title="You get" />
+      <div className="row">
+        <button className="primary" onClick={submit}>
+          Send offer
+        </button>
+        <button onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </Card>
+  );
+}
+
+function SideEditor({ state, owner, side, onChange, title }: { state: GameState; owner: string; side: DealSide; onChange: (s: DealSide) => void; title: string }) {
+  const tickers = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (state.companies[t].holdings[owner] ?? 0) > 0);
+  const lots = Object.entries(state.lots).filter(([, l]) => l.owner === owner).map(([id]) => id);
+  return (
+    <div className="side">
+      <h4>{title}</h4>
+      <label className="field">
+        Cash
+        <input type="number" inputMode="numeric" min={0} step={10} value={side.cash} onChange={(e) => onChange({ ...side, cash: Number(e.target.value) })} />
+      </label>
+      {tickers.map((t) => (
+        <label key={t} className="field">
+          {t} shares (of {state.companies[t].holdings[owner]})
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={state.companies[t].holdings[owner]}
+            value={side.shares[t] ?? 0}
+            onChange={(e) => onChange({ ...side, shares: { ...side.shares, [t]: Number(e.target.value) } })}
+          />
+        </label>
+      ))}
+      {lots.map((id) => (
+        <label key={id} className="check">
+          <input type="checkbox" checked={side.lots.includes(id)} onChange={(e) => onChange({ ...side, lots: e.target.checked ? [...side.lots, id] : side.lots.filter((l) => l !== id) })} />
+          {getSquare(BOARD, id).name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function Holdings({ state, me }: { state: GameState; me: string }) {
+  const stakes = COMPANIES.filter((c) => (state.companies[c.ticker].holdings[me] ?? 0) > 0 && state.companies[c.ticker].status === 'active');
+  const lots = Object.entries(state.lots).filter(([, l]) => l.owner === me);
+  if (stakes.length === 0 && lots.length === 0) return null;
+  return (
+    <Card title="What you own">
+      <ul className="owned">
+        {stakes.map((c) => {
+          const co = state.companies[c.ticker];
+          const n = co.holdings[me]!;
+          return (
+            <li key={c.ticker} style={{ borderLeftColor: COLOR[c.ticker] }}>
+              <b>{c.ticker}</b> {n} shares, {Math.round((n / co.totalShares) * 100)}%, worth {money(n * sharePrice(state, c.ticker))}
+              {co.ceo === me && ' (you’re CEO)'}
+            </li>
+          );
+        })}
+        {lots.map(([id]) => (
+          <li key={id} style={{ borderLeftColor: COLOR[(getSquare(BOARD, id) as { district: Ticker }).district] }}>
+            {getSquare(BOARD, id).name}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function describeSquare(state: GameState, id: string): string {
+  const sq = getSquare(BOARD, id);
+  if (sq.kind === 'lot') {
+    const l = state.lots[id]!;
+    if (l.company) return `${companyName(l.company)} land`;
+    if (l.owner) return `Owned by ${state.players[l.owner]!.name}`;
+    return `Open, ${money(lotPrice(state, id))}`;
+  }
+  if (sq.kind === 'special') return sq.deck === 'newsflash' ? 'Draw a Newsflash!' : 'Draw The Daily Report';
+  if (sq.kind === 'zone' || sq.kind === 'exchange') return 'The Exchange: trade and make deals';
+  if (sq.kind === 'hq') return `${companyName(sq.company)} HQ`;
+  return '';
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="card">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Waiting({ text }: { text: string }) {
+  return <p className="wait">{text}</p>;
+}
+
+function useSeconds(deadline: number | null): number | null {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!deadline) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [deadline]);
+  return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+}
