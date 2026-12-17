@@ -17,6 +17,8 @@ export interface Config {
   tollRate: number;
   /** Smallest raise allowed in an auction. */
   minBidIncrement: number;
+  /** An auction's first bid must be at least this fraction of what's on offer (list price, or the shares' market value). */
+  openingBidFraction: number;
 
   // --- Companies -----------------------------------------------------------
   /** Owned district lots it takes to trigger an IPO. */
@@ -50,6 +52,21 @@ export interface Config {
   captureMultiple: number;
   /** A holdout who turns down the CEO's offer can't refuse this multiple of list price. */
   buyoutMultiple: number;
+
+  /** How much each game varies. Zeroes make every game the same (the tests use that). */
+  variety: {
+    /** Lot prices vary up to this fraction either way. */
+    lotPrice: number;
+    /** Company starting values vary up to this fraction either way. */
+    valuation: number;
+    /** District lots it takes to trigger each company's IPO, from low to high. */
+    ipoTrigger: [number, number];
+    /** Typical share-price move each turn, and at earnings season (as a log-return). */
+    turnDrift: number;
+    roundDrift: number;
+    /** Each move pulls sentiment this fraction of the way back toward 1. */
+    meanReversion: number;
+  };
 }
 
 // Tuned with bot-vs-bot runs (src/bots/sweep.ts): 5 bots finish every game, median ~41 rounds;
@@ -61,6 +78,7 @@ export const DEFAULT_CONFIG: Config = {
   edgeDistrictMultiplier: 1.2,
   tollRate: 0.2,
   minBidIncrement: 10,
+  openingBidFraction: 0.5,
 
   ipoTriggerLots: 3,
   ipoShares: 100,
@@ -78,7 +96,11 @@ export const DEFAULT_CONFIG: Config = {
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
+  variety: { lotPrice: 0.1, valuation: 0.15, ipoTrigger: [2, 4], turnDrift: 0.015, roundDrift: 0.035, meanReversion: 0.04 },
 };
+
+/** Every game identical: what the rules tests and balance sweeps use. */
+export const FIXED_VARIETY: Config['variety'] = { lotPrice: 0, valuation: 0, ipoTrigger: [3, 3], turnDrift: 0, roundDrift: 0, meanReversion: 0 };
 
 export function lotListPrice(config: Config, tier: PriceTier, districtTier: Tier): number {
   const base = config.lotPrice[tier];

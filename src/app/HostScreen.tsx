@@ -4,7 +4,7 @@
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameState } from '../engine/state';
-import { Host, phoneView, tvView, type HostSnapshot } from './host';
+import { Host, noShow, phoneView, tvView, type HostSnapshot, type RoundLog } from './host';
 import type { FeedLine } from './narrate';
 import { HostNet, joinUrl, newRoomCode, type ToPhone } from './net';
 import { PieceBadge, PIECES } from './pieces';
@@ -19,7 +19,7 @@ interface Seat {
 interface Saved {
   code: string;
   seats: Seat[];
-  game: { state: GameState; feed: FeedLine[] } | null;
+  game: { state: GameState; feed: FeedLine[]; round?: RoundLog } | null;
 }
 
 const KEY = 'exchange.host.v1';
@@ -64,7 +64,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
   // Resume a saved game.
   useEffect(() => {
     const g = saved.current.game;
-    if (g) startHost(new Host(g.state, (s) => persist({ game: { state: s.state, feed: s.feed } }), g.feed));
+    if (g) startHost(Host.resume({ ...g, clock: null, show: noShow() }, (s) => persist({ game: { state: s.state, feed: s.feed, round: s.round } })));
   }, []);
 
   // Open the room.
@@ -144,6 +144,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
     return (
       <TV
         snap={tv}
+        onSkip={() => host.skip()}
         joinPanel={
           <footer className="tv-join">
             <QR url={url} size={96} />
@@ -211,7 +212,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
             const h = Host.start(
               seats.map((s) => ({ id: s.id, name: s.name })),
               undefined,
-              (s) => persist({ game: { state: s.state, feed: s.feed } }),
+              (s) => persist({ game: { state: s.state, feed: s.feed, round: s.round } }),
             );
             startHost(h);
           }}

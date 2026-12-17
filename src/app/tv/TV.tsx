@@ -1,5 +1,6 @@
 // The shared screen. The board on the left; on the right, a stage card that says who's up and
-// what they're deciding, the outcome of the last move, the ticker, and the players.
+// what they're deciding, the outcome of the last move, the market, and what everyone owns.
+// Big moments (cards, IPOs, earnings season) take over the board area for a while.
 
 import { useEffect, useState } from 'react';
 import { getSquare } from '../../engine/board';
@@ -7,11 +8,13 @@ import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
 import { companyLotIds, lotPrice, sharePrice } from '../../engine/market';
 import type { GameState } from '../../engine/state';
-import { TIMING, type HostSnapshot, type Show } from '../host';
+import { activeSpotlight, TIMING, type HostSnapshot, type Show } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
-import { COLOR, companyName, money } from '../theme';
+import { Co, Rich } from '../Rich';
+import { COLOR, money } from '../theme';
 import { useHeld } from '../useHeld';
 import { Board, tokenSquare } from './Board';
+import { SpotlightView } from './Spotlights';
 
 /** Re-renders every animation frame while something is moving, otherwise a few times a second. */
 function useNow(show: Show): number {
@@ -22,9 +25,9 @@ function useNow(show: Show): number {
     const tick = () => {
       const t = Date.now();
       setNow(t);
-      const busy = t < show.paceUntil + 300 || (show.card && t < show.card.at + TIMING.cardMs + 300);
+      const busy = t < show.paceUntil + 300 || (show.motion && t < show.motion.at + show.motion.path.length * TIMING.stepMs + 600);
       if (busy) raf = requestAnimationFrame(tick);
-      else timer = setTimeout(tick, 250);
+      else timer = setTimeout(tick, 200);
     };
     tick();
     return () => {
@@ -35,16 +38,16 @@ function useNow(show: Show): number {
   return now;
 }
 
-export function TV({ snap, joinPanel }: { snap: HostSnapshot; joinPanel?: React.ReactNode }) {
+export function TV({ snap, joinPanel, onSkip }: { snap: HostSnapshot; joinPanel?: React.ReactNode; onSkip?: () => void }) {
   const { state, show } = snap;
   const now = useNow(show);
   const settled = now >= show.paceUntil;
   const currentId = state.turnOrder[state.current]!;
+  const spot = activeSpotlight(show, now);
 
   const highlight = settled && state.phase.kind === 'move' ? state.phase.options.map((o) => o.to) : [];
   const deciding = ['buy-lot', 'company-offer', 'buyout-offer', 'buyout-force', 'end-turn'].includes(state.phase.kind);
   const focus = settled && deciding ? state.players[currentId]!.position : !settled && show.motion && now >= show.motion.at ? tokenSquare(state, show, now, show.motion.player).square : null;
-  const cardUp = show.card && now >= show.card.at && now < show.card.at + TIMING.cardMs;
   // The market and the standings keep their old numbers until the move has played out.
   const shownState = useHeld(state, !settled);
 
@@ -52,7 +55,11 @@ export function TV({ snap, joinPanel }: { snap: HostSnapshot; joinPanel?: React.
     <div className="tv">
       <div className="tv-board">
         <Board state={state} show={show} now={now} highlight={highlight} focus={focus} />
-        {cardUp && show.card && <CardReveal card={show.card} state={state} key={show.card.at} />}
+        {spot && (
+          <div className="spot-layer">
+            <SpotlightView spot={spot} state={state} now={now} onSkip={onSkip} />
+          </div>
+        )}
       </div>
       <aside className="tv-side">
         <Stage snap={snap} now={now} />
@@ -77,20 +84,20 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
   const heldFeed = useHeld(feed, !settled);
   const outcome = [...heldFeed].reverse().find((l) => l.big);
   const ph = state.phase;
+  const spot = activeSpotlight(show, now);
 
   const moving = show.motion && now >= show.motion.at && now < show.motion.at + show.motion.path.length * TIMING.stepMs;
-  const drawing = show.card && now >= show.card.at;
   let doing: React.ReactNode;
-  if (!settled && drawing && show.card) {
-    doing = <>Drawing {show.card.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}…</>;
-  } else if (!settled && moving && show.motion) {
-    doing = <>Moving to {getSquare(BOARD, show.motion.path.at(-1)!).name}…</>;
-  } else if (!settled && diceForThisTurn && now < diceForThisTurn.at + TIMING.diceMs) {
-    doing = <>Rolling…</>;
-  } else {
+  if (spot && spot.kind === 'ipo') doing = <>Going public: <Co t={spot.ticker} />. Read up, bidding opens soon.</>;
+  else if (spot && spot.kind === 'ipo-next') doing = <>Next block of <Co t={spot.ticker} /> shares coming up.</>;
+  else if (spot && spot.kind === 'earnings') doing = <>Earnings season. Check your phone.</>;
+  else if (!settled && spot?.kind === 'card') doing = <>Drawing {spot.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}…</>;
+  else if (!settled && moving && show.motion) doing = <>Moving to {getSquare(BOARD, show.motion.path.at(-1)!).name}…</>;
+  else if (!settled && diceForThisTurn && now < diceForThisTurn.at + TIMING.diceMs) doing = <>Rolling…</>;
+  else {
     switch (ph.kind) {
       case 'roll':
-        doing = <>Up next: roll the dice.</>;
+        doing = current.inHolding ? <>In the holding square, paying off debts.</> : <>Up next: roll the dice.</>;
         break;
       case 'move':
         doing = <>Choosing where to go. The lit squares are the options.</>;
@@ -102,14 +109,11 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
           </>
         );
         break;
-      case 'auction':
-      case 'fire-sale':
-        doing = null;
-        break;
       case 'company-offer':
         doing = (
           <>
-            {companyName(ph.ticker)}'s CEO, <b>{name(ph.ceo)}</b>, is deciding: {ph.move === 'expand' ? 'expand onto' : ph.move === 'capture' ? `capture for ${money(ph.price)}` : 'buy out'} <b>{getSquare(BOARD, ph.lotId).name}</b>?
+            <Co t={ph.ticker} />
+            's CEO, <b>{name(ph.ceo)}</b>, is deciding: {ph.move === 'expand' ? 'expand onto' : ph.move === 'capture' ? `capture for ${money(ph.price)}` : 'buy out'} <b>{getSquare(BOARD, ph.lotId).name}</b>?
           </>
         );
         break;
@@ -127,15 +131,14 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
           </>
         );
         break;
-      case 'vote':
-        doing = null;
-        break;
       case 'end-turn':
         doing = current.inHolding ? <>Sitting out in the holding square.</> : <>Trading, making deals, or ending the turn.</>;
         break;
       case 'game-over':
         doing = <>{name(ph.winner)} wins Exchange!</>;
         break;
+      default:
+        doing = null;
     }
   }
 
@@ -154,7 +157,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       {settled && ph.kind === 'vote' && <VotePanel state={state} clock={clock} now={now} />}
       {outcome && (
         <p className="stage-outcome" key={outcome.id}>
-          {outcome.text}
+          <Rich text={outcome.text} />
         </p>
       )}
     </section>
@@ -215,17 +218,25 @@ function Countdown({ clock, now, label }: { clock: HostSnapshot['clock']; now: n
 function AuctionPanel({ state, clock, now }: { state: GameState; clock: HostSnapshot['clock']; now: number }) {
   const ph = state.phase;
   if (ph.kind !== 'auction' && ph.kind !== 'fire-sale') return null;
+  const ipo = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item : null;
   const title =
-    ph.kind === 'fire-sale'
-      ? `Fire sale: ${getSquare(BOARD, ph.lots[0]!).name}`
-      : ph.item.kind === 'lot'
-        ? `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
-        : `${companyName(ph.item.ticker)} IPO: ${ph.item.shares} shares`;
+    ph.kind === 'fire-sale' ? (
+      `Fire sale: ${getSquare(BOARD, ph.lots[0]!).name}`
+    ) : ph.item.kind === 'lot' ? (
+      `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
+    ) : (
+      <>
+        <Co t={ph.item.ticker} /> IPO: {ph.item.shares} shares
+      </>
+    );
   const worth = ph.kind === 'fire-sale' ? lotPrice(state, ph.lots[0]!) : ph.item.kind === 'lot' ? lotPrice(state, ph.item.lotId) : ph.item.shares * sharePrice(state, ph.item.ticker);
   return (
     <div className="panel">
       <div className="panel-title">{title}</div>
-      <div className="panel-sub">Worth about {money(worth)}. Bid on your phone.</div>
+      <div className="panel-sub">
+        Worth about {money(worth)}. {ipo ? `${ipo.blocksLeft === 1 ? 'Last block' : `${ipo.blocksLeft} blocks to go`}. ` : ''}
+        {ph.highBidder ? 'Outbid on your phone.' : `Opening bid ${money(ph.kind === 'auction' ? (ph.opening ?? state.config.minBidIncrement) : state.config.minBidIncrement)}. Bid on your phone.`}
+      </div>
       <div className="bid-line">
         {ph.highBidder ? (
           <>
@@ -254,7 +265,7 @@ function VotePanel({ state, clock, now }: { state: GameState; clock: HostSnapsho
   return (
     <div className="panel">
       <div className="panel-title">
-        Vote: {state.players[ph.challenger]!.name} for CEO of {companyName(ph.ticker)}
+        Vote: {state.players[ph.challenger]!.name} for CEO of <Co t={ph.ticker} />
       </div>
       <div className="panel-sub">
         {yes} of {needed} shares needed so far. Shareholders vote on their phones; silence backs the CEO.
@@ -268,78 +279,64 @@ function VotePanel({ state, clock, now }: { state: GameState; clock: HostSnapsho
   );
 }
 
-// --- Card reveal over the board --------------------------------------------------------------
+// --- Market and players -----------------------------------------------------------------------
 
-function CardReveal({ card, state }: { card: NonNullable<Show['card']>; state: GameState }) {
-  const who = state.players[card.player]?.name ?? '';
-  if (card.deck === 'daily') {
-    return (
-      <div className="reveal reveal-daily" role="status">
-        <div className="paper-masthead">The Daily Report</div>
-        <div className="paper-rule">
-          <span>Round {state.round}</span>
-          <span>Drawn by {who}</span>
-        </div>
-        <h2 className="paper-headline">{card.title}</h2>
-        <p className="paper-text">{card.text}</p>
-      </div>
-    );
-  }
-  return (
-    <div className="reveal reveal-news" role="status">
-      <div className="news-banner">Newsflash!</div>
-      <h2 className="news-headline">{card.title}</h2>
-      <p className="news-text">{card.text}</p>
-      <div className="news-who">Drawn by {who}</div>
-    </div>
-  );
+function change(now: number, then: number | undefined) {
+  if (!then) return { pct: 0, dir: 'flat' as const };
+  const pct = ((now - then) / then) * 100;
+  return { pct, dir: pct > 0.05 ? ('up' as const) : pct < -0.05 ? ('down' as const) : ('flat' as const) };
 }
 
-// --- Ticker and players -----------------------------------------------------------------------
-
 function Ticker({ state }: { state: GameState }) {
+  const quiet = COMPANIES.filter((c) => state.companies[c.ticker].status !== 'active');
+  const live = COMPANIES.filter((c) => state.companies[c.ticker].status === 'active');
   return (
-    <table className="ticker">
-      <caption>The market</caption>
-      <tbody>
-        {COMPANIES.map((c) => {
-          const co = state.companies[c.ticker];
-          if (co.status !== 'active') {
-            return (
-              <tr key={c.ticker} className="ticker-quiet">
-                <td>
-                  <span className="chip" style={{ background: COLOR[c.ticker] }} />
-                </td>
-                <td className="sym">{c.ticker}</td>
-                <td colSpan={4} className="note">
-                  {co.status === 'dormant' ? 'Not public yet' : `Taken over by ${co.absorbedInto}`}
-                </td>
-              </tr>
-            );
-          }
-          const price = sharePrice(state, c.ticker);
-          const prev = co.history.length >= 2 ? co.history.at(-2)! : (co.history[0] ?? price);
-          const change = prev ? ((price - prev) / prev) * 100 : 0;
-          const dir = change > 0.05 ? 'up' : change < -0.05 ? 'down' : 'flat';
-          return (
-            <tr key={c.ticker}>
-              <td>
-                <span className="chip" style={{ background: COLOR[c.ticker] }} />
-              </td>
-              <td className="sym">{c.ticker}</td>
-              <td className="price">{money(price)}</td>
-              <td className={`chg ${dir}`}>
-                {dir === 'up' ? `▲ ${change.toFixed(1)}%` : dir === 'down' ? `▼ ${Math.abs(change).toFixed(1)}%` : 'Steady'}
-              </td>
-              <td>
-                <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
-              </td>
-              <td className="note">{companyLotIds(state, c.ticker).length} lots</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <section className="market">
+      <h2 className="side-title">The market</h2>
+      {live.length > 0 && (
+        <table className="ticker">
+          <tbody>
+            {live.map((c) => {
+              const co = state.companies[c.ticker];
+              const price = sharePrice(state, c.ticker);
+              const { pct, dir } = change(price, co.turnStartPrice);
+              return (
+                <tr key={c.ticker}>
+                  <td className="co-cell">
+                    <span className="chip" style={{ background: COLOR[c.ticker] }} />
+                    <Co t={c.ticker} />
+                  </td>
+                  <td className="price">{money(price)}</td>
+                  <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`}</td>
+                  <td>
+                    <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
+                  </td>
+                  <td className="note">{companyLotIds(state, c.ticker).length} lots</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {quiet.length > 0 && (
+        <p className="ticker-quiet">
+          {live.length === 0 ? 'Nobody is public yet. Buy up a district to take its company public: ' : 'Not public yet: '}
+          {quiet.map((c, i) => (
+            <span key={c.ticker}>
+              {i > 0 && ', '}
+              {state.companies[c.ticker].status === 'absorbed' ? (
+                <s>
+                  <Co t={c.ticker} />
+                </s>
+              ) : (
+                <Co t={c.ticker} />
+              )}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -362,12 +359,18 @@ function Players({ state }: { state: GameState }) {
       {state.turnOrder.map((id, i) => {
         const p = state.players[id]!;
         const stakes = COMPANIES.filter((c) => (state.companies[c.ticker].holdings[id] ?? 0) > 0 && state.companies[c.ticker].status === 'active');
+        const lots = Object.values(state.lots).filter((l) => l.owner === id).length;
         return (
           <li key={id} className={[p.out ? 'out' : '', i === state.current ? 'now' : ''].join(' ')}>
             <PieceBadge piece={pieceFor(state, id)} size={34} />
             <span className="pname">{p.name}</span>
             <span className="pwhere">{p.out ? 'Out' : p.inHolding ? 'Holding square' : getSquare(BOARD, p.position).name}</span>
             <span className="stakes">
+              {lots > 0 && (
+                <span className="stake stake-lots">
+                  {lots} {lots === 1 ? 'lot' : 'lots'}
+                </span>
+              )}
               {stakes.map((c) => {
                 const co = state.companies[c.ticker];
                 const pct = Math.round(((co.holdings[id] ?? 0) / co.totalShares) * 100);
@@ -377,6 +380,7 @@ function Players({ state }: { state: GameState }) {
                   </span>
                 );
               })}
+              {lots === 0 && stakes.length === 0 && !p.out && <span className="stake stake-none">Nothing yet</span>}
             </span>
           </li>
         );

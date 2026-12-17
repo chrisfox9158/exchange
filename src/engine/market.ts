@@ -1,10 +1,10 @@
 // Companies and their shares: value, price, stakes, payouts, IPOs and CEOs.
 
 import { getSquare, lotsInDistrict, lotsOnBlock, type LotSquare } from './board';
-import { COMPANIES, type Company, type Ticker } from './companies';
+import { COMPANIES, type Company, type Sector, type Ticker } from './companies';
 import { lotListPrice, type Stage } from './config';
 import { BOARD } from './boardInstance';
-import type { CompanyState, GameEvent, GameState, PlayerState } from './state';
+import type { AuctionItem, CompanyState, GameEvent, GameState, PlayerState } from './state';
 
 export interface Ctx {
   state: GameState;
@@ -16,10 +16,17 @@ export function companyInfo(ticker: Ticker): Company {
 }
 
 export function newCompanyState(ticker: Ticker): CompanyState {
-  return { ticker, status: 'dormant', ceo: null, totalShares: 0, holdings: {}, pool: 0, float: 0, sentiment: 1, history: [], conglomerate: false, absorbedInto: null };
+  return { ticker, status: 'dormant', ceo: null, totalShares: 0, holdings: {}, pool: 0, float: 0, sentiment: 1, history: [], conglomerate: false, absorbedInto: null, sectors: [companyInfo(ticker).sector] };
+}
+
+/** Sectors a company is exposed to (older saves predate the list). */
+export function sectorsOf(state: GameState, ticker: Ticker): Sector[] {
+  return state.companies[ticker].sectors ?? [companyInfo(ticker).sector];
 }
 
 export function lotPrice(state: GameState, lotId: string): number {
+  const set = state.lots[lotId]?.price;
+  if (set !== undefined) return set;
   const lot = getSquare(BOARD, lotId) as LotSquare;
   return lotListPrice(state.config, lot.priceTier, companyInfo(lot.district).tier);
 }
@@ -59,14 +66,15 @@ export function stake(c: CompanyState, playerId: string): number {
 
 /** What the whole company is worth before market mood: its base value plus its land. */
 export function companyValue(state: GameState, ticker: Ticker): number {
-  const base = state.config.baseValuation[companyInfo(ticker).tier];
+  const base = state.companies[ticker].baseValue ?? state.config.baseValuation[companyInfo(ticker).tier];
   return base + companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0);
 }
 
 export function sharePrice(state: GameState, ticker: Ticker): number {
   const c = state.companies[ticker];
   if (c.status !== 'active' || c.totalShares === 0) return 0;
-  return Math.max(1, Math.round((companyValue(state, ticker) / c.totalShares) * c.sentiment));
+  // To a tenth of the unit ($100 on screen), so the market's small daily moves show up.
+  return Math.max(1, Math.round((companyValue(state, ticker) / c.totalShares) * c.sentiment * 10) / 10);
 }
 
 /** True when the company owns every lot on that block. */
@@ -170,9 +178,14 @@ export function checkIpo(ctx: Ctx, lotId: string): boolean {
 
   const district = lotsInDistrict(BOARD, ticker);
   const owned = district.filter((l) => state.lots[l.id]!.owner !== null || state.lots[l.id]!.company !== null);
-  if (owned.length < state.config.ipoTriggerLots) return false;
+  if (owned.length < ipoTriggerFor(state, ticker)) return false;
   startIpo(ctx, ticker);
   return true;
+}
+
+/** District lots this company needs owned before it goes public, in this game. */
+export function ipoTriggerFor(state: GameState, ticker: Ticker): number {
+  return state.companies[ticker].ipoTrigger ?? state.config.ipoTriggerLots;
 }
 
 /** Takes a dormant company public now: founders' lots become shares, and the auction opens. */
@@ -214,9 +227,16 @@ export function startIpo(ctx: Ctx, ticker: Ticker) {
   c.pool += forAuction - blocks * cfg.ipoBlockSize;
   if (blocks > 0) {
     const item = { kind: 'ipo' as const, ticker, shares: cfg.ipoBlockSize, blocksLeft: blocks };
-    state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
+    state.phase = { kind: 'auction', item, highBid: 0, highBidder: null, opening: openingBid(state, item) };
     events.push({ kind: 'auction-opened', item });
   }
+}
+
+/** The lowest first bid for an auction, rounded to the bid step. */
+export function openingBid(state: GameState, item: AuctionItem): number {
+  const worth = item.kind === 'lot' ? lotPrice(state, item.lotId) : item.shares * sharePrice(state, item.ticker);
+  const step = state.config.minBidIncrement;
+  return Math.max(step, Math.round((worth * state.config.openingBidFraction) / step) * step);
 }
 
 export function isActivePlayer(p: PlayerState | undefined): p is PlayerState {

@@ -1,3 +1,4 @@
+import { FIXED } from './fixed';
 import { describe, expect, it } from 'vitest';
 import { EXCHANGE_ID } from '../src/engine/board';
 import { apply, companyToll, createGame, currentPlayer, sharePrice } from '../src/engine/game';
@@ -22,7 +23,7 @@ function landOn(state: GameState, squareId: string): GameState {
 
 /** Blackflame Energy's district: give 'a' two lots and 'b' one, then 'b' buys the third to trigger the IPO. */
 function blackflameIpo(): GameState {
-  const s = createGame(PLAYERS, 1);
+  const s = createGame(PLAYERS, 1, FIXED);
   s.lots['LOT:BKFL-W-1']!.owner = 'a';
   s.lots['LOT:BKFL-E-1']!.owner = 'a';
   s.current = 1; // b's turn
@@ -56,8 +57,8 @@ describe('IPOs', () => {
   it('hands the company to the largest holder once the auction is over', () => {
     let s = blackflameIpo();
     s.players.c!.cash = 5000;
-    s = run(s, { type: 'bid', player: 'c', amount: 100 }, { type: 'closeAuction' });
-    s = run(s, { type: 'bid', player: 'c', amount: 100 }, { type: 'closeAuction' });
+    s = run(s, { type: 'bid', player: 'c', amount: 200 }, { type: 'closeAuction' });
+    s = run(s, { type: 'bid', player: 'c', amount: 200 }, { type: 'closeAuction' });
     expect(s.companies.BKFL.holdings.c).toBe(20);
     expect(s.companies.BKFL.ceo).toBe('a'); // tie at 20 goes to the earlier seat
   });
@@ -90,7 +91,7 @@ describe('trading on the Exchange', () => {
   it('prices a company by its land', () => {
     const s = tradingBlackflame();
     const lots = ['LOT:BKFL-W-1', 'LOT:BKFL-E-1', 'LOT:BKFL-S-1'].reduce((sum, id) => sum + lotPrice(s, id), 0);
-    expect(sharePrice(s, 'BKFL')).toBe(Math.round((s.config.baseValuation.edge + lots) / 100));
+    expect(sharePrice(s, 'BKFL')).toBe(Math.round((s.config.baseValuation.edge + lots) / 10) / 10);
   });
 });
 
@@ -175,5 +176,28 @@ describe('the board of shareholders', () => {
     expect(s.companies.BKFL.holdings.b).toBe(0);
     expect(s.companies.BKFL.holdings.a).toBe(65);
     expect(s.players.b!.cash).toBeGreaterThan(bCash);
+  });
+});
+
+describe('variety', () => {
+  it('varies prices, valuations and IPO triggers from game to game, within bounds', () => {
+    const players = [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+      { id: 'c', name: 'C' },
+    ];
+    const g1 = createGame(players, 1);
+    const g2 = createGame(players, 2);
+    const prices = (g: GameState) => Object.keys(g.lots).map((id) => lotPrice(g, id));
+    expect(prices(g1)).not.toEqual(prices(g2));
+    for (const [id, l] of Object.entries(g1.lots)) {
+      const base = lotPrice({ ...g1, lots: { ...g1.lots, [id]: { ...l, price: undefined } } }, id);
+      expect(l.price! / base).toBeGreaterThanOrEqual(0.88);
+      expect(l.price! / base).toBeLessThanOrEqual(1.12);
+    }
+    for (const c of Object.values(g1.companies)) {
+      expect(c.ipoTrigger).toBeGreaterThanOrEqual(2);
+      expect(c.ipoTrigger).toBeLessThanOrEqual(4);
+    }
   });
 });

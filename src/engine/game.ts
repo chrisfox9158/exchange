@@ -7,6 +7,7 @@ import { EXCHANGE_ID, getSquare, isOnExchange } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
 import { DEFAULT_CONFIG, type Config } from './config';
+import { dollars } from './money';
 import {
   checkIpo,
   companyLotIds,
@@ -18,6 +19,7 @@ import {
   lotToll,
   moveSentiment,
   newCompanyState,
+  openingBid,
   payShareholders,
   refreshCeo,
   sharePrice,
@@ -28,6 +30,7 @@ import { acquireLot, frontierCompanyFor, hqController, settle } from './expansio
 import { drawCard, freshDeck } from './cards';
 import { cancelDeal, proposeDeal, respondDeal } from './deals';
 import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
+import { marketDrift, setupVariety } from './variety';
 import { adjustToll, expireLaps, lapActive, noEffects } from './effects';
 import { pay, payCompany } from './money';
 import { autoCloseVote, resolveVote, startVote } from './votes';
@@ -86,6 +89,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
     effects: noEffects(),
     nextId: 1,
   };
+  setupVariety(state);
   state.decks.daily = freshDeck(state, 'daily');
   state.decks.newsflash = freshDeck(state, 'newsflash');
   return state;
@@ -150,8 +154,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const player = requirePlayer(state, action.player);
       if (player.out || player.inHolding) throw new GameError('You can’t bid right now');
       if (state.phase.kind === 'fire-sale' && state.phase.player === player.id) throw new GameError('You can’t bid on your own fire sale');
-      const min = state.phase.highBid + state.config.minBidIncrement;
-      if (!Number.isInteger(action.amount) || action.amount < min) throw new GameError(`Bid at least $${min}`);
+      const min = minBid(state);
+      if (!Number.isInteger(action.amount) || action.amount < min) throw new GameError(`Bid at least ${dollars(min)}`);
       if (action.amount > player.cash) throw new GameError('You can’t bid more than your cash');
       state.phase.highBid = action.amount;
       state.phase.highBidder = player.id;
@@ -238,7 +242,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const price = sharePrice(state, action.ticker);
       const others = Object.entries(c.holdings).filter(([pid, n]) => pid !== player.id && n > 0);
       const cost = others.reduce((sum, [, n]) => sum + n * price, 0);
-      if (cost > player.cash) throw new GameError(`Buying everyone out costs $${cost}`);
+      if (cost > player.cash) throw new GameError(`Buying everyone out costs ${dollars(cost)}`);
       for (const [pid, n] of others) {
         player.cash -= n * price;
         state.players[pid]!.cash += n * price;
@@ -272,7 +276,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
         events.push({ kind: 'buyout-offered', ticker: ph.ticker, lotId: ph.lotId, owner, amount });
         break;
       }
-      if (ceo.cash < ph.price) throw new GameError(`That costs $${ph.price}`);
+      if (ceo.cash < ph.price) throw new GameError(`That costs ${dollars(ph.price)}`);
       state.phase = { kind: 'end-turn' };
       if (ph.move === 'capture') {
         // The rival's shareholders are paid for the land they lose.
@@ -308,7 +312,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
         chargeLotToll(ctx, state.players[ph.lander]!, ph.lotId);
         break;
       }
-      if (state.players[ph.ceo]!.cash < ph.amount) throw new GameError(`That costs $${ph.amount}`);
+      if (state.players[ph.ceo]!.cash < ph.amount) throw new GameError(`That costs ${dollars(ph.amount)}`);
       state.players[ph.owner]!.cash += ph.amount;
       state.phase = { kind: 'end-turn' };
       acquireLot(ctx, ph.ticker, ph.lotId, ph.amount, 'buyout');
@@ -450,8 +454,9 @@ function land(ctx: Ctx, player: PlayerState) {
     }
     const amount = adjustToll(state, hqToll(state, ticker), ticker);
     if (amount > 0) {
-      ctx.events.push({ kind: 'company-toll', player: player.id, ticker, square: square.id, amount });
-      payCompany(ctx, player, ticker, amount);
+      const event = { kind: 'company-toll' as const, player: player.id, ticker, square: square.id, amount, paid: {} };
+      ctx.events.push(event);
+      event.paid = payCompany(ctx, player, ticker, amount);
     }
     return;
   }
@@ -468,7 +473,7 @@ function offerLotToLander(ctx: Ctx, player: PlayerState, lotId: string) {
 
 function openLotAuction(ctx: Ctx, lotId: string) {
   const item = { kind: 'lot' as const, lotId };
-  ctx.state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
+  ctx.state.phase = { kind: 'auction', item, highBid: 0, highBidder: null, opening: openingBid(ctx.state, item) };
   ctx.events.push({ kind: 'auction-opened', item });
 }
 
@@ -485,8 +490,9 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
     }
     const amount = adjustToll(state, companyToll(state, lot.company, lotId), lot.company);
     if (amount === 0) return;
-    events.push({ kind: 'company-toll', player: player.id, ticker: lot.company, square: lotId, amount });
-    payCompany(ctx, player, lot.company, amount);
+    const event = { kind: 'company-toll' as const, player: player.id, ticker: lot.company, square: lotId, amount, paid: {} };
+    events.push(event);
+    event.paid = payCompany(ctx, player, lot.company, amount);
     return;
   }
   if (lot.owner && lot.owner !== player.id) {
@@ -495,6 +501,15 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
     events.push({ kind: 'toll', player: player.id, owner: lot.owner, lotId, amount });
     pay(ctx, player, lot.owner, amount);
   }
+}
+
+/** The lowest bid the current auction will take right now. */
+export function minBid(state: GameState): number {
+  const ph = state.phase;
+  if (ph.kind !== 'auction' && ph.kind !== 'fire-sale') return 0;
+  const step = state.config.minBidIncrement;
+  if (ph.highBidder) return ph.highBid + step;
+  return ph.kind === 'auction' ? Math.max(step, ph.opening ?? step) : step;
 }
 
 function closeAuction(ctx: Ctx, phase: Extract<Phase, { kind: 'auction' }>) {
@@ -523,7 +538,7 @@ function closeAuction(ctx: Ctx, phase: Extract<Phase, { kind: 'auction' }>) {
   else c.pool += item.shares;
   if (item.blocksLeft > 1) {
     const next = { ...item, blocksLeft: item.blocksLeft - 1 };
-    state.phase = { kind: 'auction', item: next, highBid: 0, highBidder: null };
+    state.phase = { kind: 'auction', item: next, highBid: 0, highBidder: null, opening: openingBid(state, next) };
     events.push({ kind: 'auction-opened', item: next });
     return;
   }
@@ -564,7 +579,6 @@ function earningsSeason(ctx: Ctx) {
     const paid = payShareholders(ctx, c.ticker, total);
     events.push({ kind: 'earnings', ticker: c.ticker, total, paid });
   }
-  for (const c of Object.values(state.companies)) if (c.status === 'active') c.history.push(sharePrice(state, c.ticker));
   // Effects that last "until the next earnings season" end here.
   fx.earningsMultiplier = 1;
   fx.spotlight = null;
@@ -576,6 +590,9 @@ function earningsSeason(ctx: Ctx) {
 
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
+  for (const c of Object.values(state.companies)) if (c.status === 'active') c.turnStartPrice = sharePrice(state, c.ticker);
+  const tick = marketDrift(state, 'turn');
+  if (Object.keys(tick).length) events.push({ kind: 'market', size: 'turn', moves: tick });
   const n = state.turnOrder.length;
   for (let guard = 0; guard < n * 2; guard++) {
     const start = state.current;
@@ -583,6 +600,9 @@ function advanceTurn(ctx: Ctx) {
     if (next <= start) {
       // Passed the end of the turn order: the round is over.
       earningsSeason(ctx);
+      const moves = marketDrift(state, 'round');
+      if (Object.keys(moves).length) events.push({ kind: 'market', size: 'round', moves });
+      for (const c of Object.values(state.companies)) if (c.status === 'active') c.history.push(sharePrice(state, c.ticker));
       state.round += 1;
       events.push({ kind: 'round', round: state.round });
     }

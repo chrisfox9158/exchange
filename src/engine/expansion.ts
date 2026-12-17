@@ -4,7 +4,7 @@
 import { getSquare, type LotSquare } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
-import { checkIpo, issueShares, lotPrice, sharePrice, type Ctx } from './market';
+import { checkIpo, issueShares, lotPrice, sectorsOf, sharePrice, type Ctx } from './market';
 import type { GameState } from './state';
 
 /** The company that currently controls an HQ: its own, or whoever took it over. */
@@ -170,6 +170,7 @@ export function absorbCompany(ctx: Ctx, acquirer: Ticker, target: Ticker) {
   t.holdings = {};
   t.pool = 0;
   a.conglomerate = true;
+  a.sectors = [...new Set([...sectorsOf(state, acquirer), ...sectorsOf(state, target)])];
   state.rights = state.rights.filter((r) => r.ticker !== target);
   events.push({ kind: 'takeover', acquirer, target, targetPrice, payouts });
 }

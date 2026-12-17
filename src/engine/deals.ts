@@ -1,3 +1,4 @@
+import { dollars } from './money';
 // Deals between players: any mix of cash, shares and private lots, proposed from the Exchange.
 
 import { isOnExchange } from './board';
@@ -31,7 +32,7 @@ function isEmpty(side: DealSide) {
 
 /** Can this player hand over everything on their side of the deal right now? */
 export function checkSide(state: GameState, player: PlayerState, side: DealSide) {
-  if (side.cash > player.cash) throw new GameError(`${player.name} doesn’t have $${side.cash}`);
+  if (side.cash > player.cash) throw new GameError(`${player.name} doesn’t have ${dollars(side.cash)}`);
   for (const [t, n] of Object.entries(side.shares)) {
     const c = state.companies[t as Ticker];
     if (c.status !== 'active') throw new GameError(`${t} isn’t trading`);

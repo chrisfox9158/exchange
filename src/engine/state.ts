@@ -1,7 +1,7 @@
 // The whole game as plain data. Everything here is JSON-safe, so the host can save it after
 // every move and send each phone its view of it. The board itself is fixed and lives in board.ts.
 
-import type { Ticker } from './companies';
+import type { Sector, Ticker } from './companies';
 import type { Config, Stage } from './config';
 import type { MoveOption } from './movement';
 
@@ -31,6 +31,8 @@ export interface LotState {
   owner: string | null;
   /** Owning company once the lot is company territory, else null. */
   company: Ticker | null;
+  /** This game's list price (each game varies a little). Older saves fall back to the config. */
+  price?: number;
 }
 
 export interface CompanyState {
@@ -53,6 +55,14 @@ export interface CompanyState {
   conglomerate: boolean;
   /** Set once the company has been taken over. */
   absorbedInto: Ticker | null;
+  /** Sectors the company does business in: its own, plus those of every company it took over. */
+  sectors: Sector[];
+  /** This game's starting value before any land. */
+  baseValue?: number;
+  /** District lots that must be owned before it goes public. */
+  ipoTrigger?: number;
+  /** Share price when the current turn began, for the TV's turn-by-turn arrows. */
+  turnStartPrice?: number;
 }
 
 export type AuctionItem =
@@ -115,7 +125,8 @@ export type Phase =
   | { kind: 'roll' }
   | { kind: 'move'; dice: [number, number]; options: MoveOption[] }
   | { kind: 'buy-lot'; lotId: string; price: number }
-  | { kind: 'auction'; item: AuctionItem; highBid: number; highBidder: string | null }
+  /** `opening` is the lowest first bid: IPO shares can't go for pennies, nor can land. */
+  | { kind: 'auction'; item: AuctionItem; highBid: number; highBidder: string | null; opening?: number }
   /** A bankrupt-bound player's lots going one after another to the highest bidder. */
   | { kind: 'fire-sale'; player: string; lots: string[]; highBid: number; highBidder: string | null }
   /** A shareholder landed on their company's frontier: the CEO decides whether the company moves in. */
@@ -187,7 +198,8 @@ export type GameEvent =
   | { kind: 'income'; player: string; amount: number }
   | { kind: 'bought-lot'; player: string; lotId: string; price: number }
   | { kind: 'toll'; player: string; owner: string; lotId: string; amount: number }
-  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number }
+  /** `paid` is each shareholder's cut (the float's cut leaves the game). */
+  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number; paid?: Record<string, number> }
   | { kind: 'immune'; player: string; ticker: Ticker }
   | { kind: 'auction-opened'; item: AuctionItem }
   | { kind: 'bid'; player: string; amount: number }
@@ -225,6 +237,8 @@ export type GameEvent =
   | { kind: 'deal-declined'; dealId: string }
   | { kind: 'game-over'; winner: string }
   | { kind: 'turn'; player: string }
+  /** The market moved on its own: each turn a little, at earnings season a bit more. Percent by company. */
+  | { kind: 'market'; size: 'turn' | 'round'; moves: Partial<Record<Ticker, number>> }
   | { kind: 'round'; round: number };
 
 export class GameError extends Error {}

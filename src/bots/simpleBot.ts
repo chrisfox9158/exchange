@@ -5,7 +5,7 @@
 import { isOnExchange } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { COMPANIES } from '../engine/companies';
-import { currentPlayer } from '../engine/game';
+import { currentPlayer, minBid } from '../engine/game';
 import { lotPrice, sharePrice } from '../engine/market';
 import type { Action, GameState } from '../engine/state';
 
@@ -45,7 +45,7 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       const value = ph.kind === 'fire-sale' || ph.item.kind === 'lot'
         ? lotPrice(state, ph.kind === 'fire-sale' ? ph.lots[0]! : (ph.item as { lotId: string }).lotId)
         : ph.item.shares * sharePrice(state, ph.item.ticker);
-      const next = ph.highBid + state.config.minBidIncrement;
+      const next = minBid(state);
       const bidders = state.turnOrder.filter((id) => {
         const p = state.players[id]!;
         return !p.out && !p.inHolding && id !== ph.highBidder && (ph.kind !== 'fire-sale' || id !== ph.player) && p.cash - next >= opts.cushion && next <= value * opts.bidCeiling;

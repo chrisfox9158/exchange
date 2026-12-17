@@ -1,119 +1,187 @@
-// Turns engine events into the plain sentences the TV reads out, one line per thing that happened.
+// Turns engine events into the sentences the screens show. One event can make several lines:
+// one for the TV, and private ones for the phones it concerns (a toll's payer and its earners).
+// Companies are written as ⟦MRDN⟧, which the screens render as name plus colored ticker.
 
-import { getSquare } from '../engine/board';
+import { getSquare, lotsInDistrict, type LotSquare } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
-import { COMPANIES, type Ticker } from '../engine/companies';
-import type { GameEvent, GameState } from '../engine/state';
+import type { Ticker } from '../engine/companies';
+import { ipoTriggerFor } from '../engine/market';
+import type { DealSide, GameEvent, GameState } from '../engine/state';
+import { co, money } from './theme';
 
 export interface FeedLine {
   id: number;
   text: string;
-  /** Only this player's phone sees the line (Insider Tip). */
+  /** Only this player's phone sees the line. */
   privateTo?: string;
   /** Lines worth the TV's big headline spot. */
   big?: boolean;
+  /**
+   * Phones pop these up. `pay` must be acknowledged (you owe money); `gain` is good news worth
+   * gloating over; `info` is a heads-up.
+   */
+  alert?: 'pay' | 'gain' | 'info';
 }
 
-const coName = (t: Ticker) => COMPANIES.find((c) => c.ticker === t)!.name;
-const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+type Line = Omit<FeedLine, 'id'>;
+
 const sq = (id: string) => getSquare(BOARD, id).name;
 
-export function narrate(state: GameState, e: GameEvent): Omit<FeedLine, 'id'> | null {
+function sideText(state: GameState, side: DealSide): string {
+  const parts: string[] = [];
+  if (side.cash > 0) parts.push(money(side.cash));
+  for (const [t, n] of Object.entries(side.shares)) if (n) parts.push(`${n} ${co(t as Ticker)}`);
+  for (const l of side.lots) parts.push(sq(l));
+  return parts.length ? parts.join(', ') : 'nothing';
+}
+
+/** After a lot sells: how close its company is to going public. */
+function ipoProgress(state: GameState, lotId: string): string {
+  const lot = getSquare(BOARD, lotId) as LotSquare;
+  const t = lot.district;
+  if (state.companies[t].status !== 'dormant') return '';
+  const owned = lotsInDistrict(BOARD, t).filter((l) => state.lots[l.id]!.owner || state.lots[l.id]!.company).length;
+  const need = ipoTriggerFor(state, t);
+  const left = need - owned;
+  return left === 1 ? ` One more ${co(t)} lot and it goes public.` : left > 1 ? ` ${owned} of ${need} ${co(t)} lots owned before it goes public.` : '';
+}
+
+export function narrate(state: GameState, e: GameEvent): Line[] {
   const who = (id: string) => state.players[id]?.name ?? 'Someone';
   switch (e.kind) {
     case 'rolled':
-      return { text: `${who(e.player)} rolled ${e.dice[0]} and ${e.dice[1]}.` };
+      return [{ text: `${who(e.player)} rolled ${e.dice[0]} and ${e.dice[1]}.` }];
     case 'moved':
-      return { text: `${who(e.player)} moved to ${sq(e.to)}.` };
+      return [{ text: `${who(e.player)} moved to ${sq(e.to)}.` }];
     case 'income':
-      return { text: `${who(e.player)} passed the Exchange and collected ${money(e.amount)}.` };
+      return [
+        { text: `The Exchange paid ${who(e.player)} ${money(e.amount)} for passing through.` },
+        { text: `The Exchange paid you ${money(e.amount)} for passing through.`, privateTo: e.player, alert: 'gain' },
+      ];
     case 'bought-lot':
-      return { text: `${who(e.player)} bought ${sq(e.lotId)} for ${money(e.price)}.`, big: true };
+      return [{ text: `${who(e.player)} bought ${sq(e.lotId)} for ${money(e.price)}.${ipoProgress(state, e.lotId)}`, big: true }];
     case 'toll':
-      return { text: `${who(e.player)} paid ${who(e.owner)} a ${money(e.amount)} toll on ${sq(e.lotId)}.`, big: true };
-    case 'company-toll':
-      return { text: `${who(e.player)} paid ${coName(e.ticker)} ${money(e.amount)}. It goes out to the shareholders.`, big: true };
+      return [
+        { text: `${who(e.player)} paid ${who(e.owner)} ${money(e.amount)} to land on ${sq(e.lotId)}.`, big: true },
+        { text: `You owe ${who(e.owner)} ${money(e.amount)} as a toll for ${sq(e.lotId)}.`, privateTo: e.player, alert: 'pay' },
+        { text: `${who(e.player)} just paid you ${money(e.amount)} for landing on ${sq(e.lotId)}.`, privateTo: e.owner, alert: 'gain' },
+      ];
+    case 'company-toll': {
+      const lines: Line[] = [
+        { text: `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}. It goes out to the shareholders.`, big: true },
+        { text: `You owe ${co(e.ticker)} ${money(e.amount)} as a toll for ${sq(e.square)}. Its shareholders split it.`, privateTo: e.player, alert: 'pay' },
+      ];
+      for (const [pid, cut] of Object.entries(e.paid ?? {}))
+        if (cut > 0 && pid !== e.player) lines.push({ text: `${who(e.player)} landed on ${sq(e.square)}. Your ${co(e.ticker)} shares just earned you ${money(cut)}.`, privateTo: pid, alert: 'gain' });
+      return lines;
+    }
     case 'immune':
-      return { text: `${who(e.player)} owns 20% of ${coName(e.ticker)}, so they walk through free.` };
+      return [{ text: `${who(e.player)} owns 20% of ${co(e.ticker)}, so they walk through free.` }];
     case 'auction-opened':
       return e.item.kind === 'lot'
-        ? { text: `Auction: ${sq(e.item.lotId)}. Bid on your phone.`, big: true }
-        : { text: `${coName(e.item.ticker)} IPO auction: ${e.item.shares} shares. Bid on your phone.`, big: true };
+        ? [{ text: `Auction: ${sq(e.item.lotId)}. Bid on your phone.`, big: true }]
+        : [{ text: `${co(e.item.ticker)} IPO: ${e.item.shares} shares up for auction. Bid on your phone.`, big: true }];
     case 'bid':
-      return { text: `${who(e.player)} bids ${money(e.amount)}.` };
+      return [{ text: `${who(e.player)} bids ${money(e.amount)}.` }];
     case 'auction-won':
-      return {
-        text: e.item.kind === 'lot' ? `${who(e.player)} won ${sq(e.item.lotId)} for ${money(e.price)}.` : `${who(e.player)} won ${e.item.shares} ${coName(e.item.ticker)} shares for ${money(e.price)}.`,
-        big: true,
-      };
+      return [
+        {
+          text: e.item.kind === 'lot' ? `${who(e.player)} won ${sq(e.item.lotId)} for ${money(e.price)}.${ipoProgress(state, e.item.lotId)}` : `${who(e.player)} won ${e.item.shares} ${co(e.item.ticker)} shares for ${money(e.price)}.`,
+          big: true,
+        },
+      ];
     case 'auction-unsold':
-      return { text: e.item.kind === 'lot' ? `Nobody bid. ${sq(e.item.lotId)} stays open.` : `Nobody bid. Those shares go to the bank.` };
+      return [{ text: e.item.kind === 'lot' ? `Nobody bid. ${sq(e.item.lotId)} stays open.` : `Nobody bid. Those shares go to the bank, for sale on the Exchange.` }];
     case 'ipo':
-      return { text: `${coName(e.ticker)} just went public at ${money(e.price)} a share! Founders get shares for their land.`, big: true };
+      return [{ text: `${co(e.ticker)} just went public at ${money(e.price)} a share!`, big: true }];
     case 'ceo':
-      return { text: `${who(e.player)} is now CEO of ${coName(e.ticker)}.`, big: e.reason === 'vote' };
+      return [
+        { text: `${who(e.player)} is now CEO of ${co(e.ticker)}.`, big: e.reason === 'vote' },
+        { text: `You're now CEO of ${co(e.ticker)}. When a shareholder lands next to its land, you decide whether it expands.`, privateTo: e.player, alert: 'gain' },
+      ];
     case 'shares-bought':
-      return { text: `${who(e.player)} bought ${e.count} ${e.ticker} at ${money(e.price)}${e.discount ? ' (HQ discount)' : ''}.` };
+      return [{ text: `${who(e.player)} bought ${e.count} ${co(e.ticker)} at ${money(e.price)}${e.discount ? ' (HQ discount)' : ''}.` }];
     case 'shares-sold':
-      return { text: `${who(e.player)} sold ${e.count} ${e.ticker} at ${money(e.price)}.` };
+      return [{ text: `${who(e.player)} sold ${e.count} ${co(e.ticker)} at ${money(e.price)}.` }];
     case 'vote-called':
-      return { text: `Vote at ${coName(e.ticker)}: should ${who(e.challenger)} replace the CEO? Shareholders, vote on your phones.`, big: true };
+      return [{ text: `Vote at ${co(e.ticker)}: should ${who(e.challenger)} replace the CEO? Shareholders, vote on your phones.`, big: true }];
     case 'vote-result':
-      return { text: e.won ? `${who(e.challenger)} won the vote, ${e.support} shares to ${e.needed - 1}.` : `The vote failed. ${who(e.challenger)} had ${e.support} shares and needed ${e.needed}.`, big: true };
+      return [{ text: e.won ? `${who(e.challenger)} won the vote, ${e.support} shares to ${e.needed - 1}.` : `The vote failed. ${who(e.challenger)} had ${e.support} shares and needed ${e.needed}.`, big: true }];
     case 'squeeze-out':
-      return { text: `${who(e.player)} bought out every other shareholder of ${coName(e.ticker)}. It's all theirs.`, big: true };
-    case 'earnings': {
-      return e.total > 0 ? { text: `${coName(e.ticker)} paid ${money(e.total)} in earnings.` } : null;
-    }
+      return [{ text: `${who(e.player)} bought out every other shareholder of ${co(e.ticker)}. It's all theirs.`, big: true }];
+    case 'earnings':
+      return []; // Earnings season gets its own screen.
+    case 'market':
+      return [];
     case 'company-offer': {
       const what = e.move === 'expand' ? `expand onto ${sq(e.lotId)}` : e.move === 'capture' ? `capture ${sq(e.lotId)} for ${money(e.price)}` : `buy out ${sq(e.lotId)}`;
-      return { text: `${who(e.lander)} landed on ${coName(e.ticker)}'s frontier. CEO ${who(e.ceo)}: ${what}?`, big: true };
+      return [{ text: `${who(e.lander)} landed on ${co(e.ticker)}'s frontier. CEO ${who(e.ceo)}: ${what}?`, big: true }];
     }
     case 'company-declined':
-      return { text: `${who(e.ceo)} said not yet.` };
+      return [{ text: `${who(e.ceo)} said not yet.` }];
     case 'acquired':
-      return { text: `${coName(e.ticker)} took ${sq(e.lotId)}.`, big: true };
+      return [{ text: `${co(e.ticker)} took ${sq(e.lotId)} for ${money(e.cost)}.`, big: true }];
     case 'lot-absorbed':
-      return { text: `${sq(e.lotId)} joined ${coName(e.ticker)}. ${who(e.player)} gets ${e.shares} shares for it.` };
+      return [
+        { text: `${sq(e.lotId)} joined ${co(e.ticker)}. ${who(e.player)} gets ${e.shares} shares for it.` },
+        { text: `${sq(e.lotId)} joined ${co(e.ticker)}. You got ${e.shares} shares for it.`, privateTo: e.player, alert: 'gain' },
+      ];
     case 'rights-offered':
-      return { text: `${who(e.player)} can buy ${e.shares} new ${e.ticker} shares to keep their stake.` };
+      return [
+        { text: `${who(e.player)} can buy ${e.shares} new ${co(e.ticker)} shares to keep their stake.` },
+        { text: `${co(e.ticker)} issued new shares. Buy ${e.shares} at ${money(e.price)} each to keep your stake. Open until this turn ends.`, privateTo: e.player, alert: 'info' },
+      ];
     case 'rights-taken':
-      return { text: `${who(e.player)} kept their stake in ${coName(e.ticker)}.` };
+      return [{ text: `${who(e.player)} kept their stake in ${co(e.ticker)}.` }];
     case 'buyout-offered':
-      return { text: `${who(e.owner)}, you're offered ${money(e.amount)} for ${sq(e.lotId)}.`, big: true };
+      return [{ text: `${co(e.ticker)} offers ${who(e.owner)} ${money(e.amount)} for ${sq(e.lotId)}.`, big: true }];
     case 'buyout-rejected':
-      return { text: `${who(e.owner)} turned it down.` };
+      return [{ text: `${who(e.owner)} turned it down.` }];
     case 'takeover':
-      return { text: `${coName(e.acquirer)} has taken over ${coName(e.target)}! Shareholders are paid in ${e.acquirer} shares.`, big: true };
+      return [{ text: `${co(e.acquirer)} has taken over ${co(e.target)}! Shareholders are paid in ${e.acquirer} shares.`, big: true }];
     case 'sent-to-holding':
-      return { text: `${who(e.player)} is ${money(e.owed)} short and goes to the holding square.`, big: true };
+      return [
+        { text: `${who(e.player)} is ${money(e.owed)} short and goes to the holding square.`, big: true },
+        { text: `You're ${money(e.owed)} short, so you're in the holding square. Each round the bank sells your shares to cover it.`, privateTo: e.player, alert: 'pay' },
+      ];
     case 'card':
-      return { text: `${e.deck === 'daily' ? 'The Daily Report:' : 'Newsflash!'} ${e.title}. ${e.text}`, big: true };
+      return [{ text: `${e.deck === 'daily' ? 'The Daily Report:' : 'Newsflash!'} ${e.title}. ${e.text}`, big: true }];
     case 'insider-tip':
-      return { text: `Insider tip, just for you: the next Newsflash! is “${e.title}.” ${e.text}`, privateTo: e.player };
+      return [{ text: `Insider tip, just for you: the next Newsflash! is “${e.title}.” ${e.text}`, privateTo: e.player, alert: 'info' }];
     case 'price-move':
-      return { text: `${coName(e.ticker)} ${e.percent > 0 ? 'rises' : 'falls'} ${Math.abs(e.percent)}% to ${money(e.price)}.` };
+      return [{ text: `${co(e.ticker)} ${e.percent > 0 ? 'rises' : 'falls'} ${Math.abs(e.percent)}% to ${money(e.price)}.` }];
     case 'cash-change':
-      return { text: `${who(e.player)} ${e.amount >= 0 ? 'collects' : 'pays'} ${money(Math.abs(e.amount))}.` };
+      return [
+        { text: `${who(e.player)} ${e.amount >= 0 ? 'collects' : 'pays'} ${money(Math.abs(e.amount))}.` },
+        e.amount >= 0
+          ? { text: `${e.reason}: you collect ${money(e.amount)}.`, privateTo: e.player, alert: 'gain' }
+          : { text: `${e.reason}: you pay ${money(-e.amount)}.`, privateTo: e.player, alert: 'pay' },
+      ];
     case 'margin-call':
-      return { text: `Margin call: the bank sold ${e.shares} of ${who(e.player)}'s ${e.ticker} for ${money(e.raised)}.`, big: true };
+      return [{ text: `Margin call: the bank sold ${e.shares} of ${who(e.player)}'s ${co(e.ticker)} for ${money(e.raised)}.`, big: true }];
     case 'released':
-      return { text: `${who(e.player)} is paid up and out of the holding square.` };
+      return [{ text: `${who(e.player)} is paid up and out of the holding square.` }];
     case 'fire-sale':
-      return { text: `Fire sale! ${who(e.player)}'s ${sq(e.lotId)} goes to the highest bidder.`, big: true };
+      return [{ text: `Fire sale! ${who(e.player)}'s ${sq(e.lotId)} goes to the highest bidder.`, big: true }];
     case 'bankrupt':
-      return { text: `${who(e.player)} is out of the game.`, big: true };
+      return [{ text: `${who(e.player)} is out of the game.`, big: true }];
     case 'deal-proposed':
-      return { text: `${who(e.deal.from)} offered ${who(e.deal.to)} a deal.` };
+      // Offers stay between the two players until one is accepted.
+      return [{ text: `${who(e.deal.from)} sent you a deal. Open Deals to see it.`, privateTo: e.deal.to, alert: 'info' }];
     case 'deal-done':
-      return { text: `Deal done between ${who(e.deal.from)} and ${who(e.deal.to)}.`, big: true };
+      return [
+        {
+          text: `Deal done. ${who(e.deal.from)} gave ${sideText(state, e.deal.give)}; ${who(e.deal.to)} gave ${sideText(state, e.deal.get)}.`,
+          big: true,
+        },
+      ];
     case 'deal-declined':
-      return null;
+      return [];
     case 'game-over':
-      return { text: `${who(e.winner)} wins Exchange!`, big: true };
+      return [{ text: `${who(e.winner)} wins Exchange!`, big: true }];
     case 'turn':
-      return { text: `${who(e.player)}'s turn.` };
+      return [{ text: `${who(e.player)}'s turn.` }];
     case 'round':
-      return { text: `Earnings season. Round ${e.round} begins.`, big: true };
+      return [{ text: `Earnings season is over. Round ${e.round} begins.` }];
   }
 }

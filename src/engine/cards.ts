@@ -4,9 +4,9 @@
 
 import { EXCHANGE_ID, isOnExchange } from './board';
 import { BOARD } from './boardInstance';
-import { COMPANIES, type Ticker } from './companies';
+import { COMPANIES, SECTOR_NAMES, type Sector, type Ticker } from './companies';
 import { addLap, randomIndex, shuffle } from './effects';
-import { companyLotIds, sharePrice, startIpo, type Ctx } from './market';
+import { companyInfo, companyLotIds, sectorsOf, sharePrice, startIpo, type Ctx } from './market';
 import type { GameState, PlayerState } from './state';
 import { startVote } from './votes';
 
@@ -17,6 +17,8 @@ export interface Card {
   deck: DeckName;
   title: string;
   text: string;
+  /** Text that depends on the game, such as which companies a sector card hits right now. */
+  describe?: (state: GameState) => string;
   play: (ctx: Ctx, drawer: PlayerState) => void;
 }
 
@@ -90,43 +92,56 @@ function nearestExchange(from: string): string {
 
 // --- The Daily Report ---------------------------------------------------------
 
-const SECTOR_NEWS: Record<Ticker, [string, string]> = {
-  MRDN: ['Strong Quarter at the Banks', 'Loan Defaults Tick Up'],
-  CSGD: ['Heat Wave Lifts Demand', 'Regulators Freeze Rates'],
-  GFHV: ['Bumper Crop', 'Late Frost'],
-  ASTN: ['New Treatment Approved', 'Drug Trial Setback'],
-  BKFL: ['New Pipeline Opens', 'Refinery Outage'],
-  NVCR: ['Launch-Day Buzz', 'Service Outage'],
-  STCR: ['New Vein Struck', 'Quarry Floods'],
-  NEON: ['Box Office Hit', 'Box Office Flop'],
+const SECTOR_NEWS: Record<Sector, [string, string]> = {
+  banking: ['Strong Quarter at the Banks', 'Loan Defaults Tick Up'],
+  utilities: ['Heat Wave Lifts Demand', 'Regulators Freeze Rates'],
+  agriculture: ['Bumper Crop', 'Late Frost'],
+  healthcare: ['New Treatment Approved', 'Drug Trial Setback'],
+  energy: ['New Pipeline Opens', 'Refinery Outage'],
+  technology: ['Launch-Day Buzz', 'Service Outage'],
+  mining: ['New Vein Struck', 'Quarry Floods'],
+  media: ['Box Office Hit', 'Box Office Flop'],
 };
 
+/** Public companies doing business in a sector right now. After takeovers that can be one company in several sectors. */
+function inSector(state: GameState, sector: Sector): Ticker[] {
+  return active(state).filter((t) => sectorsOf(state, t).includes(sector));
+}
+
+function sectorText(state: GameState, sector: Sector, verb: string): string {
+  const hit = inSector(state, sector).map((t) => `${companyInfo(t).name} (${t})`);
+  const label = SECTOR_NAMES[sector];
+  return hit.length ? `${label} ${verb} 7.5%: ${hit.join(' and ')}.` : `${label} ${verb} 7.5%, but no ${label.toLowerCase()} company is public yet.`;
+}
+
 const DAILY: Card[] = [
-  ...COMPANIES.flatMap(({ ticker, name }): Card[] => [
+  ...COMPANIES.flatMap(({ sector }): Card[] => [
     {
-      id: `daily-${ticker}-up`,
+      id: `daily-${sector}-up`,
       deck: 'daily',
-      title: SECTOR_NEWS[ticker][0],
-      text: `${name} rises 7.5%.`,
-      play: (ctx) => movePrice(ctx, ticker, 7.5),
+      title: SECTOR_NEWS[sector][0],
+      text: `${SECTOR_NAMES[sector]} rises 7.5%.`,
+      describe: (state) => sectorText(state, sector, 'rises'),
+      play: (ctx) => inSector(ctx.state, sector).forEach((t) => movePrice(ctx, t, 7.5)),
     },
     {
-      id: `daily-${ticker}-down`,
+      id: `daily-${sector}-down`,
       deck: 'daily',
-      title: SECTOR_NEWS[ticker][1],
-      text: `${name} falls 7.5%.`,
-      play: (ctx) => movePrice(ctx, ticker, -7.5),
+      title: SECTOR_NEWS[sector][1],
+      text: `${SECTOR_NAMES[sector]} falls 7.5%.`,
+      describe: (state) => sectorText(state, sector, 'falls'),
+      play: (ctx) => inSector(ctx.state, sector).forEach((t) => movePrice(ctx, t, -7.5)),
     },
   ]),
   { id: 'christmas', deck: 'daily', title: 'Christmas Came Early', text: 'Earn 5% of your stock holdings’ value as cash.', play: (ctx, p) => cash(ctx, p, holdingsValue(ctx.state, p) * 0.05, 'Christmas Came Early') },
   { id: 'interest', deck: 'daily', title: 'Interest Payment', text: 'Earn 5% on the cash you hold.', play: (ctx, p) => cash(ctx, p, p.cash * 0.05, 'Interest Payment') },
-  { id: 'windfall', deck: 'daily', title: 'Clerical Windfall', text: 'Collect $50 from the bank.', play: (ctx, p) => cash(ctx, p, 50, 'Clerical Windfall') },
-  { id: 'inheritance', deck: 'daily', title: 'Inheritance', text: 'Collect $150 from the bank.', play: (ctx, p) => cash(ctx, p, 150, 'Inheritance') },
+  { id: 'windfall', deck: 'daily', title: 'Clerical Windfall', text: 'Collect $50k from the bank.', play: (ctx, p) => cash(ctx, p, 50, 'Clerical Windfall') },
+  { id: 'inheritance', deck: 'daily', title: 'Inheritance', text: 'Collect $150k from the bank.', play: (ctx, p) => cash(ctx, p, 150, 'Inheritance') },
   {
     id: 'property-tax',
     deck: 'daily',
     title: 'Property Tax',
-    text: 'Pay $20 for each lot you own privately.',
+    text: 'Pay $20k for each lot you own privately.',
     play: (ctx, p) => cash(ctx, p, -20 * Object.values(ctx.state.lots).filter((l) => l.owner === p.id).length, 'Property Tax'),
   },
   { id: 'tax-season', deck: 'daily', title: 'Tax Season', text: 'Pay 5% of the cash you hold.', play: (ctx, p) => cash(ctx, p, -p.cash * 0.05, 'Tax Season') },
@@ -176,7 +191,7 @@ const DAILY: Card[] = [
     id: 'ceo-stipend',
     deck: 'daily',
     title: 'CEO Stipend',
-    text: 'Every CEO collects $50 for each company they run.',
+    text: 'Every CEO collects $50k for each company they run.',
     play: (ctx) => {
       for (const t of active(ctx.state)) {
         const ceo = ctx.state.companies[t].ceo;
@@ -188,7 +203,7 @@ const DAILY: Card[] = [
     id: 'office-party',
     deck: 'daily',
     title: 'Office Party',
-    text: 'Pay every other player $20, up to $100 in all.',
+    text: 'Pay every other player $20k, up to $100k in all.',
     play: (ctx, p) => {
       const others = Object.values(ctx.state.players).filter((o) => o.id !== p.id && !o.out);
       const each = Math.min(20, Math.floor(100 / Math.max(1, others.length)));
@@ -336,7 +351,7 @@ function peekTop(ctx: Ctx, deck: DeckName): Card {
 export function drawCard(ctx: Ctx, deck: DeckName, drawer: PlayerState) {
   const card = peekTop(ctx, deck);
   ctx.state.decks[deck].shift();
-  ctx.events.push({ kind: 'card', player: drawer.id, deck, cardId: card.id, title: card.title, text: card.text });
+  ctx.events.push({ kind: 'card', player: drawer.id, deck, cardId: card.id, title: card.title, text: card.describe ? card.describe(ctx.state) : card.text });
   card.play(ctx, drawer);
 }
 

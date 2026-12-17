@@ -1,12 +1,16 @@
 // A player's phone: their cash up top, then only the choices that matter right now.
 
 import { useEffect, useState } from 'react';
-import { getSquare, isOnExchange } from '../../engine/board';
+import { EXCHANGE_ID, getSquare, isOnExchange } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
 import { lotPrice, sharePrice } from '../../engine/market';
+import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
-import { TIMING, type HostSnapshot } from '../host';
+import { type HostSnapshot } from '../host';
+import { Alerts, MarketView, PaceCard, route } from './Extras';
+import { Co } from '../Rich';
+import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
 import { COLOR, companyName, money } from '../theme';
@@ -18,6 +22,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
   const player = state.players[me];
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<'play' | 'market'>('play');
   const now = useClock(snap.show.paceUntil);
   const paced = now < snap.show.paceUntil;
   const held = useHeld(snap, paced);
@@ -38,7 +43,6 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
   };
 
   const shown = held.state.players[me] ?? player;
-  const myLine = [...held.feed].reverse().find((l) => l.privateTo === me);
 
   return (
     <div className="phone">
@@ -53,10 +57,21 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
         <div className="cash">{money(shown.cash)}</div>
       </header>
 
-      {error && <div className="error" role="alert">{error}</div>}
-      {myLine && <div className="private-tip">{myLine.text}</div>}
+      <nav className="phone-tabs-top" aria-label="Views">
+        <button className={tab === 'play' ? 'on' : ''} onClick={() => setTab('play')}>
+          Play
+        </button>
+        <button className={tab === 'market' ? 'on' : ''} onClick={() => setTab('market')}>
+          Market and players
+        </button>
+      </nav>
 
-      {paced ? (
+      {error && <div className="error" role="alert">{error}</div>}
+      <Alerts feed={snap.feed} me={me} paused={paced} />
+
+      {tab === 'market' ? (
+        <MarketView state={held.state} me={me} />
+      ) : paced ? (
         <PaceCard snap={snap} me={me} now={now} />
       ) : (
         <Settled signature={phaseSignature(state)} busy={busy}>
@@ -64,7 +79,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
         </Settled>
       )}
 
-      {!paced && (
+      {tab === 'play' && !paced && (
         <fieldset className="extras" disabled={busy}>
           <Rights state={state} me={me} act={act} />
           <DealsInbox state={state} me={me} act={act} />
@@ -111,8 +126,13 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
           <div className="choices">
             {ph.options.map((o) => (
               <button key={o.to} className="choice" onClick={() => act({ type: 'move', player: me, to: o.to })}>
-                {getSquare(BOARD, o.to).name}
-                <small>{describeSquare(state, o.to)}</small>
+                <span className="choice-top">
+                  <span>{getSquare(BOARD, o.to).name}</span>
+                  <span className="route" aria-label="route">
+                    {route(p.position, o.path)}
+                  </span>
+                </span>
+                <small>{describeSquare(state, o.to, me, o.path)}</small>
               </button>
             ))}
           </div>
@@ -146,7 +166,8 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
             : `${companyName(ph.item.ticker)} IPO: ${ph.item.shares} shares`;
       const worth =
         ph.kind === 'fire-sale' ? `List price ${money(lotPrice(state, ph.lots[0]!))}` : ph.item.kind === 'lot' ? `List price ${money(lotPrice(state, ph.item.lotId))}` : `Market value ${money(ph.item.shares * sharePrice(state, ph.item.ticker))}`;
-      const min = ph.highBid + state.config.minBidIncrement;
+      const min = minBid(state);
+      const ipoItem = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item : null;
       const cantBid = p.inHolding || (ph.kind === 'fire-sale' && ph.player === me);
       return (
         <Card title={label}>
@@ -154,6 +175,12 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
             {worth}. {ph.highBidder ? <>High bid {money(ph.highBid)} from {name(ph.highBidder)}.</> : 'No bids yet.'}
             {seconds !== null && <> Closes in {seconds}s.</>}
           </p>
+          {ipoItem && (
+            <p className="muted">
+              {ipoItem.shares} shares is {Math.round((ipoItem.shares / state.companies[ipoItem.ticker].totalShares) * 100)}% of <Co t={ipoItem.ticker} on="light" />. Shareholders split its tolls and earnings; the biggest holder becomes CEO.
+              {ipoItem.blocksLeft > 1 ? ` ${ipoItem.blocksLeft - 1} more block after this.` : ' This is the last block.'}
+            </p>
+          )}
           {cantBid ? (
             <p className="muted">You can't bid on this one.</p>
           ) : ph.highBidder === me ? (
@@ -282,8 +309,12 @@ function BuyoutOffer({ state, me, act, lotId, ticker }: P & { lotId: string; tic
         {owner.name} owns this lot in {companyName(ticker)}'s path. Make an offer. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
       </p>
       <label className="field">
-        Your offer
-        <input type="number" inputMode="numeric" min={1} step={10} value={offer} onChange={(e) => setOffer(Number(e.target.value))} />
+        Your offer, in thousands
+        <span className="money-input">
+          <span>$</span>
+          <input type="number" inputMode="numeric" min={1} step={10} value={offer} onChange={(e) => setOffer(Number(e.target.value))} />
+          <span>k</span>
+        </span>
       </label>
       <div className="row">
         <button className="primary" onClick={() => act({ type: 'companyDecision', player: me, accept: true, offer })}>
@@ -489,8 +520,12 @@ function SideEditor({ state, owner, side, onChange, title }: { state: GameState;
     <div className="side">
       <h4>{title}</h4>
       <label className="field">
-        Cash
-        <input type="number" inputMode="numeric" min={0} step={10} value={side.cash} onChange={(e) => onChange({ ...side, cash: Number(e.target.value) })} />
+        Cash, in thousands
+        <span className="money-input">
+          <span>$</span>
+          <input type="number" inputMode="numeric" min={0} step={10} value={side.cash} onChange={(e) => onChange({ ...side, cash: Number(e.target.value) })} />
+          <span>k</span>
+        </span>
       </label>
       {tickers.map((t) => (
         <label key={t} className="field">
@@ -542,18 +577,33 @@ function Holdings({ state, me }: { state: GameState; me: string }) {
   );
 }
 
-function describeSquare(state: GameState, id: string): string {
+function describeSquare(state: GameState, id: string, me: string, path: string[] = []): React.ReactNode {
   const sq = getSquare(BOARD, id);
+  const passes = path.includes(EXCHANGE_ID) && id !== EXCHANGE_ID ? ` Passes the Exchange: +${money(state.config.exchangeIncome)}.` : '';
+  const toll = tollFor(state, id, me);
+  const tollText = toll ? (
+    <span className="toll-text">
+      {' '}
+      Toll {money(toll.amount)} to {'player' in toll.to ? state.players[toll.to.player]!.name : <Co t={toll.to.ticker} on="light" />}.
+    </span>
+  ) : null;
+  let base: React.ReactNode = '';
   if (sq.kind === 'lot') {
     const l = state.lots[id]!;
-    if (l.company) return `${companyName(l.company)} land`;
-    if (l.owner) return `Owned by ${state.players[l.owner]!.name}`;
-    return `Open, ${money(lotPrice(state, id))}`;
-  }
-  if (sq.kind === 'special') return sq.deck === 'newsflash' ? 'Draw a Newsflash!' : 'Draw The Daily Report';
-  if (sq.kind === 'zone' || sq.kind === 'exchange') return 'The Exchange: trade and make deals';
-  if (sq.kind === 'hq') return `${companyName(sq.company)} HQ`;
-  return '';
+    if (l.company) base = <>{<Co t={l.company} on="light" />} land.{tollText ?? ' Free for you.'}</>;
+    else if (l.owner === me) base = 'Yours.';
+    else if (l.owner) base = <>Owned by {state.players[l.owner]!.name}.{tollText}</>;
+    else base = `Open, for sale at ${money(lotPrice(state, id))}.`;
+  } else if (sq.kind === 'special') base = sq.deck === 'newsflash' ? 'Draw a Newsflash!' : 'Draw The Daily Report.';
+  else if (sq.kind === 'exchange') base = `The Exchange: trade and make deals. Pays ${money(state.config.exchangeIncome)} for landing here.`;
+  else if (sq.kind === 'zone') base = 'The Exchange: trade and make deals.';
+  else if (sq.kind === 'hq') base = <>{<Co t={sq.company} on="light" />} HQ.{tollText}</>;
+  return (
+    <>
+      {base}
+      {passes}
+    </>
+  );
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -603,21 +653,6 @@ function Settled({ signature, busy, children }: { signature: string; busy: boole
       {children}
     </fieldset>
   );
-}
-
-/** While the TV is animating, the phone says what's happening instead of offering the next choice early. */
-function PaceCard({ snap, me, now }: { snap: HostSnapshot; me: string; now: number }) {
-  const { state, show } = snap;
-  const mine = (id: string | undefined) => id === me;
-  const who = (id: string) => (mine(id) ? 'You' : state.players[id]!.name);
-  let text = 'Watch the TV…';
-  if (show.card && now >= show.card.at) text = `${who(show.card.player)} drew ${show.card.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'} “${show.card.title}.” Look up at the TV.`;
-  else if (show.motion && now >= show.motion.at) text = `${mine(show.motion.player) ? 'You’re' : `${state.players[show.motion.player]!.name} is`} moving to ${getSquare(BOARD, show.motion.path.at(-1)!).name}…`;
-  else if (show.dice && now >= show.dice.at) {
-    const rolled = now >= show.dice.at + TIMING.diceMs;
-    text = rolled ? `${who(show.dice.player)} rolled ${show.dice.dice[0]} and ${show.dice.dice[1]}.` : mine(show.dice.player) ? 'Rolling the dice…' : `${state.players[show.dice.player]!.name} is rolling…`;
-  }
-  return <p className="wait pace">{text}</p>;
 }
 
 /** Ticks until the given time, then stops. */

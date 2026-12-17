@@ -1,6 +1,7 @@
+import { FIXED } from './fixed';
 import { describe, expect, it } from 'vitest';
 import { EXCHANGE_ID } from '../src/engine/board';
-import { apply, createGame, currentPlayer, lotPrice, lotToll } from '../src/engine/game';
+import { apply, createGame, currentPlayer, lotPrice, lotToll, minBid } from '../src/engine/game';
 import { GameError, type GameState } from '../src/engine/state';
 
 const PLAYERS = [
@@ -10,7 +11,7 @@ const PLAYERS = [
 ];
 
 function fresh(seed = 42): GameState {
-  return createGame(PLAYERS, seed);
+  return createGame(PLAYERS, seed, FIXED);
 }
 
 /** Puts the current player one step short of a square and sets up a phase as if they had rolled into it. */
@@ -33,7 +34,7 @@ describe('starting a game', () => {
   });
 
   it('refuses fewer than 3 or more than 8 players', () => {
-    expect(() => createGame(PLAYERS.slice(0, 2), 1)).toThrow(GameError);
+    expect(() => createGame(PLAYERS.slice(0, 2), 1, FIXED)).toThrow(GameError);
   });
 });
 
@@ -126,7 +127,7 @@ describe('lots', () => {
 
 describe('a whole game of random moves', () => {
   it('runs a long random game without breaking any rule', () => {
-    let s = fresh(2026);
+    let s = fresh(314);
     let seed = 99;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
     let ipos = 0;
@@ -141,7 +142,7 @@ describe('a whole game of random moves', () => {
       else if (ph.kind === 'buy-lot') r = apply(s, { type: rand() < 0.7 ? 'buyLot' : 'declineLot', player: p.id });
       else if (ph.kind === 'auction') {
         const bidder = s.turnOrder[Math.floor(rand() * 3)]!;
-        const amount = ph.highBid + 20;
+        const amount = minBid(s) + 10;
         const ok = rand() < 0.5 && s.players[bidder]!.cash >= amount && !s.players[bidder]!.inHolding;
         r = ok ? apply(s, { type: 'bid', player: bidder, amount }) : apply(s, { type: 'closeAuction' });
       } else if (ph.kind === 'end-turn') {
@@ -165,7 +166,7 @@ describe('a whole game of random moves', () => {
         r = apply(s, { type: 'closeVote' });
       } else if (ph.kind === 'fire-sale') {
         const bidder = s.turnOrder.find((id) => id !== ph.player && !s.players[id]!.out && !s.players[id]!.inHolding && s.players[id]!.cash >= ph.highBid + 20);
-        r = bidder && rand() < 0.5 ? apply(s, { type: 'bid', player: bidder, amount: ph.highBid + 20 }) : apply(s, { type: 'closeAuction' });
+        r = bidder && rand() < 0.5 ? apply(s, { type: 'bid', player: bidder, amount: minBid(s) + 10 }) : apply(s, { type: 'closeAuction' });
       } else break;
       s = r.state;
       phases.add(s.phase.kind);

@@ -1,3 +1,4 @@
+import { FIXED } from './fixed';
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '../src/engine/cards';
 import type { Ticker } from '../src/engine/companies';
@@ -39,25 +40,34 @@ describe('cards', () => {
   });
 
   it('deals a sector move from The Daily Report', () => {
-    const s = createGame(PLAYERS, 5);
-    activate(s, 'GFHV', { a: 20 }, ['LOT:GFHV-N-1']);
-    const before = sharePrice(s, 'GFHV');
-    const { state, events } = drawSpecific(s, 'daily-GFHV-down');
-    expect(events.find((e) => e.kind === 'card')).toMatchObject({ title: 'Late Frost' });
-    expect(sharePrice(state, 'GFHV')).toBeLessThan(before);
+    const s = createGame(PLAYERS, 5, FIXED);
+    activate(s, 'HVST', { a: 20 }, ['LOT:HVST-N-1']);
+    const before = sharePrice(s, 'HVST');
+    const { state, events } = drawSpecific(s, 'daily-agriculture-down');
+    expect(events.find((e) => e.kind === 'card')).toMatchObject({ title: 'Late Frost', text: 'Agriculture falls 7.5%: Harvest (HVST).' });
+    expect(sharePrice(state, 'HVST')).toBeLessThan(before);
+  });
+
+  it('hits a merged company with news from every sector it took over', () => {
+    const s = createGame(PLAYERS, 5, FIXED);
+    activate(s, 'ASTN', { a: 20 }, ['LOT:ASTN-N-1']);
+    s.companies.ASTN.sectors = ['healthcare', 'agriculture'];
+    const before = s.companies.ASTN.sentiment;
+    const { state } = drawSpecific(s, 'daily-agriculture-up');
+    expect(state.companies.ASTN.sentiment).toBeCloseTo(before * 1.075);
   });
 
   it('crashes the whole market on a Newsflash!', () => {
-    const s = createGame(PLAYERS, 5);
-    activate(s, 'GFHV', { a: 20 }, ['LOT:GFHV-N-1']);
+    const s = createGame(PLAYERS, 5, FIXED);
+    activate(s, 'HVST', { a: 20 }, ['LOT:HVST-N-1']);
     activate(s, 'NEON', { b: 20 }, ['LOT:NEON-S-1']);
     const { state } = drawSpecific(s, 'crash');
-    expect(state.companies.GFHV.sentiment).toBeCloseTo(0.85);
+    expect(state.companies.HVST.sentiment).toBeCloseTo(0.85);
     expect(state.companies.NEON.sentiment).toBeCloseTo(0.85);
   });
 
   it('waives every toll during a Tax Holiday', () => {
-    let s = createGame(PLAYERS, 5);
+    let s = createGame(PLAYERS, 5, FIXED);
     s.lots['LOT:MRDN-E-1']!.owner = 'b';
     s = drawSpecific(s, 'tax-holiday').state;
     s.current = 2; // later in the same lap, c lands on b's lot
@@ -68,7 +78,7 @@ describe('cards', () => {
   });
 
   it('pays out a Bailout to everyone in the holding square', () => {
-    const s = createGame(PLAYERS, 5);
+    const s = createGame(PLAYERS, 5, FIXED);
     s.players.b!.inHolding = true;
     s.players.b!.debts = [{ creditor: 'c', amount: 400 }];
     const { state } = drawSpecific(s, 'bailout');
@@ -77,14 +87,14 @@ describe('cards', () => {
   });
 
   it('opens a dormant company with IPO Frenzy', () => {
-    const s = createGame(PLAYERS, 5);
+    const s = createGame(PLAYERS, 5, FIXED);
     const { state, events } = drawSpecific(s, 'ipo-frenzy');
     expect(events.some((e) => e.kind === 'ipo')).toBe(true);
     expect(state.phase.kind).toBe('auction');
   });
 
   it('shows Insider Tip only as a private event for the drawer', () => {
-    const s = createGame(PLAYERS, 5);
+    const s = createGame(PLAYERS, 5, FIXED);
     const { events } = drawSpecific(s, 'insider-tip');
     const tip = events.find((e) => e.kind === 'insider-tip');
     expect(tip).toMatchObject({ player: 'a' });
@@ -93,7 +103,7 @@ describe('cards', () => {
 
 describe('the holding square', () => {
   it('runs a margin call on a held player’s turn, selling only what the debt needs', () => {
-    let s = createGame(PLAYERS, 9);
+    let s = createGame(PLAYERS, 9, FIXED);
     activate(s, 'NVCR', { b: 30 }, ['LOT:NVCR-N-1', 'LOT:NVCR-N-2']);
     s.players.b!.cash = 0;
     s.players.b!.inHolding = true;
@@ -108,7 +118,7 @@ describe('the holding square', () => {
   });
 
   it('fire-sells a held player’s lots once their shares are gone, then knocks them out', () => {
-    let s = createGame(PLAYERS, 9);
+    let s = createGame(PLAYERS, 9, FIXED);
     s.lots['LOT:NEON-S-1']!.owner = 'b';
     s.lots['LOT:NEON-S-2']!.owner = 'b';
     s.players.b!.cash = 0;
@@ -125,7 +135,7 @@ describe('the holding square', () => {
   });
 
   it('ends the game when only one player is left standing', () => {
-    let s = createGame(PLAYERS, 9);
+    let s = createGame(PLAYERS, 9, FIXED);
     s.players.c!.out = true;
     s.players.b!.cash = 0;
     s.players.b!.inHolding = true;
@@ -138,7 +148,7 @@ describe('the holding square', () => {
 
 describe('deals', () => {
   function dealGame(): GameState {
-    const s = createGame(PLAYERS, 11);
+    const s = createGame(PLAYERS, 11, FIXED);
     activate(s, 'STCR', { a: 25, b: 10 }, ['LOT:STCR-E-1']);
     s.lots['LOT:MRDN-S-1']!.owner = 'b';
     return s;

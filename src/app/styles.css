@@ -242,10 +242,12 @@ select {
   stroke-width: 2;
 }
 
-.tile-price {
+.tile-price,
+.tile-toll,
+.hq-toll {
   font-family: var(--display);
   font-weight: 800;
-  font-size: 17px;
+  font-size: 15px;
   text-anchor: middle;
   fill: var(--ink-soft);
 }
@@ -299,7 +301,7 @@ select {
 .hq-label {
   font-family: var(--display);
   font-weight: 900;
-  font-size: 20px;
+  font-size: 22px;
   letter-spacing: 0.02em;
   text-anchor: middle;
 }
@@ -307,9 +309,9 @@ select {
 .hq-sub {
   font-family: var(--body);
   font-weight: 700;
-  font-size: 10px;
+  font-size: 11px;
   text-anchor: middle;
-  fill: #fff;
+  fill: var(--ink-soft);
 }
 
 .exchange-ring {
@@ -902,6 +904,8 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .spot,
+  .spot-layer,
   .phone .now,
   .reveal,
   .stage-outcome {
@@ -1384,4 +1388,820 @@ select {
   .tv-side {
     padding: 1rem;
   }
+}
+
+.money-input {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.co {
+  white-space: nowrap;
+}
+
+.co-ticker {
+  margin-left: 0.3em;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.92em;
+  letter-spacing: 0.03em;
+}
+
+/* Pop-ups over the board ------------------------------------------------------- */
+
+.spot-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4%;
+  background: rgba(10, 24, 17, 0.45);
+  animation: fade-in 260ms ease both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.spot {
+  width: min(100%, 44rem);
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  animation: pop-in 420ms var(--ease-out) both;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-1.5deg) scale(0.94);
+  }
+}
+
+.spot-wide {
+  width: min(100%, 58rem);
+}
+
+.spot-small {
+  width: min(100%, 34rem);
+}
+
+.spot-panel {
+  background: var(--table-2);
+  color: var(--paper);
+  padding: 1.5rem 1.7rem 1.1rem;
+}
+
+.spot-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.spot-card .reveal-daily,
+.spot-card .reveal-news {
+  padding: 1.6rem 1.8rem 1.1rem;
+}
+
+.spot-card.spot-daily {
+  background: #fbf8ef;
+}
+
+.spot-card.spot-newsflash {
+  background: var(--news-blue);
+  border: 6px solid var(--news-red);
+}
+
+.spot-card .spot-foot {
+  padding: 0.7rem 1.8rem 1rem;
+}
+
+.spot-daily .spot-foot {
+  color: #333;
+}
+
+.spot-foot {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  color: var(--mint-text);
+  font-weight: 600;
+}
+
+.spot-timer {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(127, 127, 127, 0.3);
+  overflow: hidden;
+}
+
+.spot-timer-bar {
+  height: 100%;
+  background: var(--gold);
+  transition: width 200ms linear;
+}
+
+.spot-note {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spot-button {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.spot-kicker,
+.spot-kicker-dark {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--gold);
+}
+
+.spot-kicker-dark {
+  color: var(--ink-soft);
+}
+
+.spot-panel h2 {
+  margin: 0.1rem 0 0.2rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 2.8rem;
+  line-height: 1;
+}
+
+.spot-panel h3 {
+  margin: 0.8rem 0 0.35rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.45rem;
+}
+
+.spot-panel p {
+  margin: 0.3rem 0;
+}
+
+.ipo-head {
+  border-left: 8px solid;
+  padding-left: 0.9rem;
+}
+
+.ipo-grid,
+.earn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1.6rem;
+}
+
+.earn-grid {
+  grid-template-columns: 1.1fr 1fr 1fr;
+}
+
+.split-bar {
+  display: flex;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 0.5rem 0;
+  gap: 2px;
+}
+
+.split-legend,
+.founders,
+.why,
+.payouts,
+.toll-sum,
+.headlines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.split-legend li {
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+  transform: translateY(1px);
+}
+
+.founders {
+  margin-top: 0.6rem;
+}
+
+.founders li,
+.toll-sum li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.why li::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translateY(-2px);
+}
+
+.ipo-sold {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.ipo-left {
+  font-size: 1.15rem;
+}
+
+.payout-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.1rem;
+}
+
+.payout-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  color: var(--mint-text);
+  font-size: 0.95rem;
+}
+
+.payout-who span {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.moves {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.moves td {
+  padding: 0.15rem 0.3rem;
+}
+
+.moves .up,
+.toll-sum .up,
+.spot .up {
+  color: var(--up);
+}
+
+.moves .down,
+.toll-sum .down,
+.spot .down {
+  color: var(--down);
+}
+
+.toll-sum span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.toll-sum span + span {
+  margin-left: 0.6rem;
+}
+
+.headlines li {
+  border-left: 3px solid var(--table-line);
+  padding-left: 0.6rem;
+  line-height: 1.3;
+}
+
+/* Market panel on the TV ---------------------------------------------------------- */
+
+.side-title {
+  margin: 0 0 0.2rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--mint-dim);
+}
+
+.co-cell {
+  white-space: nowrap;
+}
+
+.co-cell .chip {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.45rem;
+  border-radius: 3px;
+}
+
+.co-cell .co-name {
+  font-weight: 700;
+}
+
+.ticker-quiet {
+  margin: 0.3rem 0 0;
+  color: var(--mint-dim);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.ticker-quiet .co-name {
+  color: var(--mint-text);
+}
+
+.stake-lots {
+  border-left-color: var(--paper) !important;
+}
+
+.stake-none {
+  border-left-color: transparent !important;
+  color: var(--mint-dim);
+}
+
+/* Phone extras ---------------------------------------------------------------------- */
+
+.phone-tabs-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border-radius: 14px;
+  background: rgba(20, 32, 26, 0.08);
+}
+
+.phone-tabs-top button {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  font-size: 0.95rem;
+}
+
+.phone-tabs-top button.on {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.choice-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.route {
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  color: #c2185b;
+  white-space: nowrap;
+}
+
+.toll-text {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.alert-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+  background: rgba(10, 20, 15, 0.55);
+  animation: fade-in 200ms ease both;
+}
+
+.alert-card {
+  width: min(100%, 26rem);
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.2rem;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  animation: card-in 260ms var(--ease-out) both;
+}
+
+.alert-card p {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.alert-pay {
+  border-color: var(--danger);
+}
+
+.alert-kicker,
+.toast-kicker {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.3rem;
+  color: var(--danger);
+}
+
+.toasts {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.toast {
+  display: grid;
+  gap: 0.1rem;
+  text-align: left;
+  font-weight: 600;
+  border-radius: 14px;
+  animation: card-in 260ms var(--ease-out) both;
+}
+
+.toast-gain {
+  background: #e3f7e9;
+  border-color: #1f8a4c;
+}
+
+.toast-gain .toast-kicker {
+  color: #1f8a4c;
+}
+
+.toast-info {
+  background: #fff7dc;
+  border-color: #a88520;
+}
+
+.phone-spot h3 {
+  font-size: 1.7rem;
+}
+
+.steps-light li {
+  line-height: 1.35;
+}
+
+.portfolio .worth {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.phone .up {
+  color: #1f8a4c;
+}
+
+.phone .down {
+  color: var(--danger);
+}
+
+.tally {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 0.8rem;
+  margin: 0;
+}
+
+.tally div {
+  display: grid;
+}
+
+.tally dt {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.tally dd {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+.my-stocks,
+.news-list,
+.co-list,
+.holders,
+.who-owns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.my-stocks li {
+  padding-left: 0.6rem;
+  border-left: 6px solid;
+}
+
+.my-stocks small {
+  display: block;
+  color: var(--ink-soft);
+}
+
+.news-list li {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--board-edge);
+}
+
+.co-row {
+  border-left: 6px solid;
+  padding-left: 0.5rem;
+}
+
+.co-row.absorbed {
+  opacity: 0.6;
+}
+
+.co-row-head {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.2rem 0.3rem;
+  font-size: 1.05rem;
+}
+
+.co-row-price {
+  font-family: var(--display);
+  font-weight: 800;
+}
+
+.co-row.dormant .co-row-price,
+.co-row.absorbed .co-row-price {
+  font-family: var(--body);
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.co-detail {
+  padding: 0 0.3rem 0.4rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.co-detail p {
+  margin: 0;
+}
+
+.holders li,
+.who-head {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.who-stakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.8rem;
+  margin-top: 0.2rem;
+}
+
+.who-lots {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  margin-top: 0.15rem;
+}
+
+/* Board, second pass ------------------------------------------------------------------ */
+
+.tile-toll,
+.hq-toll {
+  fill: #c62828;
+  text-anchor: middle;
+}
+
+.hq-toll {
+  font-size: 14px;
+}
+
+.special-tag circle {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.special-tag-news circle {
+  fill: #ffe14d;
+  stroke: var(--news-blue);
+}
+
+.special-tag text {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 12px;
+  text-anchor: middle;
+  fill: var(--paper);
+}
+
+.special-tag-news text {
+  fill: var(--news-blue);
+}
+
+.exchange-rule {
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.label-leader {
+  stroke: #ff3f7f;
+  stroke-width: 3;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+}
+
+.label:not(.label-strong) .label-leader {
+  stroke: var(--ink);
+}
+
+.token-body {
+  opacity: 0.93;
+}
+
+/* Block interiors */
+
+.deck-edge {
+  stroke: rgba(20, 32, 26, 0.35);
+  stroke-width: 1;
+}
+
+.deck-paper-title {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 21px;
+  text-anchor: middle;
+  fill: #14201a;
+}
+
+.deck-news-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 23px;
+  text-anchor: middle;
+  fill: #ffe14d;
+}
+
+.motif .bldg {
+  fill: #c3d9c1;
+}
+
+.motif .window {
+  fill: #d6e7d4;
+}
+
+.motif .ticker-strip {
+  fill: #c9a646;
+  opacity: 0.7;
+}
+
+.park-path {
+  fill: none;
+  stroke: #cfe1cc;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+
+.pond {
+  fill: #c2dbd6;
+}
+
+.tree {
+  fill: #bdd6ba;
+}
+
+.tree-light {
+  fill: #cce2c9;
+}
+
+.holding-ring {
+  fill: #2a3a31;
+}
+
+.holding-core {
+  fill: #3a4d42;
+}
+
+.holding-bar {
+  stroke: #2a3a31;
+  stroke-width: 7;
+}
+
+.holding-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 26px;
+  letter-spacing: 0.18em;
+  text-anchor: middle;
+  fill: #dbeadb;
+}
+
+.readout {
+  fill: #0d1310;
+  stroke: #556b5e;
+  stroke-width: 3;
+}
+
+.seg {
+  fill: #2b1913;
+}
+
+.seg.on {
+  fill: #ff6a3d;
+  filter: drop-shadow(0 0 3px rgba(255, 106, 61, 0.8));
+}
+
+.readout-unit {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+  fill: #ff6a3d;
+  text-anchor: middle;
+}
+
+.readout-unit.small {
+  font-size: 16px;
+}
+
+.holding-sub {
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 13px;
+  text-anchor: middle;
+  fill: #cfe3d5;
+}
+
+.tile-toll.long {
+  font-size: 12.5px;
+}
+
+.ticker .note {
+  white-space: nowrap;
+}
+
+.stage-head .dice .die {
+  width: 44px;
+  height: 44px;
+}
+
+.stage-name {
+  font-size: clamp(1.9rem, 2.4vw, 2.5rem);
+}
+
+.moves td:last-child {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.stage-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In test mode the phone is a pane, so its pop-ups stay inside it. */
+.phone-frame {
+  position: relative;
+}
+
+.local .alert-modal {
+  position: absolute;
 }

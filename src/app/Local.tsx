@@ -10,7 +10,7 @@ import { TV } from './tv/TV';
 
 const KEY = 'exchange.local.v1';
 
-function load(): { state: GameState; feed: HostSnapshot['feed'] } | null {
+function load(): HostSnapshot | null {
   try {
     const raw = localStorage.getItem(KEY);
     return raw ? JSON.parse(raw) : null;
@@ -21,7 +21,7 @@ function load(): { state: GameState; feed: HostSnapshot['feed'] } | null {
 
 function save(s: HostSnapshot) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ state: s.state, feed: s.feed }));
+    localStorage.setItem(KEY, JSON.stringify({ state: s.state, feed: s.feed, round: s.round }));
   } catch {
     /* storage full or blocked: the game still runs */
   }
@@ -50,7 +50,7 @@ export function whoActs(state: GameState): string | null {
 export function Local({ onExit }: { onExit: () => void }) {
   const [host, setHost] = useState<Host | null>(() => {
     const saved = load();
-    return saved ? new Host(saved.state, save, saved.feed) : null;
+    return saved ? Host.resume(saved, save) : null;
   });
   const [snap, setSnap] = useState<HostSnapshot | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export function Local({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="local">
-      <TV snap={tv} />
+      <TV snap={tv} onSkip={() => host.skip()} />
       <div className="local-phones">
         <nav className="phone-tabs" aria-label="Players">
           {snap.state.turnOrder.map((id) => (
@@ -100,7 +100,7 @@ export function Local({ onExit }: { onExit: () => void }) {
           ))}
         </nav>
         <div className="phone-frame">
-          <Phone snap={phoneView(snap, me)} me={me} send={send} />
+          <Phone key={me} snap={phoneView(snap, me)} me={me} send={send} />
         </div>
         <button
           className="link"

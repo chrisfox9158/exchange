@@ -2,28 +2,43 @@
 // Positions use a 3×3 grid of intersections: x runs left→right, y runs top→bottom.
 // (1,1) is the Exchange; the other eight intersections are company HQs.
 
-export type Ticker = 'MRDN' | 'CSGD' | 'GFHV' | 'ASTN' | 'BKFL' | 'NVCR' | 'STCR' | 'NEON';
+export type Ticker = 'MRDN' | 'CSCD' | 'HVST' | 'ASTN' | 'BKFL' | 'NVCR' | 'STCR' | 'NEON';
 export type Tier = 'corner' | 'edge';
 export type Direction = 'N' | 'E' | 'S' | 'W';
+
+/** The eight sectors. Each company starts in one; a takeover hands the target's sectors to the acquirer. */
+export type Sector = 'banking' | 'utilities' | 'agriculture' | 'healthcare' | 'energy' | 'technology' | 'mining' | 'media';
+
+export const SECTOR_NAMES: Record<Sector, string> = {
+  banking: 'Banking',
+  utilities: 'Utilities',
+  agriculture: 'Agriculture',
+  healthcare: 'Healthcare',
+  energy: 'Energy',
+  technology: 'Technology',
+  mining: 'Mining',
+  media: 'Media',
+};
 
 export interface Company {
   ticker: Ticker;
   name: string;
-  sector: string;
+  /** The sector it starts in. */
+  sector: Sector;
   color: string;
   tier: Tier;
   hq: readonly [number, number];
 }
 
 export const COMPANIES: readonly Company[] = [
-  { ticker: 'MRDN', name: 'Meridian Trust', sector: 'Banking', color: '#2B4C7E', tier: 'corner', hq: [0, 0] },
-  { ticker: 'CSGD', name: 'Cascade Grid', sector: 'Utilities', color: '#2A8C8C', tier: 'corner', hq: [2, 0] },
-  { ticker: 'GFHV', name: 'Greenfield Harvest', sector: 'Agriculture', color: '#3E7D4F', tier: 'corner', hq: [2, 2] },
-  { ticker: 'ASTN', name: 'Asterion Health', sector: 'Healthcare', color: '#7A4A8C', tier: 'corner', hq: [0, 2] },
-  { ticker: 'BKFL', name: 'Blackflame Energy', sector: 'Oil and energy', color: '#E07B2E', tier: 'edge', hq: [1, 0] },
-  { ticker: 'NVCR', name: 'Novacore', sector: 'Technology', color: '#B83A3A', tier: 'edge', hq: [2, 1] },
-  { ticker: 'STCR', name: 'Stonecrest Minerals', sector: 'Mining and metals', color: '#D9A520', tier: 'edge', hq: [1, 2] },
-  { ticker: 'NEON', name: 'Neon Palace', sector: 'Media and entertainment', color: '#D2668F', tier: 'edge', hq: [0, 1] },
+  { ticker: 'MRDN', name: 'Meridian', sector: 'banking', color: '#2B4C7E', tier: 'corner', hq: [0, 0] },
+  { ticker: 'CSCD', name: 'Cascade', sector: 'utilities', color: '#2A8C8C', tier: 'corner', hq: [2, 0] },
+  { ticker: 'HVST', name: 'Harvest', sector: 'agriculture', color: '#3E7D4F', tier: 'corner', hq: [2, 2] },
+  { ticker: 'ASTN', name: 'Asterion', sector: 'healthcare', color: '#7A4A8C', tier: 'corner', hq: [0, 2] },
+  { ticker: 'BKFL', name: 'Blackflame', sector: 'energy', color: '#E07B2E', tier: 'edge', hq: [1, 0] },
+  { ticker: 'NVCR', name: 'Novacore', sector: 'technology', color: '#B83A3A', tier: 'edge', hq: [2, 1] },
+  { ticker: 'STCR', name: 'Stonecrest', sector: 'mining', color: '#D9A520', tier: 'edge', hq: [1, 2] },
+  { ticker: 'NEON', name: 'Neon', sector: 'media', color: '#D2668F', tier: 'edge', hq: [0, 1] },
 ];
 
 // Street names by district and the direction the street runs out from the HQ.
@@ -31,10 +46,10 @@ export const COMPANIES: readonly Company[] = [
 export const STREETS: Readonly<Record<string, readonly [string, string, string]>> = {
   'MRDN:E': ['Teller Lane', 'Ledger Street', 'Reserve Avenue'],
   'MRDN:S': ['Coin Alley', 'Vault Street', 'Treasury Boulevard'],
-  'CSGD:W': ['Meter Lane', 'Pylon Street', 'Turbine Avenue'],
-  'CSGD:S': ['Wellspring Lane', 'Aqueduct Street', 'Reservoir Boulevard'],
-  'GFHV:N': ['Hayloft Lane', 'Orchard Street', 'Granary Avenue'],
-  'GFHV:W': ['Seedling Lane', 'Silo Street', 'Harvest Boulevard'],
+  'CSCD:W': ['Meter Lane', 'Pylon Street', 'Turbine Avenue'],
+  'CSCD:S': ['Wellspring Lane', 'Aqueduct Street', 'Reservoir Boulevard'],
+  'HVST:N': ['Hayloft Lane', 'Orchard Street', 'Granary Avenue'],
+  'HVST:W': ['Seedling Lane', 'Silo Street', 'Harvest Boulevard'],
   'ASTN:E': ['Tonic Lane', 'Apothecary Street', 'Physician Avenue'],
   'ASTN:N': ['Remedy Lane', 'Clinic Street', 'Lifeline Boulevard'],
   'BKFL:W': ['Wildcat Lane', 'Derrick Street', 'Pipeline Avenue'],

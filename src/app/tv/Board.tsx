@@ -1,22 +1,37 @@
 // The board, drawn in SVG from the engine's own layout.
-// Open lots are white tiles on their district's color; company land fills solid; a privately
-// owned lot carries its owner's piece in the corner. Tokens hop along their path square by square.
+// Open lots are white tiles on their district's color, with their price. Owned land shows a red
+// toll instead: company land in a pale tint of the company's color, private land with its owner's
+// piece in the corner. Tokens float over their square and hop along their path.
 
-import { EXCHANGE_ID, type LotSquare, type Square } from '../../engine/board';
+import { EXCHANGE_ID, lotsInDistrict, type LotSquare, type Square } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { hqController } from '../../engine/expansion';
-import { lotPrice } from '../../engine/market';
+import { ipoTriggerFor, lotPrice } from '../../engine/market';
 import type { GameState } from '../../engine/state';
 import { TIMING, type Show } from '../host';
 import { PieceSvg, pieceFor } from '../pieces';
-import { COLOR } from '../theme';
+import { COLOR, money, ON_LIGHT, TINT } from '../theme';
+import { squareToll } from '../tolls';
+import { Interiors } from './Interiors';
 
-const SIZE = 1000;
+export const SIZE = 1000;
 const MARGIN = 70;
-const UNIT = (SIZE - MARGIN * 2) / 2; // grid unit → px
-const STEP = UNIT / 8; // one square
-const TILE = STEP - 7;
-const px = (v: number) => MARGIN + v * UNIT;
+export const UNIT = (SIZE - MARGIN * 2) / 2; // one block, intersection to intersection
+// Squares sit a little farther from each intersection than from each other, so the HQ circles
+// have room to breathe without covering the lots beside them.
+const EDGE = 1.32 / 8; // intersection to first square, as a fraction of a block
+const GAP = (1 - 2 * EDGE) / 6; // square to square
+const TILE = GAP * UNIT - 6;
+const HQ_R = EDGE * UNIT - TILE / 2 - 8;
+
+/** Board coordinate (0..2, in blocks) to pixels, spreading squares as above. */
+export function px(v: number): number {
+  const i = Math.min(1, Math.floor(v));
+  const f = v - i;
+  const k = Math.round(f * 8);
+  const g = k === 0 ? 0 : k === 8 ? 1 : EDGE + (k - 1) * GAP;
+  return MARGIN + (i + g) * UNIT;
+}
 
 export interface BoardProps {
   state: GameState;
@@ -54,7 +69,7 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
   const zones = squares.filter((s) => s.kind === 'zone');
 
   // Tokens, fanned out when several share a square.
-  const live = state.turnOrder.filter((id) => !state.players[id]!.out);
+  const live = state.turnOrder.filter((id) => !state.players[id]!.out && !state.players[id]!.inHolding);
   const at = live.map((id) => ({ id, ...tokenSquare(state, show, now, id) }));
   const count = new Map<string, number>();
   for (const t of at) count.set(t.square, (count.get(t.square) ?? 0) + 1);
@@ -64,24 +79,24 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
     const total = count.get(square)!;
     const n = seen.get(square) ?? 0;
     seen.set(square, n + 1);
-    // Alone: centered and full size. Sharing: smaller, spread evenly around the square.
     if (square === EXCHANGE_ID) {
       // On the Exchange, line up under the wordmark instead of covering it.
-      const size = total <= 4 ? 17 : 13;
-      return { id, moving, size, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 4), y: px(sq.y) + 48 };
+      const size = total <= 4 ? 14 : 11;
+      return { id, moving, size, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + 50 };
     }
-    const spread = total === 1 ? 0 : total === 2 ? 15 : 20;
+    const spread = total === 1 ? 0 : total === 2 ? 12 : 16;
     const angle = (n * Math.PI * 2) / total - Math.PI / 2 + (total === 2 ? Math.PI / 4 : 0);
-    return { id, moving, size: total === 1 ? 21 : total <= 3 ? 16 : 14, x: px(sq.x) + Math.cos(angle) * spread, y: px(sq.y) + Math.sin(angle) * spread };
+    return { id, moving, size: total === 1 ? 17 : total <= 3 ? 13 : 11, x: px(sq.x) + Math.cos(angle) * spread, y: px(sq.y) + Math.sin(angle) * spread };
   });
   // The current player's token draws last, on top.
   tokens.sort((a, b) => (a.id === current ? 1 : 0) - (b.id === current ? 1 : 0));
 
-  const labels = [...new Set([...highlight, ...(focus ? [focus] : [])])];
+  const labels = placeLabels([...new Set([...highlight, ...(focus ? [focus] : [])])], highlight);
 
   return (
     <svg className="board" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Game board">
       <rect x={6} y={6} width={SIZE - 12} height={SIZE - 12} rx={30} className="board-surface" />
+      <Interiors state={state} />
       <g className="streets">
         {[0, 1, 2].map((i) => (
           <g key={i}>
@@ -110,15 +125,18 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
 
       <ExchangeMark lit={highlight.includes(EXCHANGE_ID)} />
 
-      {labels.map((id) => (
-        <Label key={id} id={id} strong={highlight.includes(id)} />
+      {labels.map((l) => (
+        <Label key={l.id} {...l} />
       ))}
 
       {tokens.map(({ id, x, y, moving, size }) => (
         <g key={id} className={`token${id === current ? ' token-current' : ''}${moving ? ' token-moving' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
-          <ellipse cx={0} cy={size + 3} rx={size * 0.8} ry={size * 0.24} className="token-shadow" />
+          {/* The shadow sits on the square; the piece floats above it. */}
+          <ellipse cx={0} cy={0} rx={size * 0.85} ry={size * 0.32} className="token-shadow" />
           <g className="token-body">
-            <PieceSvg piece={pieceFor(state, id)} x={0} y={0} r={size} ringWidth={size > 18 ? 3 : 2.5} />
+            <g transform={`translate(0 ${-size * 0.75})`}>
+              <PieceSvg piece={pieceFor(state, id)} x={0} y={0} r={size} ringWidth={size > 15 ? 2.5 : 2} />
+            </g>
           </g>
         </g>
       ))}
@@ -148,11 +166,17 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
 
   if (s.kind === 'special') {
     const news = s.deck === 'newsflash';
-    const r = TILE / 2 + 6;
+    const side = (TILE + 8) / Math.SQRT2;
     return (
       <g className={cls}>
-        <path d={`M${cx} ${cy - r}L${cx + r} ${cy}L${cx} ${cy + r}L${cx - r} ${cy}Z`} className={news ? 'special-news' : 'special-daily'} />
-        {news ? <Flash cx={cx} cy={cy} /> : <Paper cx={cx} cy={cy} />}
+        <rect x={cx - side / 2} y={cy - side / 2} width={side} height={side} rx={8} transform={`rotate(45 ${cx} ${cy})`} className={news ? 'special-news' : 'special-daily'} />
+        {news ? <Flash cx={cx} cy={cy - 1} /> : <Paper cx={cx} cy={cy - 1} />}
+        <g className={news ? 'special-tag special-tag-news' : 'special-tag'}>
+          <circle cx={cx + 17} cy={cy - 17} r={9.5} />
+          <text x={cx + 17} y={cy - 13.2}>
+            {s.tag}
+          </text>
+        </g>
       </g>
     );
   }
@@ -161,28 +185,41 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
     return (
       <g className={cls}>
         <rect x={x} y={y} width={TILE} height={TILE} rx={6} className="zone" />
-        <Candles cx={cx} cy={cy} />
       </g>
     );
   }
 
   if (s.kind !== 'lot') return null;
   const lot = state.lots[s.id]!;
+  const toll = squareToll(state, s.id);
   if (lot.company) {
     return (
       <g className={cls}>
-        <rect x={x} y={y} width={TILE} height={TILE} rx={6} fill={COLOR[lot.company]} className="tile-company" />
+        <rect x={x + 1.5} y={y + 1.5} width={TILE - 3} height={TILE - 3} rx={6} fill={TINT[lot.company]} stroke={COLOR[lot.company]} strokeWidth={3} />
+        {toll && (
+          <text x={cx} y={cy + 6} className={money(toll.amount).length > 5 ? 'tile-toll long' : 'tile-toll'}>
+            {money(toll.amount)}
+          </text>
+        )}
       </g>
     );
   }
+  const badge = 7.5;
   return (
     <g className={cls}>
       <rect x={x} y={y} width={TILE} height={TILE} rx={6} className="tile-open" />
       {lot.owner ? (
-        <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - 13} y={y + 13} r={12} ringWidth={2} />
+        <>
+          <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - badge - 4} y={y + badge + 4} r={badge} ringWidth={1.5} />
+          {toll && (
+            <text x={cx} y={cy + 13} className={money(toll.amount).length > 5 ? 'tile-toll long' : 'tile-toll'}>
+              {money(toll.amount)}
+            </text>
+          )}
+        </>
       ) : (
         <text x={cx} y={cy + 6} className="tile-price">
-          ${lotPrice(state, s.id)}
+          {money(lotPrice(state, s.id))}
         </text>
       )}
     </g>
@@ -194,15 +231,27 @@ function Hq({ s, state, lit }: { s: Extract<Square, { kind: 'hq' }>; state: Game
   const dormant = state.companies[s.company].status === 'dormant';
   const cx = px(s.x);
   const cy = px(s.y);
+  const shown = owner ?? s.company;
+  const toll = squareToll(state, s.id);
+  let sub: string | null = null;
+  if (dormant) {
+    const owned = lotsInDistrict(BOARD, s.company).filter((l) => state.lots[l.id]!.owner || state.lots[l.id]!.company).length;
+    sub = `IPO ${owned}/${ipoTriggerFor(state, s.company)}`;
+  } else if (owner && owner !== s.company) sub = `now ${owner}`;
   return (
     <g className={lit ? 'lit' : undefined}>
-      <circle cx={cx} cy={cy} r={35} fill={dormant ? '#F7FAF5' : COLOR[owner ?? s.company]} stroke={COLOR[s.company]} strokeWidth={dormant ? 5 : 0} className="hq" />
-      <text x={cx} y={cy + (owner && owner !== s.company ? 1 : 7)} className="hq-label" fill={dormant ? COLOR[s.company] : '#fff'}>
+      <circle cx={cx} cy={cy} r={HQ_R} fill={dormant ? '#F7FAF5' : TINT[shown]} stroke={COLOR[shown]} strokeWidth={dormant ? 4 : 5} className="hq" />
+      <text x={cx} y={cy + (sub || toll ? 1 : 7)} className="hq-label" fill={ON_LIGHT[s.company]}>
         {s.company}
       </text>
-      {owner && owner !== s.company && (
+      {sub && (
         <text x={cx} y={cy + 17} className="hq-sub">
-          now {owner}
+          {sub}
+        </text>
+      )}
+      {!sub && toll && (
+        <text x={cx} y={cy + 18} className="hq-toll">
+          {money(toll.amount)}
         </text>
       )}
     </g>
@@ -223,35 +272,100 @@ function ExchangeMark({ lit }: { lit: boolean }) {
           <rect x={cx + dx - 5} y={cy - 40 - i * 5} width={10} height={18} rx={1.5} />
         </g>
       ))}
-      <text x={cx} y={cy + 16} className="exchange-mark">
+      <text x={cx} y={cy + 14} className="exchange-mark">
         EXCHANGE
       </text>
+      <line x1={cx - 24} y1={cy + 27} x2={cx + 24} y2={cy + 27} className="exchange-rule" />
     </g>
   );
 }
 
-/** A name pill beside a square, pushed into the open space beside its street. */
-function Label({ id, strong }: { id: string; strong: boolean }) {
-  const s = BOARD.squares.get(id)!;
-  if (s.kind === 'exchange') return null;
-  const name = s.kind === 'special' ? (s.deck === 'newsflash' ? 'Newsflash!' : 'The Daily Report') : s.name;
-  const onHorizontal = Number.isInteger(s.y) && !Number.isInteger(s.x);
-  const onVertical = Number.isInteger(s.x) && !Number.isInteger(s.y);
-  let dx = 0;
-  let dy = 0;
-  if (onHorizontal) dy = s.y === 0 ? 1 : -1;
-  else if (onVertical) dx = s.x === 2 ? -1 : 1;
-  else dy = s.y === 0 ? 1 : -1; // an HQ
-  const w = name.length * 10 + 26;
-  const h = 32;
-  let cx = px(s.x) + dx * (TILE / 2 + 14 + w / 2);
-  let cy = px(s.y) + dy * (TILE / 2 + 26);
-  cx = Math.min(SIZE - 16 - w / 2, Math.max(16 + w / 2, cx));
-  cy = Math.min(SIZE - 30, Math.max(30, cy));
+// --- Labels ------------------------------------------------------------------------------------
+
+interface PlacedLabel {
+  id: string;
+  name: string;
+  strong: boolean;
+  /** Pill center and size. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Where the dotted leader starts, when the pill had to move away from its square. */
+  leader: { x: number; y: number } | null;
+}
+
+const LABEL_H = 30;
+
+/**
+ * Puts each name pill in the open space beside its square, and moves it along the street (or
+ * further out) when that spot is taken, so no two names ever overlap. A moved pill gets a
+ * dotted line back to its square.
+ */
+function placeLabels(ids: string[], strong: string[]): PlacedLabel[] {
+  const placed: PlacedLabel[] = [];
+  const hit = (a: PlacedLabel, b: PlacedLabel) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 6;
+  // Keep pills off the Exchange medallion too.
+  const onExchange = (l: PlacedLabel) => Math.hypot(Math.max(0, Math.abs(l.x - px(1)) - l.w / 2), Math.max(0, Math.abs(l.y - px(1)) - l.h / 2)) < 86;
+  for (const id of ids) {
+    const s = BOARD.squares.get(id)!;
+    if (s.kind === 'exchange') continue;
+    const name = s.name;
+    const w = name.length * 9.4 + 26;
+    const h = LABEL_H;
+    const sx = px(s.x);
+    const sy = px(s.y);
+    const horizontal = Number.isInteger(s.y) && !Number.isInteger(s.x);
+    const vertical = Number.isInteger(s.x) && !Number.isInteger(s.y);
+    // Which way is open space: into the board, away from its edge.
+    const outY = s.y === 0 ? 1 : s.y === 2 ? -1 : s.y < 1 ? 1 : -1;
+    const outX = s.x === 0 ? 1 : s.x === 2 ? -1 : s.x < 1 ? 1 : -1;
+    const candidates: { x: number; y: number }[] = [];
+    for (let ring = 0; ring < 5; ring++) {
+      const shifts = ring === 0 ? [0] : [ring, -ring];
+      for (const k of shifts) {
+        if (horizontal || (!vertical && s.kind === 'hq')) {
+          candidates.push({ x: sx + k * (w * 0.55 + 10), y: sy + outY * (TILE / 2 + 24) });
+          candidates.push({ x: sx, y: sy + outY * (TILE / 2 + 24 + Math.abs(k) * (h + 8)) });
+        } else {
+          candidates.push({ x: sx + outX * (TILE / 2 + 16 + w / 2), y: sy + k * (h + 8) });
+          candidates.push({ x: sx + outX * (TILE / 2 + 16 + w / 2 + Math.abs(k) * 30), y: sy });
+        }
+      }
+    }
+    let best: PlacedLabel | null = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i]!;
+      const x = Math.min(SIZE - 14 - w / 2, Math.max(14 + w / 2, c.x));
+      const y = Math.min(SIZE - 24, Math.max(24, c.y));
+      const l: PlacedLabel = { id, name, strong: strong.includes(id), x, y, w, h, leader: null };
+      if (placed.some((p) => hit(p, l)) || onExchange(l)) continue;
+      if (i > 0) l.leader = { x: sx, y: sy };
+      best = l;
+      break;
+    }
+    if (!best) best = { id, name, strong: strong.includes(id), x: sx, y: sy + outY * (TILE / 2 + 24), w, h, leader: null };
+    placed.push(best);
+  }
+  return placed;
+}
+
+function Label({ name, strong, x, y, w, h, leader }: PlacedLabel) {
+  // The leader runs from the square's edge to the nearest point on the pill.
+  let line = null;
+  if (leader) {
+    const nx = Math.max(x - w / 2, Math.min(x + w / 2, leader.x));
+    const ny = Math.max(y - h / 2, Math.min(y + h / 2, leader.y));
+    const d = Math.hypot(nx - leader.x, ny - leader.y) || 1;
+    const sx = leader.x + ((nx - leader.x) / d) * (TILE / 2 + 2);
+    const sy = leader.y + ((ny - leader.y) / d) * (TILE / 2 + 2);
+    line = <line x1={sx} y1={sy} x2={nx} y2={ny} className="label-leader" />;
+  }
   return (
     <g className={strong ? 'label label-strong' : 'label'}>
-      <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={h / 2} />
-      <text x={cx} y={cy + 6}>
+      {line}
+      <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={h / 2} />
+      <text x={x} y={y + 5.5}>
         {name}
       </text>
     </g>
@@ -261,25 +375,15 @@ function Label({ id, strong }: { id: string; strong: boolean }) {
 function Paper({ cx, cy }: { cx: number; cy: number }) {
   return (
     <g className="glyph-paper">
-      <rect x={cx - 12} y={cy - 13} width={24} height={26} rx={2} />
-      <line x1={cx - 8} y1={cy - 7} x2={cx + 8} y2={cy - 7} className="thick" />
-      <line x1={cx - 8} y1={cy - 1} x2={cx + 8} y2={cy - 1} />
-      <line x1={cx - 8} y1={cy + 4} x2={cx + 8} y2={cy + 4} />
-      <line x1={cx - 8} y1={cy + 9} x2={cx + 3} y2={cy + 9} />
+      <rect x={cx - 10} y={cy - 11} width={20} height={22} rx={2} />
+      <line x1={cx - 6.5} y1={cy - 6} x2={cx + 6.5} y2={cy - 6} className="thick" />
+      <line x1={cx - 6.5} y1={cy - 1} x2={cx + 6.5} y2={cy - 1} />
+      <line x1={cx - 6.5} y1={cy + 3.5} x2={cx + 6.5} y2={cy + 3.5} />
+      <line x1={cx - 6.5} y1={cy + 8} x2={cx + 2} y2={cy + 8} />
     </g>
   );
 }
 
 function Flash({ cx, cy }: { cx: number; cy: number }) {
-  return <path className="glyph-flash" d={`M${cx + 3} ${cy - 16}L${cx - 9} ${cy + 3}h8l-3 13 13-19h-8z`} />;
-}
-
-function Candles({ cx, cy }: { cx: number; cy: number }) {
-  return (
-    <g className="glyph-candles">
-      <rect x={cx - 11} y={cy - 3} width={6} height={10} rx={1} />
-      <rect x={cx - 3} y={cy - 8} width={6} height={12} rx={1} />
-      <rect x={cx + 5} y={cy - 12} width={6} height={13} rx={1} />
-    </g>
-  );
+  return <path className="glyph-flash" d={`M${cx + 2.5} ${cy - 14}L${cx - 8} ${cy + 2.5}h7l-2.5 11.5 11.5-16.5h-7z`} />;
 }

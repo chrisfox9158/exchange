@@ -2,7 +2,11 @@
 // countdowns, keeps the TV's running commentary, and saves after every change so a refresh
 // picks up where the game left off. It knows nothing about the network; transports plug in.
 
-import { apply, createGame, type NewPlayer } from '../engine/game';
+import { getSquare, type LotSquare } from '../engine/board';
+import { BOARD } from '../engine/boardInstance';
+import { COMPANIES, type Ticker } from '../engine/companies';
+import { apply, createGame, minBid, type NewPlayer } from '../engine/game';
+import { sharePrice } from '../engine/market';
 import { GameError, type Action, type GameEvent, type GameState } from '../engine/state';
 import { narrate, type FeedLine } from './narrate';
 
@@ -13,12 +17,54 @@ export interface Clock {
   deadline: number;
 }
 
+/** One player's round, for their earnings-season summary. Worth figures stay on their own phone. */
+export interface PlayerRound {
+  earnings: number;
+  tollsIn: number;
+  tollsOut: number;
+  exchange: number;
+  /** Cash plus shares at market plus private land at list. Hidden from everyone else. */
+  worthBefore?: number;
+  worthAfter?: number;
+}
+
+export interface RoundRecap {
+  /** The round that just ended. */
+  round: number;
+  earnings: { ticker: Ticker; total: number; paid: Record<string, number> }[];
+  /** Share price when the round began and now, for every public company. */
+  prices: { ticker: Ticker; before: number; after: number }[];
+  /** The round's biggest moments, oldest first. */
+  headlines: string[];
+  players: Record<string, PlayerRound>;
+}
+
+/** What the host is tracking through the current round. */
+export interface RoundLog {
+  startPrices: Partial<Record<Ticker, number>>;
+  headlines: string[];
+  players: Record<string, PlayerRound>;
+}
+
+/**
+ * Big moments that take over the TV for a while. Some stop play (an IPO briefing, earnings
+ * season); a card reveal just lingers so everyone can read it. The host can skip any of them.
+ */
+export type Spotlight =
+  | { kind: 'card'; at: number; until: number; player: string; deck: 'daily' | 'newsflash'; title: string; text: string }
+  | { kind: 'ipo'; at: number; until: number; ticker: Ticker; price: number; founders: Record<string, number>; blocks: number; blockSize: number; opening: number; pool: number }
+  | { kind: 'ipo-next'; at: number; until: number; ticker: Ticker; winner: string | null; paid: number; blocksLeft: number; blockSize: number; opening: number }
+  | { kind: 'earnings'; at: number; until: number; recap: RoundRecap };
+
+export const blocksPlay = (s: Spotlight) => s.kind !== 'card';
+
 /** What the TV animates, and when. All times are epoch milliseconds. */
 export interface Show {
   dice: { player: string; dice: [number, number]; at: number } | null;
   /** A token hopping along its path; `from` is where it started. */
   motion: { player: string; from: string; path: string[]; at: number } | null;
-  card: { player: string; deck: 'daily' | 'newsflash'; title: string; text: string; at: number } | null;
+  /** Queued in time order; the one on screen is the one whose window contains now. */
+  spotlights: Spotlight[];
   /** Phones hold the next choice until the TV has caught up. */
   paceUntil: number;
 }
@@ -28,13 +74,45 @@ export interface HostSnapshot {
   feed: FeedLine[];
   clock: Clock | null;
   show: Show;
+  round?: RoundLog;
 }
 
-/** Animation timing, shared by the host (for pacing) and the TV (for drawing). */
-export const TIMING = { diceMs: 1000, stepMs: 240, landMs: 500, cardMs: 4200, cardPaceMs: 2200 };
+/** Animation and pop-up timing, shared by the host (for pacing) and the screens (for drawing). */
+export const TIMING = {
+  diceMs: 1000,
+  stepMs: 240,
+  landMs: 500,
+  /** A card stays up this long unless skipped; phones wait the shorter pace before play goes on. */
+  cardMs: 15000,
+  cardPaceMs: 5000,
+  ipoMs: 10000,
+  ipoNextMs: 7000,
+  earningsMs: 45000,
+};
 
 export function noShow(): Show {
-  return { dice: null, motion: null, card: null, paceUntil: 0 };
+  return { dice: null, motion: null, spotlights: [], paceUntil: 0 };
+}
+
+/** The spotlight on screen right now, if any. */
+export function activeSpotlight(show: Show, now: number): Spotlight | null {
+  return (show.spotlights ?? []).find((s) => s.at <= now && now < s.until) ?? null;
+}
+
+function worthOf(state: GameState, pid: string): number {
+  const p = state.players[pid]!;
+  let w = p.cash;
+  for (const c of COMPANIES) w += (state.companies[c.ticker].holdings[pid] ?? 0) * sharePrice(state, c.ticker);
+  for (const [id, l] of Object.entries(state.lots)) if (l.owner === pid) w += l.price ?? 0;
+  return Math.round(w);
+}
+
+function freshRound(state: GameState): RoundLog {
+  const startPrices: RoundLog['startPrices'] = {};
+  for (const c of COMPANIES) if (state.companies[c.ticker].status === 'active') startPrices[c.ticker] = sharePrice(state, c.ticker);
+  const players: RoundLog['players'] = {};
+  for (const id of state.turnOrder) players[id] = { earnings: 0, tollsIn: 0, tollsOut: 0, exchange: 0, worthBefore: worthOf(state, id) };
+  return { startPrices, headlines: [], players };
 }
 
 export const AUCTION_SECONDS = 10;
@@ -55,9 +133,16 @@ export class Host {
     private save: (s: HostSnapshot) => void = () => {},
     feed: FeedLine[] = [],
   ) {
-    this.snapshot = { state: initial, feed, clock: null, show: noShow() };
+    this.snapshot = { state: initial, feed, clock: null, show: noShow(), round: freshRound(initial) };
     this.nextLine = (feed.at(-1)?.id ?? 0) + 1;
     this.syncClock(null);
+  }
+
+  /** Picks a saved game back up, round log and all. */
+  static resume(saved: HostSnapshot, save?: (s: HostSnapshot) => void): Host {
+    const host = new Host(saved.state, save, saved.feed);
+    if (saved.round) host.snapshot = { ...host.snapshot, round: saved.round };
+    return host;
   }
 
   static start(players: NewPlayer[], seed = Date.now() % 2147483647, save?: (s: HostSnapshot) => void): Host {
@@ -89,8 +174,12 @@ export class Host {
     const prevState = this.snapshot.state;
     try {
       const { state, events } = apply(this.snapshot.state, action);
-      const lines = events.map((e) => narrate(state, e)).filter((l): l is Omit<FeedLine, 'id'> => l !== null);
-      this.snapshot = { ...this.snapshot, state, show: this.choreograph(prevState, events) };
+      const lines = events.flatMap((e) => narrate(state, e));
+      let round = this.track(state, events, lines);
+      this.pendingRound = null;
+      const show = this.choreograph(prevState, state, events, round);
+      if (this.pendingRound) round = this.pendingRound;
+      this.snapshot = { ...this.snapshot, state, round, show };
       this.pushLines(lines);
       const bid = action.type === 'bid';
       this.syncClock(prevPhase, bid);
@@ -101,12 +190,42 @@ export class Host {
     }
   }
 
-  /** Lays out the TV's animations for what just happened, one after another. */
-  private choreograph(prev: GameState, events: GameEvent[]): Show {
-    const now = Date.now();
-    const show: Show = { ...this.snapshot.show };
-    let t = Math.max(now, show.paceUntil > now ? show.paceUntil : now);
+  /** Keeps the round's tally for earnings season. Returns the log to store. */
+  private track(state: GameState, events: GameEvent[], lines: Omit<FeedLine, 'id'>[]): RoundLog {
+    const log: RoundLog = structuredClone(this.snapshot.round ?? freshRound(this.snapshot.state));
+    const p = (id: string) => (log.players[id] ??= { earnings: 0, tollsIn: 0, tollsOut: 0, exchange: 0 });
     for (const e of events) {
+      if (e.kind === 'toll') {
+        p(e.player).tollsOut += e.amount;
+        p(e.owner).tollsIn += e.amount;
+      } else if (e.kind === 'company-toll') {
+        p(e.player).tollsOut += e.amount;
+        for (const [pid, cut] of Object.entries(e.paid ?? {})) p(pid).tollsIn += cut;
+      } else if (e.kind === 'income') p(e.player).exchange += e.amount;
+      else if (e.kind === 'earnings') for (const [pid, cut] of Object.entries(e.paid)) p(pid).earnings += cut;
+      else if (e.kind === 'ipo' && log.startPrices[e.ticker] === undefined) log.startPrices[e.ticker] = e.price;
+    }
+    for (const l of lines) if (l.big && !l.privateTo && !l.text.startsWith('Earnings season')) log.headlines.push(l.text);
+    log.headlines = log.headlines.slice(-12);
+    return log;
+  }
+
+  /** Lays out the TV's animations and pop-ups for what just happened, one after another. */
+  private choreograph(prev: GameState, next: GameState, events: GameEvent[], log: RoundLog): Show {
+    const now = Date.now();
+    const show: Show = { ...this.snapshot.show, spotlights: (this.snapshot.show.spotlights ?? []).filter((s) => s.until > now) };
+    let t = Math.max(now, show.paceUntil);
+    const queue = (s: Spotlight) => {
+      // A new pop-up cuts the one before it short.
+      for (const o of show.spotlights) if (o.until > s.at) o.until = s.at;
+      show.spotlights = [...show.spotlights.filter((o) => o.until > o.at), s];
+      if (blocksPlay(s)) t = s.until;
+    };
+    for (const e of events) {
+      if (e.kind === 'rolled' || e.kind === 'moved') {
+        // The board needs to be seen again: a lingering card steps aside.
+        for (const o of show.spotlights) if (o.kind === 'card' && o.until > t) o.until = Math.max(o.at, t);
+      }
       if (e.kind === 'rolled') {
         show.dice = { player: e.player, dice: e.dice, at: t };
         t += TIMING.diceMs;
@@ -115,12 +234,66 @@ export class Host {
         show.motion = { player: e.player, from, path: e.path, at: t };
         t += e.path.length * TIMING.stepMs + TIMING.landMs;
       } else if (e.kind === 'card') {
-        show.card = { player: e.player, deck: e.deck, title: e.title, text: e.text, at: t };
+        queue({ kind: 'card', at: t, until: t + TIMING.cardMs, player: e.player, deck: e.deck, title: e.title, text: e.text });
         t += TIMING.cardPaceMs;
+      } else if (e.kind === 'ipo') {
+        const c = next.companies[e.ticker];
+        const ph = next.phase;
+        const blocks = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.blocksLeft : 0;
+        const blockSize = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.shares : 0;
+        queue({ kind: 'ipo', at: t, until: t + TIMING.ipoMs, ticker: e.ticker, price: e.price, founders: e.founders, blocks, blockSize, opening: minBid(next), pool: c.pool });
+      } else if (e.kind === 'auction-opened' && e.item.kind === 'ipo' && !events.some((x) => x.kind === 'ipo')) {
+        const won = events.find((x) => x.kind === 'auction-won');
+        queue({
+          kind: 'ipo-next',
+          at: t,
+          until: t + TIMING.ipoNextMs,
+          ticker: e.item.ticker,
+          winner: won?.kind === 'auction-won' ? won.player : null,
+          paid: won?.kind === 'auction-won' ? won.price : 0,
+          blocksLeft: e.item.blocksLeft,
+          blockSize: e.item.shares,
+          opening: minBid(next),
+        });
+      } else if (e.kind === 'round') {
+        queue({ kind: 'earnings', at: t, until: t + TIMING.earningsMs, recap: this.recap(next, events, log) });
       }
     }
     show.paceUntil = Math.max(show.paceUntil, t);
     return show;
+  }
+
+  /** Wraps up the round that just ended, then starts a fresh log. */
+  private recap(state: GameState, events: GameEvent[], log: RoundLog): RoundRecap {
+    const earnings = events.flatMap((e) => (e.kind === 'earnings' ? [{ ticker: e.ticker, total: e.total, paid: e.paid }] : []));
+    const prices = COMPANIES.filter((c) => state.companies[c.ticker].status === 'active').map((c) => {
+      const after = sharePrice(state, c.ticker);
+      return { ticker: c.ticker, before: log.startPrices[c.ticker] ?? after, after };
+    });
+    const players: RoundRecap['players'] = {};
+    for (const id of state.turnOrder) {
+      const r = { ...(log.players[id] ?? { earnings: 0, tollsIn: 0, tollsOut: 0, exchange: 0 }) };
+      r.worthAfter = worthOf(state, id);
+      players[id] = r;
+    }
+    const recap: RoundRecap = { round: state.round - 1, earnings, prices, headlines: log.headlines, players };
+    this.pendingRound = freshRound(state);
+    return recap;
+  }
+
+  private pendingRound: RoundLog | null = null;
+
+  /** The host's Skip/Start/Continue: ends the pop-up on screen now and moves everything after it up. */
+  skip() {
+    const now = Date.now();
+    const show = this.snapshot.show;
+    const on = activeSpotlight(show, now);
+    if (!on) return;
+    const saved = on.until - now;
+    const spotlights = show.spotlights.map((s) => (s === on ? { ...s, until: now } : s.at >= on.until && blocksPlay(on) ? { ...s, at: s.at - saved, until: s.until - saved } : s));
+    const paceUntil = blocksPlay(on) ? Math.max(now, show.paceUntil - saved) : show.paceUntil;
+    this.snapshot = { ...this.snapshot, show: { ...show, spotlights, paceUntil }, clock: null };
+    this.syncClock(null);
   }
 
   dispose() {
@@ -181,7 +354,21 @@ export function tvView(s: HostSnapshot): HostSnapshot {
   const state = structuredClone(s.state);
   for (const p of Object.values(state.players)) p.cash = -1;
   state.decks = { daily: [], newsflash: [] };
-  return { state, clock: s.clock, show: s.show, feed: s.feed.filter((l) => !l.privateTo) };
+  state.deals = []; // offers stay between the two players until accepted
+  return { state, clock: s.clock, show: hideWorth(s.show, null), feed: s.feed.filter((l) => !l.privateTo) };
+}
+
+/** Net worth is cash-revealing: each phone sees only its own. */
+function hideWorth(show: Show, keep: string | null): Show {
+  return {
+    ...show,
+    spotlights: (show.spotlights ?? []).map((sp) => {
+      if (sp.kind !== 'earnings') return sp;
+      const players: RoundRecap['players'] = {};
+      for (const [id, r] of Object.entries(sp.recap.players)) players[id] = id === keep ? r : { ...r, worthBefore: undefined, worthAfter: undefined };
+      return { ...sp, recap: { ...sp.recap, players } };
+    }),
+  };
 }
 
 /** A phone's copy: only its own cash, and only its own private lines. */
@@ -189,5 +376,6 @@ export function phoneView(s: HostSnapshot, playerId: string): HostSnapshot {
   const state = structuredClone(s.state);
   for (const p of Object.values(state.players)) if (p.id !== playerId) p.cash = -1;
   state.decks = { daily: [], newsflash: [] };
-  return { state, clock: s.clock, show: s.show, feed: s.feed.filter((l) => !l.privateTo || l.privateTo === playerId) };
+  state.deals = state.deals.filter((d) => d.from === playerId || d.to === playerId);
+  return { state, clock: s.clock, show: hideWorth(s.show, playerId), feed: s.feed.filter((l) => !l.privateTo || l.privateTo === playerId) };
 }

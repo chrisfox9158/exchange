@@ -1,0 +1,337 @@
+// Phone pieces beyond the turn itself: pop-up alerts (tolls paid and earned), the market
+// explorer, what to show while the TV has a big moment up, and route arrows for move choices.
+
+import { useEffect, useState } from 'react';
+import { getSquare, lotsInDistrict, type LotSquare } from '../../engine/board';
+import { BOARD } from '../../engine/boardInstance';
+import { COMPANIES, SECTOR_NAMES, type Ticker } from '../../engine/companies';
+import { companyLotIds, companyStage, ipoTriggerFor, sectorsOf, sharePrice } from '../../engine/market';
+import type { GameState } from '../../engine/state';
+import type { FeedLine } from '../narrate';
+import { activeSpotlight, TIMING, type HostSnapshot, type Spotlight } from '../host';
+import { PieceBadge, pieceFor } from '../pieces';
+import { Co, Rich } from '../Rich';
+import { COLOR, money } from '../theme';
+
+// --- Route arrows --------------------------------------------------------------------
+
+const ARROW = { N: '↑', S: '↓', E: '→', W: '←' } as const;
+
+/** "↑ ←" for a path that heads up, then turns left. Tells apart two squares with similar names. */
+export function route(from: string, path: string[]): string {
+  const dirs: string[] = [];
+  let prev = getSquare(BOARD, from);
+  for (const id of path) {
+    const s = getSquare(BOARD, id);
+    const d = s.y < prev.y ? 'N' : s.y > prev.y ? 'S' : s.x > prev.x ? 'E' : 'W';
+    if (dirs.at(-1) !== d) dirs.push(d);
+    prev = s;
+  }
+  return dirs.map((d) => ARROW[d as keyof typeof ARROW]).join(' ');
+}
+
+// --- Alerts ------------------------------------------------------------------------------
+
+const seenKey = (me: string) => `exchange.seen.${me}`;
+
+/**
+ * Pops up private news as it happens: a toll you owe (tap to acknowledge), money you just made
+ * off someone else (worth a gloat), and heads-ups. Held back while the TV is still animating.
+ */
+export function Alerts({ feed, me, paused }: { feed: FeedLine[]; me: string; paused: boolean }) {
+  const lastId = feed.at(-1)?.id ?? 0;
+  const [seen, setSeen] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem(seenKey(me)));
+      return Number.isFinite(v) && v > 0 ? v : lastId;
+    } catch {
+      return lastId;
+    }
+  });
+  const mark = (id: number) => {
+    const next = Math.max(seen, id);
+    setSeen(next);
+    try {
+      localStorage.setItem(seenKey(me), String(next));
+    } catch {
+      /* fine */
+    }
+  };
+
+  const fresh = feed.filter((l) => l.privateTo === me && l.alert && l.id > seen);
+  const pay = fresh.find((l) => l.alert === 'pay');
+  const toasts = fresh.filter((l) => l.alert !== 'pay').slice(-3);
+
+  // Good news fades on its own after a while.
+  useEffect(() => {
+    if (paused || toasts.length === 0 || pay) return;
+    const t = setTimeout(() => mark(toasts.at(-1)!.id), 9000);
+    return () => clearTimeout(t);
+  });
+
+  if (paused) return null;
+  if (pay) {
+    return (
+      <div className="alert-modal" role="alertdialog" aria-labelledby={`alert-${pay.id}`}>
+        <div className="alert-card alert-pay">
+          <div className="alert-kicker">You pay</div>
+          <p id={`alert-${pay.id}`}>
+            <Rich text={pay.text} on="light" />
+          </p>
+          <button className="primary huge" onClick={() => mark(pay.id)}>
+            OK
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (toasts.length === 0) return null;
+  return (
+    <div className="toasts">
+      {toasts.map((l) => (
+        <button key={l.id} className={`toast toast-${l.alert}`} onClick={() => mark(l.id)}>
+          {l.alert === 'gain' && <span className="toast-kicker">Cha-ching</span>}
+          <Rich text={l.text} on="light" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// --- What the phone shows while the TV has the floor ---------------------------------------
+
+export function PaceCard({ snap, me, now }: { snap: HostSnapshot; me: string; now: number }) {
+  const { state, show } = snap;
+  const spot = activeSpotlight(show, now);
+  if (spot && spot.kind !== 'card') return <SpotOnPhone spot={spot} state={state} me={me} now={now} />;
+  const mine = (id: string | undefined) => id === me;
+  const who = (id: string) => (mine(id) ? 'You' : state.players[id]!.name);
+  let text = 'Watch the TV…';
+  if (spot?.kind === 'card') text = `${who(spot.player)} drew ${spot.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}: “${spot.title}.” Look up at the TV.`;
+  else if (show.motion && now >= show.motion.at) text = `${mine(show.motion.player) ? 'You’re' : `${state.players[show.motion.player]!.name} is`} moving to ${getSquare(BOARD, show.motion.path.at(-1)!).name}…`;
+  else if (show.dice && now >= show.dice.at) {
+    const rolled = now >= show.dice.at + TIMING.diceMs;
+    text = rolled ? `${who(show.dice.player)} rolled ${show.dice.dice[0]} and ${show.dice.dice[1]}.` : mine(show.dice.player) ? 'Rolling the dice…' : `${state.players[show.dice.player]!.name} is rolling…`;
+  }
+  return <p className="wait pace">{text}</p>;
+}
+
+function SpotOnPhone({ spot, state, me, now }: { spot: Exclude<Spotlight, { kind: 'card' }>; state: GameState; me: string; now: number }) {
+  const secs = Math.ceil(Math.max(0, spot.until - now) / 1000);
+  const cash = state.players[me]!.cash;
+  if (spot.kind === 'ipo') {
+    const c = state.companies[spot.ticker];
+    const mine = spot.founders[me] ?? 0;
+    return (
+      <section className="card phone-spot">
+        <div className="spot-kicker-dark">Going public</div>
+        <h3>
+          <Co t={spot.ticker} on="light" /> is going public
+        </h3>
+        <p>
+          {money(spot.price)} a share, {c.totalShares} shares in all.{mine > 0 && <> You get {mine} founder shares for your land.</>}
+        </p>
+        <ol className="steps steps-light">
+          <li>
+            {spot.blocks} blocks of {spot.blockSize} shares go up for auction, one at a time. A block is worth about {money(spot.blockSize * spot.price)}.
+          </li>
+          <li>The first bid must be at least {money(spot.opening)}. You have {money(cash)}.</li>
+          <li>Shareholders split every toll paid on its land and get earnings each round. The biggest holder is CEO.</li>
+        </ol>
+        <p className="muted">Bidding opens in {secs}s.</p>
+      </section>
+    );
+  }
+  if (spot.kind === 'ipo-next') {
+    return (
+      <section className="card phone-spot">
+        <div className="spot-kicker-dark">
+          <Co t={spot.ticker} on="light" /> IPO
+        </div>
+        <p className="lead">
+          {spot.winner ? `${spot.winner === me ? 'You' : state.players[spot.winner]!.name} won ${spot.blockSize} shares for ${money(spot.paid)}.` : 'Nobody bid on that block.'}
+        </p>
+        <p>
+          {spot.blocksLeft === 1 ? 'Last block' : `${spot.blocksLeft} blocks left`}: {spot.blockSize} shares, first bid at least {money(spot.opening)}. Bidding opens in {secs}s.
+        </p>
+      </section>
+    );
+  }
+  return <Portfolio spot={spot} state={state} me={me} secs={secs} />;
+}
+
+/** Earnings season, personally: what you made, what moved, and what's coming. */
+function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind: 'earnings' }>; state: GameState; me: string; secs: number }) {
+  const r = spot.recap;
+  const mine = r.players[me];
+  const holdings = COMPANIES.filter((c) => (state.companies[c.ticker].holdings[me] ?? 0) > 0 && state.companies[c.ticker].status === 'active');
+  const delta = mine?.worthAfter !== undefined && mine.worthBefore !== undefined ? mine.worthAfter - mine.worthBefore : null;
+  const news = r.headlines.filter((h) => holdings.some((c) => h.includes(`⟦${c.ticker}⟧`)) || h.includes(state.players[me]!.name)).slice(-4);
+  return (
+    <section className="card phone-spot portfolio">
+      <div className="spot-kicker-dark">Round {r.round} wrap-up</div>
+      <h3>Your earnings season</h3>
+      {delta !== null && (
+        <p className={`worth ${delta >= 0 ? 'up' : 'down'}`}>
+          You're worth {money(mine!.worthAfter!)}, {delta >= 0 ? 'up' : 'down'} {money(Math.abs(delta))} this round.
+        </p>
+      )}
+      <dl className="tally">
+        <div>
+          <dt>Earnings</dt>
+          <dd className="up">+{money(mine?.earnings ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>Tolls you collected</dt>
+          <dd className="up">+{money(mine?.tollsIn ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>Tolls you paid</dt>
+          <dd className="down">−{money(mine?.tollsOut ?? 0)}</dd>
+        </div>
+        <div>
+          <dt>From the Exchange</dt>
+          <dd className="up">+{money(mine?.exchange ?? 0)}</dd>
+        </div>
+      </dl>
+      {holdings.length > 0 ? (
+        <>
+          <h4>Your stocks</h4>
+          <ul className="my-stocks">
+            {holdings.map((c) => {
+              const p = r.prices.find((x) => x.ticker === c.ticker);
+              const pct = p && p.before ? ((p.after - p.before) / p.before) * 100 : 0;
+              const n = state.companies[c.ticker].holdings[me]!;
+              const next = nextEarnings(state, c.ticker, me);
+              return (
+                <li key={c.ticker} style={{ borderLeftColor: COLOR[c.ticker] }}>
+                  <div>
+                    <Co t={c.ticker} on="light" /> {n} shares, {money(n * sharePrice(state, c.ticker))}
+                    <span className={pct > 0.05 ? 'up' : pct < -0.05 ? 'down' : 'muted'}> {pct > 0.05 ? `▲ ${pct.toFixed(1)}%` : pct < -0.05 ? `▼ ${Math.abs(pct).toFixed(1)}%` : 'steady'}</span>
+                  </div>
+                  <small>Next earnings, if nothing changes: about {money(next)}.</small>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="muted">You don't own any stock yet. Shares pay out every round; land near an HQ to help a company go public.</p>
+      )}
+      {news.length > 0 && (
+        <>
+          <h4>News that touched you</h4>
+          <ul className="news-list">
+            {news.map((h, i) => (
+              <li key={i}>
+                <Rich text={h} on="light" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="muted">Next round in {secs}s.</p>
+    </section>
+  );
+}
+
+function nextEarnings(state: GameState, t: Ticker, me: string): number {
+  const c = state.companies[t];
+  const per = state.config.earningsPerLot[companyStage(state, t)];
+  const total = per * companyLotIds(state, t).length;
+  return c.totalShares ? (total * (c.holdings[me] ?? 0)) / c.totalShares : 0;
+}
+
+// --- Market explorer -----------------------------------------------------------------------
+
+export function MarketView({ state, me }: { state: GameState; me: string }) {
+  const [open, setOpen] = useState<Ticker | null>(null);
+  const name = (id: string) => (id === me ? 'You' : state.players[id]!.name);
+  return (
+    <div className="market-view">
+      <section className="card">
+        <h3>Companies</h3>
+        <ul className="co-list">
+          {COMPANIES.map(({ ticker: t }) => {
+            const c = state.companies[t];
+            const lots = companyLotIds(state, t).length;
+            const isOpen = open === t;
+            return (
+              <li key={t} className={`co-row ${c.status}`} style={{ borderLeftColor: COLOR[t] }}>
+                <button className="co-row-head" onClick={() => setOpen(isOpen ? null : t)} aria-expanded={isOpen}>
+                  <Co t={t} on="light" />
+                  <span className="co-row-price">{c.status === 'active' ? money(sharePrice(state, t)) : c.status === 'absorbed' ? `Now part of ${c.absorbedInto}` : 'Not public'}</span>
+                </button>
+                {isOpen && (
+                  <div className="co-detail">
+                    <p className="muted">
+                      {sectorsOf(state, t).map((s) => SECTOR_NAMES[s]).join(', ')}
+                      {c.status === 'active' && <>. {lots} lots, {companyStage(state, t)}.</>}
+                    </p>
+                    {c.status === 'dormant' && <DormantProgress state={state} t={t} />}
+                    {c.status === 'active' && (
+                      <>
+                        <p>CEO: {c.ceo ? name(c.ceo) : 'nobody'}. {c.pool > 0 ? `${c.pool} shares for sale on the Exchange.` : 'No shares left at the bank.'}</p>
+                        <ul className="holders">
+                          {Object.entries(c.holdings)
+                            .filter(([, n]) => n > 0)
+                            .sort((a, b) => b[1] - a[1])
+                            .map(([pid, n]) => (
+                              <li key={pid}>
+                                <PieceBadge piece={pieceFor(state, pid)} size={22} /> {name(pid)}: {n} shares ({Math.round((n / c.totalShares) * 100)}%)
+                              </li>
+                            ))}
+                          <li className="muted">Public float: {c.float} shares ({Math.round((c.float / c.totalShares) * 100)}%)</li>
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section className="card">
+        <h3>Who owns what</h3>
+        <ul className="who-owns">
+          {state.turnOrder.map((pid) => {
+            const lots = Object.entries(state.lots).filter(([, l]) => l.owner === pid);
+            const stakes = COMPANIES.filter((c) => (state.companies[c.ticker].holdings[pid] ?? 0) > 0 && state.companies[c.ticker].status === 'active');
+            return (
+              <li key={pid}>
+                <div className="who-head">
+                  <PieceBadge piece={pieceFor(state, pid)} size={28} /> <b>{name(pid)}</b>
+                  {state.players[pid]!.out && <span className="muted"> (out)</span>}
+                </div>
+                {stakes.length === 0 && lots.length === 0 && <div className="muted">Nothing yet.</div>}
+                {stakes.length > 0 && (
+                  <div className="who-stakes">
+                    {stakes.map((c) => (
+                      <span key={c.ticker}>
+                        <Co t={c.ticker} on="light" tickerOnly /> {state.companies[c.ticker].holdings[pid]}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {lots.length > 0 && <div className="who-lots">{lots.map(([id]) => getSquare(BOARD, id).name).join(', ')}</div>}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted">Cash is private. Everything else is public.</p>
+      </section>
+    </div>
+  );
+}
+
+function DormantProgress({ state, t }: { state: GameState; t: Ticker }) {
+  const district = lotsInDistrict(BOARD, t);
+  const owned = district.filter((l: LotSquare) => state.lots[l.id]!.owner || state.lots[l.id]!.company).length;
+  const need = ipoTriggerFor(state, t);
+  return (
+    <p>
+      Goes public once {need} of its {district.length} district lots are owned. {owned} so far.
+    </p>
+  );
+}

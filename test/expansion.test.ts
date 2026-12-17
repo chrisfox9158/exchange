@@ -1,3 +1,4 @@
+import { FIXED } from './fixed';
 import { describe, expect, it } from 'vitest';
 import type { Ticker } from '../src/engine/companies';
 import { apply, createGame, currentPlayer, sharePrice } from '../src/engine/game';
@@ -30,7 +31,7 @@ function landOn(state: GameState, player: string, squareId: string): GameState {
 }
 
 function game(): GameState {
-  const s = createGame(PLAYERS, 3);
+  const s = createGame(PLAYERS, 3, FIXED);
   for (const p of Object.values(s.players)) p.cash = 5000;
   return s;
 }

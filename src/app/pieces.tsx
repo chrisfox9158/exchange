@@ -20,7 +20,15 @@ export const PIECES: Piece[] = [
     name: 'Bull',
     color: '#F4EFE2',
     ink: '#14201A',
-    draw: () => <path d="M2.5 5c1.7 0 2.8 1.6 4.3 3h10.4c1.5-1.4 2.6-3 4.3-3 0 3.1-1.6 5.2-3.8 5.7L16.6 16c-.4 2.4-2.3 4.2-4.6 4.2s-4.2-1.8-4.6-4.2L6.3 10.7C4.1 10.2 2.5 8.1 2.5 5Z M10 16.5a.9.9 0 1 0 0 .01Z M14 16.5a.9.9 0 1 0 0 .01Z" fillRule="evenodd" />,
+    // Built as a left half plus its mirror image, so both sides match exactly.
+    draw: () => (
+      <>
+        <path d={mirrored('M12 8.6H7.6C6 8.6 4.4 7.6 3.3 5.2C2.6 8.6 4.4 11 7 11.3L7.4 15.2C7.8 18.4 9.7 20.6 12 20.6')} />
+        <path d={pair('M7.2 11.8L4.4 13.1L7.5 14.4Z')} />
+        <circle cx={10.3} cy={17.4} r={0.95} fill="currentColor" className="cut" />
+        <circle cx={13.7} cy={17.4} r={0.95} fill="currentColor" className="cut" />
+      </>
+    ),
   },
   {
     id: 'bear',
@@ -28,10 +36,13 @@ export const PIECES: Piece[] = [
     color: '#2A2A2A',
     ink: '#F4EFE2',
     draw: () => (
-      <path
-        d="M6.5 3a3 3 0 0 1 2.9 2.2A7.6 7.6 0 0 1 12 4.8c.9 0 1.8.1 2.6.4A3 3 0 1 1 18.8 9 7.4 7.4 0 0 1 19.5 12.5 7.5 7.5 0 0 1 4.5 12.5c0-1.2.3-2.4.7-3.5A3 3 0 0 1 6.5 3Z M12 13.6c-1.6 0-2.9 1-2.9 2.3S10.4 18.2 12 18.2s2.9-1 2.9-2.3-1.3-2.3-2.9-2.3Z"
-        fillRule="evenodd"
-      />
+      <>
+        <circle cx={6.4} cy={6.4} r={3.1} />
+        <circle cx={17.6} cy={6.4} r={3.1} />
+        <ellipse cx={12} cy={13} rx={7.6} ry={7.2} />
+        <ellipse cx={12} cy={16} rx={3.1} ry={2.4} fill="currentColor" className="cut" />
+        <ellipse cx={12} cy={15.2} rx={1.3} ry={0.9} />
+      </>
     ),
   },
   {
@@ -88,6 +99,48 @@ export const PIECES: Piece[] = [
   },
 ];
 
+/**
+ * Closes a left-half outline (drawn from the top center down to the bottom center) with its
+ * mirror image across x = 12. Only absolute M, L, H, V and C commands are used in halves.
+ */
+function mirrored(half: string): string {
+  const tokens = half.match(/[MLHVCZ]|-?\d*\.?\d+/g)!;
+  const cmds: { c: string; n: number[] }[] = [];
+  for (const t of tokens) {
+    if (/[A-Z]/.test(t)) cmds.push({ c: t, n: [] });
+    else cmds.at(-1)!.n.push(Number(t));
+  }
+  if (cmds.at(-1)!.c === 'Z') return half; // a closed shape on one side: mirror it as a copy
+  // Collect points to reverse: walk the half and record each segment's end point.
+  const flip = (x: number) => 24 - x;
+  let out = half;
+  // Walk back from the bottom center up the right side by replaying segments in reverse.
+  const pts: { c: string; n: number[]; from: [number, number] }[] = [];
+  let cur: [number, number] = [0, 0];
+  for (const { c, n } of cmds) {
+    const from = cur;
+    if (c === 'M' || c === 'L') cur = [n[0]!, n[1]!];
+    else if (c === 'H') cur = [n[0]!, cur[1]];
+    else if (c === 'V') cur = [cur[0], n[0]!];
+    else if (c === 'C') cur = [n[4]!, n[5]!];
+    if (c !== 'M') pts.push({ c, n, from });
+  }
+  for (const { c, n, from } of pts.reverse()) {
+    if (c === 'C') out += `C${flip(n[2]!)} ${n[3]} ${flip(n[0]!)} ${n[1]} ${flip(from[0])} ${from[1]}`;
+    else out += `L${flip(from[0])} ${from[1]}`;
+  }
+  return out + 'Z';
+}
+
+/** A closed shape on the left side plus its mirror on the right. */
+export function pair(shape: string): string {
+  return shape + ' ' + shape.replace(/([MLC])([^MLCZ]*)/g, (_, c: string, args: string) => {
+    const n = args.trim().split(/[\s,]+/).map(Number);
+    for (let i = 0; i < n.length; i += 2) n[i] = 24 - n[i]!;
+    return c + n.join(' ');
+  });
+}
+
 export function pieceFor(state: GameState, playerId: string): Piece {
   const seat = Math.max(0, state.turnOrder.indexOf(playerId));
   return PIECES[seat % PIECES.length]!;
@@ -99,7 +152,7 @@ export function PieceSvg({ piece, x, y, r, ring = '#14201A', ringWidth = 2.5 }: 
   return (
     <g>
       <circle cx={x} cy={y} r={r} fill={piece.color} stroke={ring} strokeWidth={ringWidth} />
-      <g transform={`translate(${x - 12 * s} ${y - 12 * s}) scale(${s})`} fill={piece.ink}>
+      <g transform={`translate(${x - 12 * s} ${y - 12 * s}) scale(${s})`} fill={piece.ink} color={piece.color}>
         {piece.draw()}
       </g>
     </g>

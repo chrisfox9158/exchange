@@ -22,7 +22,8 @@ interface SquareBase {
 export interface ExchangeSquare extends SquareBase { kind: 'exchange' }
 export interface ZoneSquare extends SquareBase { kind: 'zone' }
 export interface HqSquare extends SquareBase { kind: 'hq'; company: Ticker }
-export interface SpecialSquare extends SquareBase { kind: 'special'; deck: Deck }
+/** `tag` tells the specials apart: "1"–"8" clockwise for The Daily Report, a compass point for Newsflash!. */
+export interface SpecialSquare extends SquareBase { kind: 'special'; deck: Deck; tag: string }
 export interface LotSquare extends SquareBase {
   kind: 'lot';
   /** The company whose district this lot sits in. */
@@ -89,7 +90,7 @@ export function buildBoard(): Board {
       if (k === 4) {
         const id = `SPECIAL:${a.join(',')}-${b.join(',')}`;
         const deck: Deck = inner ? 'newsflash' : 'daily';
-        add({ id, kind: 'special', deck, name: deck === 'newsflash' ? 'Newsflash!' : 'The Daily Report', x, y, neighbors: [] });
+        add({ id, kind: 'special', deck, tag: '', name: '', x, y, neighbors: [] });
         chain.push(id);
         continue;
       }
@@ -129,7 +130,31 @@ export function buildBoard(): Board {
     }
   }
 
+  nameSpecials(squares);
   return { squares, exchangeId: EXCHANGE_ID };
+}
+
+/**
+ * Gives each special square a name of its own, so "go to The Daily Report" is never ambiguous:
+ * The Daily Report No. 1 to No. 8 clockwise from the top left, and Newsflash! North, East, South, West.
+ */
+function nameSpecials(squares: Map<string, Square>) {
+  const specials = [...squares.values()].filter((s): s is SpecialSquare => s.kind === 'special');
+  const compass = (s: SpecialSquare) => (s.y < 1 ? 'North' : s.x > 1 ? 'East' : s.y > 1 ? 'South' : 'West');
+  for (const s of specials.filter((s) => s.deck === 'newsflash')) {
+    s.tag = compass(s)[0]!;
+    s.name = `Newsflash! ${compass(s)}`;
+  }
+  // Clockwise around the center, starting with the top-left one.
+  const start = Math.atan2(-1, -0.5);
+  const turn = (s: SpecialSquare) => (Math.atan2(s.y - 1, s.x - 1) - start + 4 * Math.PI) % (2 * Math.PI);
+  specials
+    .filter((s) => s.deck === 'daily')
+    .sort((a, b) => turn(a) - turn(b))
+    .forEach((s, i) => {
+      s.tag = String(i + 1);
+      s.name = `The Daily Report No. ${i + 1}`;
+    });
 }
 
 export function getSquare(board: Board, id: string): Square {
