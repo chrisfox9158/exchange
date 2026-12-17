@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { CARDS } from '../src/engine/cards';
+import type { Ticker } from '../src/engine/companies';
+import { apply, createGame, currentPlayer, sharePrice } from '../src/engine/game';
+import type { Action, GameState } from '../src/engine/state';
+
+const PLAYERS = [
+  { id: 'a', name: 'Chris' },
+  { id: 'b', name: 'Josh' },
+  { id: 'c', name: 'Sam' },
+];
+
+const run = (s: GameState, ...actions: Action[]) => actions.reduce((st, act) => apply(st, act).state, s);
+
+function activate(s: GameState, ticker: Ticker, holdings: Record<string, number>, lots: string[]) {
+  const c = s.companies[ticker];
+  const held = Object.values(holdings).reduce((a, b) => a + b, 0);
+  Object.assign(c, { status: 'active', totalShares: 100, float: 30, holdings: { ...holdings }, pool: 70 - held, sentiment: 1 });
+  c.ceo = Object.entries(holdings).sort((x, y) => y[1] - x[1])[0]![0];
+  for (const id of lots) s.lots[id] = { owner: null, company: ticker };
+}
+
+/** Puts a specific card on top of a deck and lands the current player on a special square of that deck. */
+function drawSpecific(s: GameState, cardId: string): { state: GameState; events: ReturnType<typeof apply>['events'] } {
+  const card = CARDS.get(cardId)!;
+  const st = structuredClone(s);
+  st.decks[card.deck] = [cardId, ...st.decks[card.deck].filter((id) => id !== cardId)];
+  const square = card.deck === 'daily' ? 'SPECIAL:0,0-1,0' : 'SPECIAL:1,0-1,1';
+  const p = currentPlayer(st);
+  st.phase = { kind: 'move', dice: [1, 1], options: [{ to: square, path: [square], cameFrom: 'x' }] };
+  return apply(st, { type: 'move', player: p.id, to: square });
+}
+
+describe('cards', () => {
+  it('has 30 Daily Report cards and 18 Newsflash! cards', () => {
+    const all = [...CARDS.values()];
+    expect(all.filter((c) => c.deck === 'daily')).toHaveLength(30);
+    expect(all.filter((c) => c.deck === 'newsflash')).toHaveLength(18);
+  });
+
+  it('deals a sector move from The Daily Report', () => {
+    const s = createGame(PLAYERS, 5);
+    activate(s, 'GFHV', { a: 20 }, ['LOT:GFHV-N-1']);
+    const before = sharePrice(s, 'GFHV');
+    const { state, events } = drawSpecific(s, 'daily-GFHV-down');
+    expect(events.find((e) => e.kind === 'card')).toMatchObject({ title: 'Late Frost' });
+    expect(sharePrice(state, 'GFHV')).toBeLessThan(before);
+  });
+
+  it('crashes the whole market on a Newsflash!', () => {
+    const s = createGame(PLAYERS, 5);
+    activate(s, 'GFHV', { a: 20 }, ['LOT:GFHV-N-1']);
+    activate(s, 'NEON', { b: 20 }, ['LOT:NEON-S-1']);
+    const { state } = drawSpecific(s, 'crash');
+    expect(state.companies.GFHV.sentiment).toBeCloseTo(0.85);
+    expect(state.companies.NEON.sentiment).toBeCloseTo(0.85);
+  });
+
+  it('waives every toll during a Tax Holiday', () => {
+    let s = createGame(PLAYERS, 5);
+    s.lots['LOT:MRDN-E-1']!.owner = 'b';
+    s = drawSpecific(s, 'tax-holiday').state;
+    s.current = 2; // later in the same lap, c lands on b's lot
+    const cash = s.players.c!.cash;
+    s.phase = { kind: 'move', dice: [1, 1], options: [{ to: 'LOT:MRDN-E-1', path: ['LOT:MRDN-E-1'], cameFrom: 'x' }] };
+    s = run(s, { type: 'move', player: 'c', to: 'LOT:MRDN-E-1' });
+    expect(s.players.c!.cash).toBe(cash);
+  });
+
+  it('pays out a Bailout to everyone in the holding square', () => {
+    const s = createGame(PLAYERS, 5);
+    s.players.b!.inHolding = true;
+    s.players.b!.debts = [{ creditor: 'c', amount: 400 }];
+    const { state } = drawSpecific(s, 'bailout');
+    expect(state.players.b!.inHolding).toBe(false);
+    expect(state.players.b!.debts).toEqual([]);
+  });
+
+  it('opens a dormant company with IPO Frenzy', () => {
+    const s = createGame(PLAYERS, 5);
+    const { state, events } = drawSpecific(s, 'ipo-frenzy');
+    expect(events.some((e) => e.kind === 'ipo')).toBe(true);
+    expect(state.phase.kind).toBe('auction');
+  });
+
+  it('shows Insider Tip only as a private event for the drawer', () => {
+    const s = createGame(PLAYERS, 5);
+    const { events } = drawSpecific(s, 'insider-tip');
+    const tip = events.find((e) => e.kind === 'insider-tip');
+    expect(tip).toMatchObject({ player: 'a' });
+  });
+});
+
+describe('the holding square', () => {
+  it('runs a margin call on a held player’s turn, selling only what the debt needs', () => {
+    let s = createGame(PLAYERS, 9);
+    activate(s, 'NVCR', { b: 30 }, ['LOT:NVCR-N-1', 'LOT:NVCR-N-2']);
+    s.players.b!.cash = 0;
+    s.players.b!.inHolding = true;
+    s.players.b!.debts = [{ creditor: 'c', amount: 50 }];
+    s.phase = { kind: 'end-turn' };
+    const { state, events } = apply(s, { type: 'endTurn', player: 'a' });
+    expect(events.some((e) => e.kind === 'margin-call')).toBe(true);
+    expect(state.players.b!.inHolding).toBe(false);
+    expect(state.companies.NVCR.holdings.b).toBeLessThan(30);
+    expect(state.companies.NVCR.holdings.b).toBeGreaterThan(20);
+    expect(state.phase.kind).toBe('roll'); // paid up, b plays the turn
+  });
+
+  it('fire-sells a held player’s lots once their shares are gone, then knocks them out', () => {
+    let s = createGame(PLAYERS, 9);
+    s.lots['LOT:NEON-S-1']!.owner = 'b';
+    s.lots['LOT:NEON-S-2']!.owner = 'b';
+    s.players.b!.cash = 0;
+    s.players.b!.inHolding = true;
+    s.players.b!.debts = [{ creditor: 'a', amount: 5000 }];
+    s.phase = { kind: 'end-turn' };
+    s = run(s, { type: 'endTurn', player: 'a' });
+    expect(s.phase).toMatchObject({ kind: 'fire-sale', player: 'b' });
+    s = run(s, { type: 'bid', player: 'c', amount: 60 }, { type: 'closeAuction' }, { type: 'closeAuction' });
+    expect(s.lots['LOT:NEON-S-1']!.owner).toBe('c');
+    expect(s.lots['LOT:NEON-S-2']!.owner).toBe(null);
+    expect(s.players.b!.out).toBe(true);
+    expect(currentPlayer(s).id).toBe('c');
+  });
+
+  it('ends the game when only one player is left standing', () => {
+    let s = createGame(PLAYERS, 9);
+    s.players.c!.out = true;
+    s.players.b!.cash = 0;
+    s.players.b!.inHolding = true;
+    s.players.b!.debts = [{ creditor: 'a', amount: 100 }];
+    s.phase = { kind: 'end-turn' };
+    s = run(s, { type: 'endTurn', player: 'a' });
+    expect(s.phase).toEqual({ kind: 'game-over', winner: 'a' });
+  });
+});
+
+describe('deals', () => {
+  function dealGame(): GameState {
+    const s = createGame(PLAYERS, 11);
+    activate(s, 'STCR', { a: 25, b: 10 }, ['LOT:STCR-E-1']);
+    s.lots['LOT:MRDN-S-1']!.owner = 'b';
+    return s;
+  }
+
+  it('only lets a player propose from the Exchange', () => {
+    const s = dealGame();
+    s.players.a!.position = 'LOT:MRDN-E-1';
+    expect(() =>
+      apply(s, { type: 'proposeDeal', player: 'a', to: 'b', give: { cash: 100, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:MRDN-S-1'] } }),
+    ).toThrow('from the Exchange');
+  });
+
+  it('swaps cash, shares and lots when accepted', () => {
+    let s = dealGame();
+    s = run(s, {
+      type: 'proposeDeal',
+      player: 'a',
+      to: 'b',
+      give: { cash: 100, shares: { STCR: 5 }, lots: [] },
+      get: { cash: 0, shares: {}, lots: ['LOT:MRDN-S-1'] },
+    });
+    const id = s.deals[0]!.id;
+    s = run(s, { type: 'respondDeal', player: 'b', dealId: id, accept: true });
+    expect(s.lots['LOT:MRDN-S-1']!.owner).toBe('a');
+    expect(s.companies.STCR.holdings).toMatchObject({ a: 20, b: 15 });
+    expect(s.players.b!.cash).toBe(s.config.startingCash + 100);
+  });
+
+  it('can bail a held player out on the spot', () => {
+    let s = dealGame();
+    s.players.b!.cash = 0;
+    s.players.b!.inHolding = true;
+    s.players.b!.debts = [{ creditor: 'c', amount: 80 }];
+    s = run(
+      s,
+      { type: 'proposeDeal', player: 'a', to: 'b', give: { cash: 100, shares: {}, lots: [] }, get: { cash: 0, shares: { STCR: 5 }, lots: [] } },
+    );
+    s = run(s, { type: 'respondDeal', player: 'b', dealId: s.deals[0]!.id, accept: true });
+    expect(s.players.b!.inHolding).toBe(false);
+    expect(s.players.b!.cash).toBe(20);
+    expect(s.players.c!.cash).toBe(s.config.startingCash + 80);
+  });
+});

@@ -58,6 +58,8 @@ export function frontierCompanyFor(state: GameState, lotId: string, playerId: st
     const c = state.companies[ticker];
     const held = c.holdings[playerId] ?? 0;
     if (c.status !== 'active' || !c.ceo || held === 0) continue;
+    // Antitrust Probe: the biggest company sits out a lap.
+    if (state.effects.lap.some((e) => e.kind === 'antitrust' && e.ticker === ticker)) continue;
     if (!isFrontier(state, lotId, ticker)) continue;
     if (held > bestShares) {
       best = ticker;

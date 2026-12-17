@@ -88,7 +88,13 @@ export function companyToll(state: GameState, ticker: Ticker, lotId: string): nu
   const lot = getSquare(BOARD, lotId) as LotSquare;
   const m = state.config.stageTollMultiplier;
   const mult = c.conglomerate ? m.conglomerate : lotsOnBlock(BOARD, lot.block).length === 6 && ownsBlock(state, ticker, lot.block) ? m.corporation : m.startup;
-  return Math.round(lotToll(state, lotId) * mult);
+  return Math.round(lotToll(state, lotId) * mult * sizeFactor(state, ticker));
+}
+
+/** Bigger companies charge more everywhere. */
+export function sizeFactor(state: GameState, ticker: Ticker): number {
+  const extra = Math.max(0, companyLotIds(state, ticker).length - 3);
+  return 1 + state.config.tollPerExtraLot * extra;
 }
 
 /** Landing on a company's HQ costs outsiders double the toll of its cheapest lot. */
@@ -96,7 +102,7 @@ export function hqToll(state: GameState, ticker: Ticker): number {
   const tier = companyInfo(ticker).tier;
   const base = lotListPrice(state.config, 1, tier) * state.config.tollRate;
   const stage = companyStage(state, ticker);
-  return Math.round(2 * base * state.config.stageTollMultiplier[stage]);
+  return Math.round(2 * base * state.config.stageTollMultiplier[stage] * sizeFactor(state, ticker));
 }
 
 /**
@@ -165,6 +171,15 @@ export function checkIpo(ctx: Ctx, lotId: string): boolean {
   const district = lotsInDistrict(BOARD, ticker);
   const owned = district.filter((l) => state.lots[l.id]!.owner !== null || state.lots[l.id]!.company !== null);
   if (owned.length < state.config.ipoTriggerLots) return false;
+  startIpo(ctx, ticker);
+  return true;
+}
+
+/** Takes a dormant company public now: founders' lots become shares, and the auction opens. */
+export function startIpo(ctx: Ctx, ticker: Ticker) {
+  const { state, events } = ctx;
+  const c = state.companies[ticker];
+  const district = lotsInDistrict(BOARD, ticker);
 
   // Founders: each privately owned district lot converts into shares and becomes company land.
   const cfg = state.config;
@@ -202,7 +217,6 @@ export function checkIpo(ctx: Ctx, lotId: string): boolean {
     state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
     events.push({ kind: 'auction-opened', item });
   }
-  return true;
 }
 
 export function isActivePlayer(p: PlayerState | undefined): p is PlayerState {

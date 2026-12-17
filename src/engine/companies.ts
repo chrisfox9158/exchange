@@ -45,7 +45,7 @@ export const STREETS: Readonly<Record<string, readonly [string, string, string]>
   'NVCR:W': ['Startup Way', 'Server Street', 'Unicorn Boulevard'],
   'STCR:E': ['Pickaxe Lane', 'Quarry Street', 'Ironworks Avenue'],
   'STCR:W': ['Ore Cart Alley', 'Smelter Row', 'Copper Boulevard'],
-  'STCR:N': ['Prospector Way', 'Nugget Street', 'Mother Lode Boulevard'],
+  'STCR:N': ['Prospector Way', 'Nugget Street', 'Motherlode Boulevard'],
   'NEON:S': ['Backlot Lane', 'Studio Street', 'Marquee Boulevard'],
   'NEON:N': ['Casting Alley', 'Box Office Row', 'Premiere Avenue'],
   'NEON:E': ['Spotlight Way', 'Headline Street', 'Red Carpet Boulevard'],

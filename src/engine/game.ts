@@ -19,14 +19,18 @@ import {
   moveSentiment,
   newCompanyState,
   payShareholders,
-  playerHeldShares,
   refreshCeo,
   sharePrice,
   stake,
   type Ctx,
 } from './market';
 import { acquireLot, frontierCompanyFor, hqController, settle } from './expansion';
+import { drawCard, freshDeck } from './cards';
+import { cancelDeal, proposeDeal, respondDeal } from './deals';
+import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
+import { adjustToll, expireLaps, lapActive, noEffects } from './effects';
 import { pay, payCompany } from './money';
+import { autoCloseVote, resolveVote, startVote } from './votes';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
 import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState } from './state';
@@ -64,7 +68,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
     };
   }
 
-  return {
+  const state: GameState = {
     version: 1,
     config,
     seed: seed | 0,
@@ -77,7 +81,14 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
     phase: { kind: 'roll' },
     hqOffer: null,
     rights: [],
+    deals: [],
+    decks: { daily: [], newsflash: [] },
+    effects: noEffects(),
+    nextId: 1,
   };
+  state.decks.daily = freshDeck(state, 'daily');
+  state.decks.newsflash = freshDeck(state, 'newsflash');
+  return state;
 }
 
 export function currentPlayer(state: GameState): PlayerState {
@@ -135,9 +146,10 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
 
     case 'bid': {
-      if (state.phase.kind !== 'auction') throw new GameError('No auction is running');
+      if (state.phase.kind !== 'auction' && state.phase.kind !== 'fire-sale') throw new GameError('No auction is running');
       const player = requirePlayer(state, action.player);
       if (player.out || player.inHolding) throw new GameError('You can’t bid right now');
+      if (state.phase.kind === 'fire-sale' && state.phase.player === player.id) throw new GameError('You can’t bid on your own fire sale');
       const min = state.phase.highBid + state.config.minBidIncrement;
       if (!Number.isInteger(action.amount) || action.amount < min) throw new GameError(`Bid at least $${min}`);
       if (action.amount > player.cash) throw new GameError('You can’t bid more than your cash');
@@ -148,6 +160,10 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
 
     case 'closeAuction': {
+      if (state.phase.kind === 'fire-sale') {
+        closeFireSaleLot(ctx, state.phase);
+        break;
+      }
       if (state.phase.kind !== 'auction') throw new GameError('No auction is running');
       closeAuction(ctx, state.phase);
       break;
@@ -159,6 +175,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (!c || c.status !== 'active') throw new GameError('That company isn’t trading');
       const discount = state.hqOffer === action.ticker;
       if (!discount && !isOnExchange(BOARD, player.position)) throw new GameError('Shares are bought on the Exchange');
+      if (!discount && lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
       requireCount(action.count);
       if (action.count > c.pool) throw new GameError(`Only ${c.pool} shares are for sale`);
       const unit = sharePrice(state, action.ticker);
@@ -177,6 +194,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     case 'sellShares': {
       const player = requireTurn(state, action.player, 'end-turn');
       if (!isOnExchange(BOARD, player.position)) throw new GameError('Shares are sold on the Exchange');
+      if (lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
       sellShares(ctx, player, action.ticker, action.count);
       break;
     }
@@ -191,9 +209,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (challenger.out) throw new GameError('That player is out');
       if (c.ceo === challenger.id) throw new GameError('They already run it');
       if ((c.holdings[player.id] ?? 0) === 0) throw new GameError('Only shareholders can call a vote');
-      state.phase = { kind: 'vote', ticker: action.ticker, challenger: challenger.id, caller: player.id, votes: {}, resume: state.phase.kind };
-      events.push({ kind: 'vote-called', ticker: action.ticker, challenger: challenger.id, caller: player.id });
-      autoCloseVote(ctx);
+      startVote(ctx, action.ticker, challenger.id, player.id, state.phase.kind);
       break;
     }
 
@@ -319,6 +335,21 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       break;
     }
 
+    case 'proposeDeal': {
+      proposeDeal(ctx, requirePlayer(state, action.player), requirePlayer(state, action.to), action.give, action.get);
+      break;
+    }
+
+    case 'respondDeal': {
+      respondDeal(ctx, requirePlayer(state, action.player), action.dealId, action.accept);
+      break;
+    }
+
+    case 'cancelDeal': {
+      cancelDeal(ctx, requirePlayer(state, action.player), action.dealId);
+      break;
+    }
+
     case 'endTurn': {
       requireTurn(state, action.player, 'end-turn');
       state.hqOffer = null;
@@ -394,7 +425,7 @@ function land(ctx: Ctx, player: PlayerState) {
       }
       const move = lot.company ? 'capture' : lot.owner ? 'buyout' : 'expand';
       const base = lotPrice(state, square.id);
-      const price = move === 'capture' ? base * state.config.captureMultiple : base;
+      const price = move === 'capture' ? base * (state.effects.captureMultiple ?? state.config.captureMultiple) : base;
       const ceo = state.companies[ticker].ceo!;
       state.phase = { kind: 'company-offer', move, ticker, lotId: square.id, lander: player.id, ceo, price };
       ctx.events.push({ kind: 'company-offer', move, ticker, lotId: square.id, lander: player.id, ceo, price });
@@ -417,12 +448,15 @@ function land(ctx: Ctx, player: PlayerState) {
       state.hqOffer = ticker; // Shareholders may buy at a discount here.
       return;
     }
-    const amount = hqToll(state, ticker);
-    ctx.events.push({ kind: 'company-toll', player: player.id, ticker, square: square.id, amount });
-    payCompany(ctx, player, ticker, amount);
+    const amount = adjustToll(state, hqToll(state, ticker), ticker);
+    if (amount > 0) {
+      ctx.events.push({ kind: 'company-toll', player: player.id, ticker, square: square.id, amount });
+      payCompany(ctx, player, ticker, amount);
+    }
+    return;
   }
 
-  // Special squares get their cards in a later piece of the engine.
+  if (square.kind === 'special') drawCard(ctx, square.deck, player);
 }
 
 /** An open lot nobody's company claimed: the lander may buy it, or it goes to auction. */
@@ -449,13 +483,15 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
       events.push({ kind: 'immune', player: player.id, ticker: lot.company });
       return;
     }
-    const amount = companyToll(state, lot.company, lotId);
+    const amount = adjustToll(state, companyToll(state, lot.company, lotId), lot.company);
+    if (amount === 0) return;
     events.push({ kind: 'company-toll', player: player.id, ticker: lot.company, square: lotId, amount });
     payCompany(ctx, player, lot.company, amount);
     return;
   }
   if (lot.owner && lot.owner !== player.id) {
-    const amount = lotToll(state, lotId);
+    const amount = adjustToll(state, lotToll(state, lotId), null);
+    if (amount === 0) return;
     events.push({ kind: 'toll', player: player.id, owner: lot.owner, lotId, amount });
     pay(ctx, player, lot.owner, amount);
   }
@@ -515,68 +551,100 @@ function sellShares(ctx: Ctx, player: PlayerState, ticker: Ticker, count: number
   refreshCeo(ctx, ticker);
 }
 
-function autoCloseVote(ctx: Ctx) {
-  const phase = ctx.state.phase;
-  if (phase.kind !== 'vote') return;
-  const c = ctx.state.companies[phase.ticker];
-  const voters = Object.entries(c.holdings).filter(([pid, n]) => n > 0 && !ctx.state.players[pid]!.out);
-  // The challenger always backs themselves, so only everyone else needs to have voted.
-  if (voters.every(([pid]) => pid === phase.challenger || pid in phase.votes)) resolveVote(ctx, phase);
-}
-
-function resolveVote(ctx: Ctx, phase: Extract<Phase, { kind: 'vote' }>) {
-  const { state, events } = ctx;
-  const c = state.companies[phase.ticker];
-  const held = playerHeldShares(c);
-  const needed = Math.floor(held / 2) + 1;
-  let support = 0;
-  for (const [pid, n] of Object.entries(c.holdings)) {
-    // The challenger backs themselves; anyone who didn't vote backs the sitting CEO.
-    const yes = pid === phase.challenger ? true : phase.votes[pid] === true;
-    if (yes) support += n;
-  }
-  const won = support >= needed;
-  events.push({ kind: 'vote-result', ticker: phase.ticker, challenger: phase.challenger, won, support, needed });
-  if (won) {
-    c.ceo = phase.challenger;
-    events.push({ kind: 'ceo', ticker: phase.ticker, player: phase.challenger, reason: 'vote' });
-  }
-  state.phase = { kind: phase.resume };
-}
-
 /** End of a round: every active company pays earnings, then prices are recorded for the ticker. */
 function earningsSeason(ctx: Ctx) {
   const { state, events } = ctx;
+  const fx = state.effects;
   for (const c of Object.values(state.companies)) {
     if (c.status !== 'active') continue;
     const stage = companyStage(state, c.ticker);
-    const total = state.config.earningsPerLot[stage] * companyLotIds(state, c.ticker).length;
+    let total = state.config.earningsPerLot[stage] * companyLotIds(state, c.ticker).length * fx.earningsMultiplier;
+    if (fx.spotlight === c.ticker) total *= 2;
+    total = Math.round(total);
     const paid = payShareholders(ctx, c.ticker, total);
     events.push({ kind: 'earnings', ticker: c.ticker, total, paid });
   }
   for (const c of Object.values(state.companies)) if (c.status === 'active') c.history.push(sharePrice(state, c.ticker));
+  // Effects that last "until the next earnings season" end here.
+  fx.earningsMultiplier = 1;
+  fx.spotlight = null;
+  fx.scandal = null;
+  fx.captureMultiple = null;
+  // Anyone holding cash while held puts it toward their debts.
+  for (const p of Object.values(state.players)) if (p.inHolding) settleDebts(ctx, p);
 }
 
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
   const n = state.turnOrder.length;
-  const start = state.current;
-  let wrapped = false;
-  for (let step = 1; step <= n; step++) {
-    const next = (start + step) % n;
-    if (!wrapped && next <= start) {
+  for (let guard = 0; guard < n * 2; guard++) {
+    const start = state.current;
+    const next = (start + 1) % n;
+    if (next <= start) {
       // Passed the end of the turn order: the round is over.
-      wrapped = true;
       earningsSeason(ctx);
       state.round += 1;
       events.push({ kind: 'round', round: state.round });
     }
     state.current = next;
+    expireLaps(state);
     const p = currentPlayer(state);
     if (p.out) continue;
     events.push({ kind: 'turn', player: p.id });
-    // Players in the holding square sit out their move; the margin call comes in a later piece.
-    state.phase = p.inHolding ? { kind: 'end-turn' } : { kind: 'roll' };
+    state.phase = { kind: 'roll' };
+    if (p.inHolding) startHeldTurn(ctx, p);
+    if ((state.phase as Phase).kind === 'game-over') return;
+    if (p.out) continue; // went bankrupt with nothing left to sell
     return;
   }
+}
+
+/**
+ * A held player's turn opens with the margin call. Paid up, they play on. Still owing with no
+ * shares left, their lots go to a fire sale. Nothing left at all, and they're out.
+ */
+function startHeldTurn(ctx: Ctx, p: PlayerState) {
+  const { state } = ctx;
+  if (marginCall(ctx, p)) return; // free: roll as normal
+  if (holdsShares(ctx, p)) {
+    state.phase = { kind: 'end-turn' }; // sits out; the bank sells again next round
+    return;
+  }
+  const lots = privateLots(ctx, p);
+  if (lots.length > 0) {
+    state.phase = { kind: 'fire-sale', player: p.id, lots, highBid: 0, highBidder: null };
+    ctx.events.push({ kind: 'fire-sale', player: p.id, lotId: lots[0]! });
+    return;
+  }
+  bankrupt(ctx, p);
+}
+
+/** One lot of a fire sale goes to the highest bidder; the money goes toward the seller's debts. */
+function closeFireSaleLot(ctx: Ctx, phase: Extract<Phase, { kind: 'fire-sale' }>) {
+  const { state, events } = ctx;
+  const seller = state.players[phase.player]!;
+  const [lotId, ...rest] = phase.lots;
+  if (phase.highBidder) {
+    const winner = state.players[phase.highBidder]!;
+    winner.cash -= phase.highBid;
+    seller.cash += phase.highBid;
+    state.lots[lotId!]!.owner = winner.id;
+    events.push({ kind: 'auction-won', player: winner.id, item: { kind: 'lot', lotId: lotId! }, price: phase.highBid });
+  } else {
+    // Nobody bid: the lot goes back on the board, open.
+    state.lots[lotId!]!.owner = null;
+    events.push({ kind: 'auction-unsold', item: { kind: 'lot', lotId: lotId! } });
+  }
+  if (rest.length > 0) {
+    state.phase = { kind: 'fire-sale', player: seller.id, lots: rest, highBid: 0, highBidder: null };
+    events.push({ kind: 'fire-sale', player: seller.id, lotId: rest[0]! });
+    return;
+  }
+  settleDebts(ctx, seller);
+  if (!seller.inHolding) {
+    state.phase = { kind: 'roll' }; // paid off: play the turn
+    return;
+  }
+  bankrupt(ctx, seller);
+  if (state.phase.kind !== 'game-over') advanceTurn(ctx);
 }

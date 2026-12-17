@@ -1,0 +1,342 @@
+// The two decks. The Daily Report (outer special squares) deals small, steady effects;
+// Newsflash! (the four specials beside the Exchange) shakes up prices, earnings, tolls and control.
+// Any card that targets "a random company" picks with the game's seeded dice, so every sector has the same odds.
+
+import { EXCHANGE_ID, isOnExchange } from './board';
+import { BOARD } from './boardInstance';
+import { COMPANIES, type Ticker } from './companies';
+import { addLap, randomIndex, shuffle } from './effects';
+import { companyLotIds, sharePrice, startIpo, type Ctx } from './market';
+import type { GameState, PlayerState } from './state';
+import { startVote } from './votes';
+
+export type DeckName = 'daily' | 'newsflash';
+
+export interface Card {
+  id: string;
+  deck: DeckName;
+  title: string;
+  text: string;
+  play: (ctx: Ctx, drawer: PlayerState) => void;
+}
+
+// --- helpers ------------------------------------------------------------------
+
+const active = (state: GameState) => COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active');
+
+/** Moves a company's price by a percentage. A company that isn't public yet shrugs it off. */
+function movePrice(ctx: Ctx, ticker: Ticker, percent: number) {
+  const c = ctx.state.companies[ticker];
+  if (c.status !== 'active') return;
+  c.sentiment = Math.min(3, Math.max(0.3, c.sentiment * (1 + percent / 100)));
+  ctx.events.push({ kind: 'price-move', ticker, percent, price: sharePrice(ctx.state, ticker) });
+}
+
+function moveAll(ctx: Ctx, percent: number, which: (t: Ticker) => boolean = () => true) {
+  for (const t of active(ctx.state)) if (which(t)) movePrice(ctx, t, percent);
+}
+
+function cash(ctx: Ctx, player: PlayerState, amount: number, reason: string) {
+  const amt = Math.round(amount);
+  if (amt === 0) return;
+  if (amt > 0) player.cash += amt;
+  else {
+    const paid = Math.min(player.cash, -amt);
+    player.cash -= paid;
+    if (paid < -amt) {
+      player.debts.push({ creditor: null, amount: -amt - paid });
+      player.inHolding = true;
+      ctx.events.push({ kind: 'sent-to-holding', player: player.id, owed: -amt - paid });
+    }
+  }
+  ctx.events.push({ kind: 'cash-change', player: player.id, amount: amt, reason });
+}
+
+function holdingsValue(state: GameState, player: PlayerState): number {
+  return active(state).reduce((sum, t) => sum + (state.companies[t].holdings[player.id] ?? 0) * sharePrice(state, t), 0);
+}
+
+/** The company this player holds the most shares of, if any. */
+function biggestHolding(state: GameState, player: PlayerState): Ticker | null {
+  let best: Ticker | null = null;
+  let most = 0;
+  for (const t of active(state)) {
+    const n = state.companies[t].holdings[player.id] ?? 0;
+    if (n > most) {
+      best = t;
+      most = n;
+    }
+  }
+  return best;
+}
+
+function randomActive(ctx: Ctx): Ticker | null {
+  const list = active(ctx.state);
+  return list.length ? list[randomIndex(ctx.state, list.length)]! : null;
+}
+
+/** The nearest Exchange square by steps along the board. */
+function nearestExchange(from: string): string {
+  const seen = new Set([from]);
+  let frontier = [from];
+  while (frontier.length) {
+    for (const id of frontier) if (isOnExchange(BOARD, id)) return id;
+    const next: string[] = [];
+    for (const id of frontier) for (const n of BOARD.squares.get(id)!.neighbors) if (!seen.has(n)) (seen.add(n), next.push(n));
+    frontier = next;
+  }
+  return EXCHANGE_ID;
+}
+
+// --- The Daily Report ---------------------------------------------------------
+
+const SECTOR_NEWS: Record<Ticker, [string, string]> = {
+  MRDN: ['Strong Quarter at the Banks', 'Loan Defaults Tick Up'],
+  CSGD: ['Heat Wave Lifts Demand', 'Regulators Freeze Rates'],
+  GFHV: ['Bumper Crop', 'Late Frost'],
+  ASTN: ['New Treatment Approved', 'Drug Trial Setback'],
+  BKFL: ['New Pipeline Opens', 'Refinery Outage'],
+  NVCR: ['Launch-Day Buzz', 'Service Outage'],
+  STCR: ['New Vein Struck', 'Quarry Floods'],
+  NEON: ['Box Office Hit', 'Box Office Flop'],
+};
+
+const DAILY: Card[] = [
+  ...COMPANIES.flatMap(({ ticker, name }): Card[] => [
+    {
+      id: `daily-${ticker}-up`,
+      deck: 'daily',
+      title: SECTOR_NEWS[ticker][0],
+      text: `${name} rises 7.5%.`,
+      play: (ctx) => movePrice(ctx, ticker, 7.5),
+    },
+    {
+      id: `daily-${ticker}-down`,
+      deck: 'daily',
+      title: SECTOR_NEWS[ticker][1],
+      text: `${name} falls 7.5%.`,
+      play: (ctx) => movePrice(ctx, ticker, -7.5),
+    },
+  ]),
+  { id: 'christmas', deck: 'daily', title: 'Christmas Came Early', text: 'Earn 5% of your stock holdings’ value as cash.', play: (ctx, p) => cash(ctx, p, holdingsValue(ctx.state, p) * 0.05, 'Christmas Came Early') },
+  { id: 'interest', deck: 'daily', title: 'Interest Payment', text: 'Earn 5% on the cash you hold.', play: (ctx, p) => cash(ctx, p, p.cash * 0.05, 'Interest Payment') },
+  { id: 'windfall', deck: 'daily', title: 'Clerical Windfall', text: 'Collect $50 from the bank.', play: (ctx, p) => cash(ctx, p, 50, 'Clerical Windfall') },
+  { id: 'inheritance', deck: 'daily', title: 'Inheritance', text: 'Collect $150 from the bank.', play: (ctx, p) => cash(ctx, p, 150, 'Inheritance') },
+  {
+    id: 'property-tax',
+    deck: 'daily',
+    title: 'Property Tax',
+    text: 'Pay $20 for each lot you own privately.',
+    play: (ctx, p) => cash(ctx, p, -20 * Object.values(ctx.state.lots).filter((l) => l.owner === p.id).length, 'Property Tax'),
+  },
+  { id: 'tax-season', deck: 'daily', title: 'Tax Season', text: 'Pay 5% of the cash you hold.', play: (ctx, p) => cash(ctx, p, -p.cash * 0.05, 'Tax Season') },
+  {
+    id: 'insider-tip',
+    deck: 'daily',
+    title: 'Insider Tip',
+    text: 'Peek at the top Newsflash! card. Keep it to yourself.',
+    play: (ctx, p) => {
+      const top = peekTop(ctx, 'newsflash');
+      ctx.events.push({ kind: 'insider-tip', player: p.id, cardId: top.id, title: top.title, text: top.text });
+    },
+  },
+  {
+    id: 'express-route',
+    deck: 'daily',
+    title: 'Express Route',
+    text: 'Move straight to the nearest Exchange square.',
+    play: (ctx, p) => {
+      const to = nearestExchange(p.position);
+      p.position = to;
+      p.cameFrom = null;
+      ctx.events.push({ kind: 'moved', player: p.id, to, path: [to] });
+    },
+  },
+  {
+    id: 'analyst-upgrade',
+    deck: 'daily',
+    title: 'Analyst Upgrade',
+    text: 'The company you hold most of rises 10%.',
+    play: (ctx, p) => {
+      const t = biggestHolding(ctx.state, p);
+      if (t) movePrice(ctx, t, 10);
+    },
+  },
+  {
+    id: 'analyst-downgrade',
+    deck: 'daily',
+    title: 'Analyst Downgrade',
+    text: 'The company you hold most of falls 10%.',
+    play: (ctx, p) => {
+      const t = biggestHolding(ctx.state, p);
+      if (t) movePrice(ctx, t, -10);
+    },
+  },
+  {
+    id: 'ceo-stipend',
+    deck: 'daily',
+    title: 'CEO Stipend',
+    text: 'Every CEO collects $50 for each company they run.',
+    play: (ctx) => {
+      for (const t of active(ctx.state)) {
+        const ceo = ctx.state.companies[t].ceo;
+        if (ceo) cash(ctx, ctx.state.players[ceo]!, 50, 'CEO Stipend');
+      }
+    },
+  },
+  {
+    id: 'office-party',
+    deck: 'daily',
+    title: 'Office Party',
+    text: 'Pay every other player $20, up to $100 in all.',
+    play: (ctx, p) => {
+      const others = Object.values(ctx.state.players).filter((o) => o.id !== p.id && !o.out);
+      const each = Math.min(20, Math.floor(100 / Math.max(1, others.length)));
+      for (const o of others) {
+        const paid = Math.min(each, p.cash);
+        p.cash -= paid;
+        o.cash += paid;
+      }
+      ctx.events.push({ kind: 'cash-change', player: p.id, amount: -each * others.length, reason: 'Office Party' });
+    },
+  },
+  { id: 'confidence', deck: 'daily', title: 'Consumer Confidence', text: 'Every company rises 5%.', play: (ctx) => moveAll(ctx, 5) },
+  { id: 'slump', deck: 'daily', title: 'Consumer Slump', text: 'Every company falls 5%.', play: (ctx) => moveAll(ctx, -5) },
+];
+
+// --- Newsflash! ---------------------------------------------------------------
+
+const NEWSFLASH: Card[] = [
+  { id: 'crash', deck: 'newsflash', title: 'Market Crash', text: 'Every company falls 15%.', play: (ctx) => moveAll(ctx, -15) },
+  { id: 'bull', deck: 'newsflash', title: 'Bull Run', text: 'Every company rises 15%.', play: (ctx) => moveAll(ctx, 15) },
+  {
+    id: 'black-swan',
+    deck: 'newsflash',
+    title: 'Black Swan',
+    text: 'A random company falls 25%.',
+    play: (ctx) => {
+      const t = randomActive(ctx);
+      if (t) movePrice(ctx, t, -25);
+    },
+  },
+  {
+    id: 'moonshot',
+    deck: 'newsflash',
+    title: 'Moonshot',
+    text: 'A random company rises 25%.',
+    play: (ctx) => {
+      const t = randomActive(ctx);
+      if (t) movePrice(ctx, t, 25);
+    },
+  },
+  {
+    id: 'short-squeeze',
+    deck: 'newsflash',
+    title: 'Short Squeeze',
+    text: 'The lowest-priced company rises 25%.',
+    play: (ctx) => {
+      const list = active(ctx.state).sort((x, y) => sharePrice(ctx.state, x) - sharePrice(ctx.state, y));
+      if (list[0]) movePrice(ctx, list[0], 25);
+    },
+  },
+  { id: 'recession', deck: 'newsflash', title: 'Recession', text: 'The next earnings season pays half.', play: (ctx) => void (ctx.state.effects.earningsMultiplier *= 0.5) },
+  { id: 'boom', deck: 'newsflash', title: 'Boom Year', text: 'The next earnings season pays 1.5×.', play: (ctx) => void (ctx.state.effects.earningsMultiplier *= 1.5) },
+  {
+    id: 'spotlight',
+    deck: 'newsflash',
+    title: 'Spotlight',
+    text: 'A random company’s next earnings are doubled.',
+    play: (ctx) => void (ctx.state.effects.spotlight = randomActive(ctx)),
+  },
+  { id: 'tax-holiday', deck: 'newsflash', title: 'Tax Holiday', text: 'No tolls are paid for one round.', play: (ctx) => addLap(ctx.state, 'tax-holiday') },
+  { id: 'rush-hour', deck: 'newsflash', title: 'Rush Hour', text: 'Every toll is doubled for one round.', play: (ctx) => addLap(ctx.state, 'rush-hour') },
+  {
+    id: 'scandal',
+    deck: 'newsflash',
+    title: 'Scandal',
+    text: 'A random company’s tolls are halved until the next earnings season.',
+    play: (ctx) => void (ctx.state.effects.scandal = randomActive(ctx)),
+  },
+  {
+    id: 'board-revolt',
+    deck: 'newsflash',
+    title: 'Board Revolt',
+    text: 'The CEO of the company you hold most of faces a vote right now.',
+    play: (ctx, p) => {
+      const t = biggestHolding(ctx.state, p);
+      if (!t) return;
+      const c = ctx.state.companies[t];
+      // You challenge, unless you're the CEO; then the next-largest holder does.
+      let challenger: string | null = c.ceo === p.id ? null : p.id;
+      if (!challenger) {
+        const others = Object.entries(c.holdings).filter(([pid, n]) => pid !== c.ceo && n > 0).sort((x, y) => y[1] - x[1]);
+        challenger = others[0]?.[0] ?? null;
+      }
+      if (challenger) startVote(ctx, t, challenger, p.id, 'end-turn');
+    },
+  },
+  {
+    id: 'antitrust',
+    deck: 'newsflash',
+    title: 'Antitrust Probe',
+    text: 'The biggest company can’t expand or capture for one round.',
+    play: (ctx) => {
+      const list = active(ctx.state).sort((x, y) => companyLotIds(ctx.state, y).length - companyLotIds(ctx.state, x).length);
+      if (list[0]) addLap(ctx.state, 'antitrust', list[0]);
+    },
+  },
+  {
+    id: 'merger-mania',
+    deck: 'newsflash',
+    title: 'Merger Mania',
+    text: 'Captures cost 2× market instead of 3× until the next earnings season.',
+    play: (ctx) => void (ctx.state.effects.captureMultiple = 2),
+  },
+  {
+    id: 'ipo-frenzy',
+    deck: 'newsflash',
+    title: 'IPO Frenzy',
+    text: 'A random dormant company goes public now, straight to auction. If none are dormant, every company rises 10%.',
+    play: (ctx) => {
+      const dormant = COMPANIES.map((c) => c.ticker).filter((t) => ctx.state.companies[t].status === 'dormant');
+      if (dormant.length === 0) return moveAll(ctx, 10);
+      startIpo(ctx, dormant[randomIndex(ctx.state, dormant.length)]!);
+    },
+  },
+  { id: 'trading-halt', deck: 'newsflash', title: 'Trading Halt', text: 'No share trades on the Exchange for one round.', play: (ctx) => addLap(ctx.state, 'trading-halt') },
+  { id: 'open-floor', deck: 'newsflash', title: 'Open Floor', text: 'For one round, deals can be proposed from anywhere on the board.', play: (ctx) => addLap(ctx.state, 'open-floor') },
+  {
+    id: 'bailout',
+    deck: 'newsflash',
+    title: 'Bailout',
+    text: 'Everyone in the holding square goes free, and their debts are forgiven in full.',
+    play: (ctx) => {
+      for (const o of Object.values(ctx.state.players)) {
+        if (!o.inHolding) continue;
+        o.debts = [];
+        o.inHolding = false;
+        ctx.events.push({ kind: 'released', player: o.id });
+      }
+    },
+  },
+];
+
+export const CARDS: ReadonlyMap<string, Card> = new Map([...DAILY, ...NEWSFLASH].map((c) => [c.id, c]));
+
+export function freshDeck(state: GameState, deck: DeckName): string[] {
+  return shuffle(state, (deck === 'daily' ? DAILY : NEWSFLASH).map((c) => c.id));
+}
+
+function peekTop(ctx: Ctx, deck: DeckName): Card {
+  if (ctx.state.decks[deck].length === 0) ctx.state.decks[deck] = freshDeck(ctx.state, deck);
+  return CARDS.get(ctx.state.decks[deck][0]!)!;
+}
+
+/** Draws and plays the top card of a deck. A deck that runs out is reshuffled. */
+export function drawCard(ctx: Ctx, deck: DeckName, drawer: PlayerState) {
+  const card = peekTop(ctx, deck);
+  ctx.state.decks[deck].shift();
+  ctx.events.push({ kind: 'card', player: drawer.id, deck, cardId: card.id, title: card.title, text: card.text });
+  card.play(ctx, drawer);
+}
+

@@ -161,6 +161,11 @@ describe('a whole game of random moves', () => {
         r = apply(s, { type: 'respondBuyout', player: ph.owner, accept: rand() < 0.5 });
       } else if (ph.kind === 'buyout-force') {
         r = apply(s, { type: 'forceBuyout', player: ph.ceo, pay: rand() < 0.5 && s.players[ph.ceo]!.cash >= ph.amount });
+      } else if (ph.kind === 'vote') {
+        r = apply(s, { type: 'closeVote' });
+      } else if (ph.kind === 'fire-sale') {
+        const bidder = s.turnOrder.find((id) => id !== ph.player && !s.players[id]!.out && !s.players[id]!.inHolding && s.players[id]!.cash >= ph.highBid + 20);
+        r = bidder && rand() < 0.5 ? apply(s, { type: 'bid', player: bidder, amount: ph.highBid + 20 }) : apply(s, { type: 'closeAuction' });
       } else break;
       s = r.state;
       phases.add(s.phase.kind);
@@ -177,7 +182,8 @@ describe('a whole game of random moves', () => {
       }
     }
     expect(ipos).toBeGreaterThan(0);
-    expect(s.round).toBeGreaterThanOrEqual(100);
+    expect(s.round >= 100 || s.phase.kind === 'game-over').toBe(true);
+    expect(kinds).toContain('card');
     expect(kinds).toContain('acquired');
   });
 });

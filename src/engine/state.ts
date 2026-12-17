@@ -72,11 +72,52 @@ export interface RightsOffer {
 
 export type CompanyMove = 'expand' | 'capture' | 'buyout';
 
+/** What changes hands in a deal: cash, shares by company, and private lots. */
+export interface DealSide {
+  cash: number;
+  shares: Partial<Record<Ticker, number>>;
+  lots: string[];
+}
+
+export interface Deal {
+  id: string;
+  from: string;
+  to: string;
+  /** What the proposer hands over. */
+  give: DealSide;
+  /** What the proposer gets back. */
+  get: DealSide;
+}
+
+/** A Newsflash! effect that lasts one full lap of the table from the moment it was drawn. */
+export interface LapEffect {
+  kind: 'tax-holiday' | 'rush-hour' | 'antitrust' | 'trading-halt' | 'open-floor';
+  ticker?: Ticker;
+  /** The effect ends when play reaches this round and seat. */
+  endsRound: number;
+  endsSeat: number;
+}
+
+/** Card effects that wait for something to happen. */
+export interface Effects {
+  /** Multiplies the next earnings season. */
+  earningsMultiplier: number;
+  /** This company's next earnings are doubled. */
+  spotlight: Ticker | null;
+  /** This company's tolls are halved until the next earnings season. */
+  scandal: Ticker | null;
+  /** Captures cost this multiple instead, until the next earnings season. */
+  captureMultiple: number | null;
+  lap: LapEffect[];
+}
+
 export type Phase =
   | { kind: 'roll' }
   | { kind: 'move'; dice: [number, number]; options: MoveOption[] }
   | { kind: 'buy-lot'; lotId: string; price: number }
   | { kind: 'auction'; item: AuctionItem; highBid: number; highBidder: string | null }
+  /** A bankrupt-bound player's lots going one after another to the highest bidder. */
+  | { kind: 'fire-sale'; player: string; lots: string[]; highBid: number; highBidder: string | null }
   /** A shareholder landed on their company's frontier: the CEO decides whether the company moves in. */
   | { kind: 'company-offer'; move: CompanyMove; ticker: Ticker; lotId: string; lander: string; ceo: string; price: number }
   /** The CEO's offer for a holdout's lot, waiting on the owner. */
@@ -105,6 +146,13 @@ export interface GameState {
   hqOffer: Ticker | null;
   /** Open offers to keep a stake after the company issued new shares. They lapse when the turn ends. */
   rights: RightsOffer[];
+  /** Open deal proposals between players. */
+  deals: Deal[];
+  /** Card ids left in each deck, top card first. */
+  decks: { daily: string[]; newsflash: string[] };
+  effects: Effects;
+  /** For minting ids. */
+  nextId: number;
 }
 
 export type Action =
@@ -127,6 +175,9 @@ export type Action =
   | { type: 'respondBuyout'; player: string; accept: boolean }
   | { type: 'forceBuyout'; player: string; pay: boolean }
   | { type: 'acceptRights'; player: string; offerId: string }
+  | { type: 'proposeDeal'; player: string; to: string; give: DealSide; get: DealSide }
+  | { type: 'respondDeal'; player: string; dealId: string; accept: boolean }
+  | { type: 'cancelDeal'; player: string; dealId: string }
   | { type: 'endTurn'; player: string };
 
 /** What happened, for the TV to narrate and the phones to react to. */
@@ -160,6 +211,19 @@ export type GameEvent =
   | { kind: 'takeover'; acquirer: Ticker; target: Ticker; targetPrice: number; payouts: Record<string, number> }
   | { kind: 'earnings'; ticker: Ticker; total: number; paid: Record<string, number> }
   | { kind: 'sent-to-holding'; player: string; owed: number }
+  | { kind: 'card'; player: string; deck: 'daily' | 'newsflash'; cardId: string; title: string; text: string }
+  /** Only for the drawer's phone: the top Newsflash! card. */
+  | { kind: 'insider-tip'; player: string; cardId: string; title: string; text: string }
+  | { kind: 'price-move'; ticker: Ticker; percent: number; price: number }
+  | { kind: 'cash-change'; player: string; amount: number; reason: string }
+  | { kind: 'margin-call'; player: string; ticker: Ticker; shares: number; raised: number }
+  | { kind: 'released'; player: string }
+  | { kind: 'fire-sale'; player: string; lotId: string }
+  | { kind: 'bankrupt'; player: string }
+  | { kind: 'deal-proposed'; deal: Deal }
+  | { kind: 'deal-done'; deal: Deal }
+  | { kind: 'deal-declined'; dealId: string }
+  | { kind: 'game-over'; winner: string }
   | { kind: 'turn'; player: string }
   | { kind: 'round'; round: number };
 

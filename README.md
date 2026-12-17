@@ -16,6 +16,7 @@ Players buy land, take companies public, fight for control of them on the board 
 | Path | What it holds |
 | --- | --- |
 | `src/engine/` | The rules engine: pure TypeScript, no UI, no network. `apply(state, action)` returns the next state and what happened. |
+| `src/bots/` | A simple bot and balance tools: whole games played bot against bot to tune the numbers in `config.ts`. |
 | `test/` | Tests for the engine (Vitest). |
 
 ## Develop
@@ -24,4 +25,5 @@ Players buy land, take companies public, fight for control of them on the board 
 npm install
 npm test          # run the engine tests
 npm run typecheck # type-check everything
+npm run simulate -- 50 5   # 50 bot games with 5 players: how long they run, IPOs, takeovers
 ```

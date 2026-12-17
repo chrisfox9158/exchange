@@ -40,6 +40,8 @@ export interface Config {
   immunityStake: number;
   /** Company tolls by stage, as a multiple of the lot's private toll. */
   stageTollMultiplier: Record<Stage, number>;
+  /** Every lot a company owns beyond its first three adds this much to all its tolls. The bigger it is, the more it hurts. */
+  tollPerExtraLot: number;
   /** Earnings paid each round per company lot, by stage. */
   earningsPerLot: Record<Stage, number>;
   /** Discount for shareholders buying on their company's HQ. */
@@ -50,12 +52,14 @@ export interface Config {
   buyoutMultiple: number;
 }
 
+// Tuned with bot-vs-bot runs (src/bots/sweep.ts): 5 bots finish every game, median ~41 rounds;
+// median toll ~$110 in the first ten rounds, ~$360 after round twenty.
 export const DEFAULT_CONFIG: Config = {
   startingCash: 1500,
-  exchangeIncome: 200,
+  exchangeIncome: 50,
   lotPrice: { 1: 100, 2: 140, 3: 180 },
   edgeDistrictMultiplier: 1.2,
-  tollRate: 0.12,
+  tollRate: 0.2,
   minBidIncrement: 10,
 
   ipoTriggerLots: 3,
@@ -68,8 +72,9 @@ export const DEFAULT_CONFIG: Config = {
   baseValuation: { corner: 1500, edge: 1800 },
   priceImpactPerShare: 0.005,
   immunityStake: 0.2,
-  stageTollMultiplier: { startup: 1.5, corporation: 3, conglomerate: 4.5 },
-  earningsPerLot: { startup: 8, corporation: 14, conglomerate: 22 },
+  stageTollMultiplier: { startup: 3, corporation: 7, conglomerate: 12 },
+  tollPerExtraLot: 2.5,
+  earningsPerLot: { startup: 4, corporation: 7, conglomerate: 11 },
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
