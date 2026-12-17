@@ -18,6 +18,7 @@
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "peer": "^1.0.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",

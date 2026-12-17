@@ -782,3 +782,188 @@ circle.lit {
     padding: 1rem;
   }
 }
+
+/* Lobby and join ------------------------------------------------------------- */
+
+.lobby {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 3rem;
+  align-items: center;
+  padding: 3rem clamp(2rem, 6vw, 6rem);
+  color: var(--paper);
+}
+
+.lobby-left,
+.lobby-right {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.room {
+  display: grid;
+}
+
+.room span {
+  color: #9fc4ad;
+  font-weight: 600;
+}
+
+.code {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(6rem, 16vw, 12rem);
+  line-height: 0.85;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.url {
+  margin: 0;
+  color: #cfe3d5;
+  font-size: 1.1rem;
+  word-break: break-all;
+}
+
+.status {
+  margin: 0;
+  color: #9fc4ad;
+}
+
+.qr {
+  border-radius: 14px;
+  border: 6px solid var(--paper);
+  background: var(--paper);
+  display: block;
+}
+
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  width: min(100%, 26rem);
+}
+
+.seats li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  background: var(--table-2);
+  border-radius: 10px;
+  font-size: 1.2rem;
+}
+
+.seats .empty {
+  display: block;
+  color: #9fc4ad;
+  font-size: 1rem;
+}
+
+.seat-name {
+  font-weight: 700;
+}
+
+.conn-on {
+  color: var(--up);
+  font-size: 0.9rem;
+}
+
+.conn-off {
+  color: var(--down);
+  font-size: 0.9rem;
+  opacity: 0.6;
+}
+
+.lobby-right .huge {
+  width: min(100%, 26rem);
+}
+
+.tv-join {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--table-line);
+  color: #cfe3d5;
+  font-size: 0.9rem;
+}
+
+.tv-join .qr {
+  border-width: 3px;
+  border-radius: 8px;
+}
+
+.code-inline {
+  font-family: var(--display);
+  font-size: 1.4rem;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+}
+
+.conn {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.3rem 0;
+}
+
+.conn .conn-off .token-dot {
+  opacity: 0.35;
+}
+
+.join {
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  color: var(--paper);
+}
+
+.join .field {
+  color: var(--paper);
+}
+
+.join input {
+  font-size: 1.3rem;
+}
+
+.wordmark.small {
+  font-size: 3.5rem;
+}
+
+.lobby-names {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 1.15rem;
+}
+
+.join .wait {
+  color: #cfe3d5;
+  border-color: #6f9a80;
+}
+
+.net-banner {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 0.5rem 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .lobby {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}

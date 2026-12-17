@@ -1,5 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { HostScreen } from './HostScreen';
+import { JoinScreen } from './JoinScreen';
 import { Local } from './Local';
 import '@fontsource/archivo/400';
 import '@fontsource/archivo/500';
@@ -10,10 +12,14 @@ import '@fontsource/big-shoulders-display/800';
 import '@fontsource/big-shoulders-display/900';
 import './styles.css';
 
-type Route = 'home' | 'local';
+type Route = { name: 'home' } | { name: 'local' } | { name: 'host' } | { name: 'join'; code: string };
 
 function routeFromHash(): Route {
-  return location.hash === '#/local' ? 'local' : 'home';
+  const h = location.hash;
+  if (h === '#/local') return { name: 'local' };
+  if (h === '#/host') return { name: 'host' };
+  if (h.startsWith('#/join')) return { name: 'join', code: h.split('/')[2] ?? '' };
+  return { name: 'home' };
 }
 
 function App() {
@@ -23,16 +29,24 @@ function App() {
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
-  const go = (r: Route) => (location.hash = r === 'home' ? '' : `#/${r}`);
+  const go = (hash: string) => (location.hash = hash);
 
-  if (route === 'local') return <Local onExit={() => go('home')} />;
+  if (route.name === 'local') return <Local onExit={() => go('')} />;
+  if (route.name === 'host') return <HostScreen onExit={() => go('')} />;
+  if (route.name === 'join') return <JoinScreen initialCode={route.code} onExit={() => go('')} />;
   return (
     <main className="home">
       <h1 className="wordmark">Exchange</h1>
       <p className="lede">Buy the land. Take it public. Own the board.</p>
       <div className="home-actions">
-        <button className="primary huge" onClick={() => go('local')}>
-          Test on this screen
+        <button className="primary huge" onClick={() => go('#/host')}>
+          Host on this screen
+        </button>
+        <button className="huge" onClick={() => go('#/join')}>
+          Join with a code
+        </button>
+        <button className="link" onClick={() => go('#/local')}>
+          Test mode: play every seat on one screen
         </button>
       </div>
     </main>

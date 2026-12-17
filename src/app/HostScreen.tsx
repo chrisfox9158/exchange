@@ -1,0 +1,237 @@
+// The TV device: shows the lobby with a room code and QR code, then hosts the game.
+// Everything is saved after each move, so a refresh (or a crashed tab) picks right back up.
+
+import QRCode from 'qrcode';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GameState } from '../engine/state';
+import { Host, phoneView, tvView, type HostSnapshot } from './host';
+import type { FeedLine } from './narrate';
+import { HostNet, joinUrl, newRoomCode, type ToPhone } from './net';
+import { TOKEN_COLORS, TOKEN_INK } from './theme';
+import { TV } from './tv/TV';
+
+interface Seat {
+  id: string;
+  name: string;
+  token: string;
+}
+
+interface Saved {
+  code: string;
+  seats: Seat[];
+  game: { state: GameState; feed: FeedLine[] } | null;
+}
+
+const KEY = 'exchange.host.v1';
+
+function loadSaved(): Saved {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* fall through to a fresh room */
+  }
+  return { code: newRoomCode(), seats: [], game: null };
+}
+
+export function HostScreen({ onExit }: { onExit: () => void }) {
+  const saved = useRef<Saved>(loadSaved());
+  const [seats, setSeats] = useState<Seat[]>(saved.current.seats);
+  const seatsRef = useRef(seats);
+  seatsRef.current = seats;
+  const [status, setStatus] = useState('Opening the room…');
+  const [connected, setConnected] = useState<Set<string>>(new Set());
+  const [host, setHost] = useState<Host | null>(null);
+  const hostRef = useRef<Host | null>(null);
+  const [snap, setSnap] = useState<HostSnapshot | null>(null);
+  const netRef = useRef<HostNet | null>(null);
+  const code = saved.current.code;
+
+  const persist = (patch: Partial<Saved>) => {
+    saved.current = { ...saved.current, ...patch };
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved.current));
+    } catch {
+      /* storage full: the game still runs */
+    }
+  };
+
+  const startHost = (h: Host) => {
+    hostRef.current = h;
+    setHost(h);
+  };
+
+  // Resume a saved game.
+  useEffect(() => {
+    const g = saved.current.game;
+    if (g) startHost(new Host(g.state, (s) => persist({ game: { state: s.state, feed: s.feed } }), g.feed));
+  }, []);
+
+  // Open the room.
+  useEffect(() => {
+    const net = new HostNet(code, {
+      onStatus: (s) => setStatus(s === 'ready' ? 'Room open' : s),
+      onHello: (token, name) => {
+        const known = seatsRef.current.find((s) => s.token === token);
+        if (known) return { playerId: known.id };
+        if (hostRef.current) return { refuse: 'This game has already started. Ask the host to start a new one.' };
+        if (seatsRef.current.length >= 8) return { refuse: 'The game is full (8 players).' };
+        const clean = name.trim().slice(0, 16) || 'Player';
+        const taken = new Set(seatsRef.current.map((s) => s.name.toLowerCase()));
+        let unique = clean;
+        for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${clean} ${n}`;
+        const seat = { id: `p${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, name: unique, token };
+        const next = [...seatsRef.current, seat];
+        seatsRef.current = next;
+        setSeats(next);
+        persist({ seats: next });
+        return { playerId: seat.id };
+      },
+      onAction: (playerId, action) => (hostRef.current ? hostRef.current.dispatch(action, playerId) : 'The game hasn’t started yet'),
+      onSeated: (playerId) => {
+        const h = hostRef.current;
+        if (h) net.sendTo(playerId, { t: 'snap', snap: phoneView(h.current, playerId) });
+        else net.sendTo(playerId, { t: 'lobby', names: seatsRef.current.map((s) => s.name) });
+      },
+    });
+    netRef.current = net;
+    const t = setInterval(() => setConnected(net.connectedPlayers()), 1000);
+    return () => {
+      clearInterval(t);
+      net.destroy();
+    };
+  }, [code]);
+
+  // Keep the TV awake.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    const grab = () => nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
+    grab();
+    document.addEventListener('visibilitychange', grab);
+    return () => {
+      document.removeEventListener('visibilitychange', grab);
+      lock?.release();
+    };
+  }, []);
+
+  // Follow the game and send every phone its own view.
+  useEffect(() => {
+    if (!host) return;
+    return host.subscribe((s) => {
+      setSnap(s);
+      netRef.current?.broadcast((pid): ToPhone => ({ t: 'snap', snap: phoneView(s, pid) }));
+    });
+  }, [host]);
+
+  // While in the lobby, keep phones up to date on who's in.
+  useEffect(() => {
+    if (host) return;
+    netRef.current?.broadcast(() => ({ t: 'lobby', names: seats.map((s) => s.name) }));
+  }, [seats, connected, host]);
+
+  const tv = useMemo(() => (snap ? tvView(snap) : null), [snap]);
+  const url = joinUrl(code);
+
+  const endGame = () => {
+    if (!confirm('End this game for everyone? This can’t be undone.')) return;
+    host?.dispose();
+    localStorage.removeItem(KEY);
+    onExit();
+  };
+
+  if (host && tv) {
+    return (
+      <TV
+        snap={tv}
+        joinPanel={
+          <footer className="tv-join">
+            <QR url={url} size={96} />
+            <div>
+              <div>
+                Room <b className="code-inline">{code}</b>. Phones that drop rejoin on their own.
+              </div>
+              <div className="conn">
+                {tv.state.turnOrder.map((id, i) => (
+                  <span key={id} className={connected.has(id) ? 'conn-on' : 'conn-off'} title={connected.has(id) ? 'Connected' : 'Not connected'}>
+                    <span className="token-dot" style={{ background: TOKEN_COLORS[i], color: TOKEN_INK[i] }}>
+                      {tv.state.players[id]!.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <button className="link" onClick={endGame}>
+                End game
+              </button>
+            </div>
+          </footer>
+        }
+      />
+    );
+  }
+
+  return (
+    <main className="lobby">
+      <div className="lobby-left">
+        <h1 className="wordmark">Exchange</h1>
+        <p className="lede">Scan with your phone camera to join. Everyone plays from their phone; this screen is the board.</p>
+        <div className="room">
+          <span>Room code</span>
+          <strong className="code">{code}</strong>
+        </div>
+        <p className="url">{url.replace(/^https?:\/\//, '')}</p>
+        <p className="status">{status}</p>
+      </div>
+      <div className="lobby-right">
+        <QR url={url} size={300} />
+        <ol className="seats">
+          {seats.map((s, i) => (
+            <li key={s.id}>
+              <span className="token-dot" style={{ background: TOKEN_COLORS[i], color: TOKEN_INK[i] }}>
+                {s.name.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="seat-name">{s.name}</span>
+              <span className={connected.has(s.id) ? 'conn-on' : 'conn-off'}>{connected.has(s.id) ? 'Here' : 'Away'}</span>
+              <button
+                className="link"
+                onClick={() => {
+                  const next = seats.filter((x) => x.id !== s.id);
+                  setSeats(next);
+                  persist({ seats: next });
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+          {seats.length === 0 && <li className="empty">Nobody's here yet.</li>}
+        </ol>
+        <button
+          className="primary huge"
+          disabled={seats.length < 3}
+          onClick={() => {
+            const h = Host.start(
+              seats.map((s) => ({ id: s.id, name: s.name })),
+              undefined,
+              (s) => persist({ game: { state: s.state, feed: s.feed } }),
+            );
+            startHost(h);
+          }}
+        >
+          {seats.length < 3 ? `Waiting for ${3 - seats.length} more` : `Start with ${seats.length} players`}
+        </button>
+        <button className="link" onClick={endGame}>
+          Close the room
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function QR({ url, size }: { url: string; size: number }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    QRCode.toDataURL(url, { margin: 1, width: size * 2, color: { dark: '#16201A', light: '#F7FAF5' } }).then(setSrc);
+  }, [url, size]);
+  return src ? <img className="qr" src={src} width={size} height={size} alt={`QR code to join: ${url}`} /> : <div className="qr" style={{ width: size, height: size }} />;
+}
