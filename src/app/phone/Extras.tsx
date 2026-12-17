@@ -142,7 +142,7 @@ function SpotOnPhone({ spot, state, me, now }: { spot: Exclude<Spotlight, { kind
       <section className="card phone-spot">
         <div className="spot-kicker-dark">Going public</div>
         <h3>
-          <Co t={spot.ticker} on="light" /> is going public
+          <Co t={spot.ticker} on="light" />{'\u00a0'}is going public
         </h3>
         <p>
           {money(spot.price)} a share, {c.totalShares} shares in all.{mine > 0 && <> You get {mine} founder shares for your land.</>}
@@ -162,7 +162,7 @@ function SpotOnPhone({ spot, state, me, now }: { spot: Exclude<Spotlight, { kind
     return (
       <section className="card phone-spot">
         <div className="spot-kicker-dark">
-          <Co t={spot.ticker} on="light" /> IPO
+          <Co t={spot.ticker} on="light" />{'\u00a0'}IPO
         </div>
         <p className="lead">
           {spot.winner ? `${spot.winner === me ? 'You' : state.players[spot.winner]!.name} won ${spot.blockSize} shares for ${money(spot.paid)}.` : 'Nobody bid on that block.'}
@@ -222,7 +222,7 @@ function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind:
               return (
                 <li key={c.ticker} style={{ borderLeftColor: COLOR[c.ticker] }}>
                   <div>
-                    <Co t={c.ticker} on="light" /> {n} shares, {money(n * sharePrice(state, c.ticker))}
+                    <Co t={c.ticker} on="light" />{'\u00a0'}{n} shares, {money(n * sharePrice(state, c.ticker))}
                     <span className={pct > 0.05 ? 'up' : pct < -0.05 ? 'down' : 'muted'}> {pct > 0.05 ? `▲ ${pct.toFixed(1)}%` : pct < -0.05 ? `▼ ${Math.abs(pct).toFixed(1)}%` : 'steady'}</span>
                   </div>
                   <small>Next earnings, if nothing changes: about {money(next)}.</small>
@@ -325,7 +325,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                   <div className="who-stakes">
                     {stakes.map((c) => (
                       <span key={c.ticker}>
-                        <Co t={c.ticker} on="light" /> {state.companies[c.ticker].holdings[pid]}
+                        <Co t={c.ticker} on="light" />{'\u00a0'}{state.companies[c.ticker].holdings[pid]}
                       </span>
                     ))}
                   </div>

@@ -23,6 +23,8 @@ const EDGE = 1.32 / 8; // intersection to first square, as a fraction of a block
 const GAP = (1 - 2 * EDGE) / 6; // square to square
 const TILE = GAP * UNIT - 6;
 const HQ_R = EDGE * UNIT - TILE / 2 - 8;
+// The Exchange medallion reaches the squares around it the same way an HQ does.
+const EX_R = (1 - (EDGE + 5 * GAP)) * UNIT - TILE / 2 - 8;
 
 /** Board coordinate (0..2, in blocks) to pixels, spreading squares as above. */
 export function px(v: number): number {
@@ -85,7 +87,7 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
     if (square === EXCHANGE_ID) {
       // On the Exchange, line up under the wordmark instead of covering it.
       const size = total <= 4 ? 14 : 11;
-      return { id, moving, size, compact: true, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + 50 };
+      return { id, moving, size, compact: true, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + EX_R * 0.62 };
     }
     const spread = total === 1 ? 0 : total === 2 ? 12 : 16;
     const angle = (n * Math.PI * 2) / total - Math.PI / 2 + (total === 2 ? Math.PI / 4 : 0);
@@ -275,12 +277,12 @@ function ExchangeMark({ lit }: { lit: boolean }) {
   const cy = px(1);
   return (
     <g className={lit ? 'lit' : undefined}>
-      <circle cx={cx} cy={cy} r={80} className="exchange-ring" />
-      <circle cx={cx} cy={cy} r={71} className="exchange-core" />
+      <circle cx={cx} cy={cy} r={EX_R} className="exchange-ring" />
+      <circle cx={cx} cy={cy} r={EX_R - 9} className="exchange-core" />
       <text x={cx} y={cy} dy="0.35em" className="exchange-mark">
         EXCHANGE
       </text>
-      <line x1={cx - 24} y1={cy + 20} x2={cx + 24} y2={cy + 20} className="exchange-rule" />
+      <line x1={cx - 28} y1={cy + 23} x2={cx + 28} y2={cy + 23} className="exchange-rule" />
     </g>
   );
 }
@@ -311,7 +313,7 @@ function placeLabels(ids: string[], strong: string[]): PlacedLabel[] {
   const placed: PlacedLabel[] = [];
   const hit = (a: PlacedLabel, b: PlacedLabel) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 6 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 6;
   // Keep pills off the Exchange medallion too.
-  const onExchange = (l: PlacedLabel) => Math.hypot(Math.max(0, Math.abs(l.x - px(1)) - l.w / 2), Math.max(0, Math.abs(l.y - px(1)) - l.h / 2)) < 86;
+  const onExchange = (l: PlacedLabel) => Math.hypot(Math.max(0, Math.abs(l.x - px(1)) - l.w / 2), Math.max(0, Math.abs(l.y - px(1)) - l.h / 2)) < EX_R + 6;
   for (const id of ids) {
     const s = BOARD.squares.get(id)!;
     if (s.kind === 'exchange') continue;

@@ -23,6 +23,8 @@ export function Co({ t, on = 'dark', full = false }: { t: Ticker; on?: 'dark' | 
 
 export function Rich({ text, on = 'dark' }: { text: string; on?: 'dark' | 'light' }) {
   const parts = text.split(/(⟦[A-Z]{4}⟧|⟪[^⟫]*⟫)/);
+  // A ticker never ends a line on its own: the space after it doesn't break.
+  for (let i = 1; i < parts.length; i++) if (parts[i - 1]!.startsWith('⟦') && parts[i]!.startsWith(' ')) parts[i] = '\u00a0' + parts[i]!.slice(1);
   return (
     <>
       {parts.map((p, i) =>

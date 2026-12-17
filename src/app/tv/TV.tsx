@@ -89,7 +89,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
   const moving = show.motion && now >= show.motion.at && now < show.motion.at + show.motion.path.length * TIMING.stepMs;
   let doing: React.ReactNode;
   if (spot && spot.kind === 'ipo') doing = <>Going public: <Co t={spot.ticker} />. Read up, bidding opens soon.</>;
-  else if (spot && spot.kind === 'ipo-next') doing = <>Next block of <Co t={spot.ticker} /> shares coming up.</>;
+  else if (spot && spot.kind === 'ipo-next') doing = <>Next block of <Co t={spot.ticker} />{'\u00a0'}shares coming up.</>;
   else if (spot && spot.kind === 'earnings') doing = <>Earnings season. Check your phone.</>;
   else if (!settled && spot?.kind === 'card') doing = <>Drawing {spot.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}…</>;
   else if (!settled && moving && show.motion) doing = <>Moving to {getSquare(BOARD, show.motion.path.at(-1)!).name}…</>;
@@ -135,7 +135,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       case 'join-offer':
         doing = (
           <>
-            <b>{name(ph.owner)}</b> is deciding: sell {getSquare(BOARD, ph.lotId).name} into <Co t={ph.ticker} /> for {ph.shares} shares, or keep it?
+            <b>{name(ph.owner)}</b> is deciding: sell {getSquare(BOARD, ph.lotId).name} into <Co t={ph.ticker} />{'\u00a0'}for {ph.shares} shares, or keep it?
           </>
         );
         break;
@@ -235,7 +235,7 @@ function AuctionPanel({ state, clock, now }: { state: GameState; clock: HostSnap
       `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
     ) : (
       <>
-        <Co t={ph.item.ticker} /> IPO: {ph.item.shares} shares
+        <Co t={ph.item.ticker} />{'\u00a0'}IPO: {ph.item.shares} shares
       </>
     );
   const worth = ph.kind === 'fire-sale' ? lotPrice(state, ph.lots[0]!) : ph.item.kind === 'lot' ? lotPrice(state, ph.item.lotId) : ph.item.shares * sharePrice(state, ph.item.ticker);
@@ -268,7 +268,7 @@ function FoundersPanel({ state, clock, now }: { state: GameState; clock: HostSna
   return (
     <div className="panel">
       <div className="panel-title">
-        <Co t={ph.ticker} /> is going public
+        <Co t={ph.ticker} />{'\u00a0'}is going public
       </div>
       <div className="panel-sub">Landowners in its district decide on their phones: sell a lot in for {state.config.founderSharesPerLot} founder shares, or keep it.</div>
       <ul className="founder-status">

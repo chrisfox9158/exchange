@@ -186,7 +186,7 @@ function IpoBrief({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo' }>; 
           </ol>
           <h3>Why own shares</h3>
           <ul className="why">
-            <li>Every toll paid on <Co t={spot.ticker} on="light" /> land is split among its shareholders.</li>
+            <li>Every toll paid on <Co t={spot.ticker} on="light" />{'\u00a0'}land is split among its shareholders.</li>
             <li>Earnings are paid out every round.</li>
             <li>Hold 20% and you ride its land free.</li>
           </ul>
@@ -201,7 +201,7 @@ function IpoNext({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo-next' 
     <>
       <PieceBadge piece={pieceFor(state, spot.winner)} size={44} />
       <span>
-        {state.players[spot.winner]?.name} paid {money(spot.paid)} for {spot.blockSize} <Co t={spot.ticker} on="light" /> shares.
+        {state.players[spot.winner]?.name} paid {money(spot.paid)} for {spot.blockSize} <Co t={spot.ticker} on="light" />{'\u00a0'}shares.
       </span>
     </>
   ) : (
@@ -210,7 +210,7 @@ function IpoNext({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo-next' 
   return (
     <div className="ipo-next">
       <div className="spot-kicker">
-        <Co t={spot.ticker} on="light" /> IPO
+        <Co t={spot.ticker} on="light" />{'\u00a0'}IPO
       </div>
       <p className="ipo-sold">{sold}</p>
       <p className="ipo-left">

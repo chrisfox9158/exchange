@@ -236,7 +236,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       return (
         <section className="card">
           <h3>
-            <Co t={ph.ticker} on="light" /> is going public
+            <Co t={ph.ticker} on="light" />{'\u00a0'}is going public
           </h3>
           <p>
             You own land in its district. Sell a lot in and you get {per} founder shares ({Math.round((per / state.config.ipoShares) * 100)}% of the company) and the lot becomes company land. Keep it and it stays yours: you collect its toll, and you can sell it in later.
@@ -399,7 +399,7 @@ function Rights({ state, me, act }: P) {
       {mine.map((r) => (
         <div key={r.id} className="row spread">
           <span>
-            <Co t={r.ticker} on="light" /> issued new shares. Buy your {r.shares} at {money(r.price)}?
+            <Co t={r.ticker} on="light" />{'\u00a0'}issued new shares. Buy your {r.shares} at {money(r.price)}?
           </span>
           <button className="primary" onClick={() => act({ type: 'acceptRights', player: me, offerId: r.id })}>
             Buy for {money(r.shares * r.price)}
@@ -655,14 +655,14 @@ function describeSquare(state: GameState, id: string, me: string, path: string[]
   let base: React.ReactNode = '';
   if (sq.kind === 'lot') {
     const l = state.lots[id]!;
-    if (l.company) base = <>{<Co t={l.company} on="light" />} land.{tollText ?? ' Free for you.'}</>;
+    if (l.company) base = <>{<Co t={l.company} on="light" />}{'\u00a0'}land.{tollText ?? ' Free for you.'}</>;
     else if (l.owner === me) base = 'Yours.';
     else if (l.owner) base = <>Owned by {state.players[l.owner]!.name}.{tollText}</>;
     else base = `Open, for sale at ${money(lotPrice(state, id))}.`;
   } else if (sq.kind === 'special') base = sq.deck === 'newsflash' ? 'Draw a Newsflash!' : 'Draw The Daily Report.';
   else if (sq.kind === 'exchange') base = `The Exchange: trade and make deals. Pays ${money(exchangeIncomeFor(state))} for landing here or passing through.`;
   else if (sq.kind === 'zone') base = 'The Exchange: trade and make deals.';
-  else if (sq.kind === 'hq') base = <>{<Co t={sq.company} on="light" />} HQ.{tollText}</>;
+  else if (sq.kind === 'hq') base = <>{<Co t={sq.company} on="light" />}{'\u00a0'}HQ.{tollText}</>;
   return (
     <>
       {base}

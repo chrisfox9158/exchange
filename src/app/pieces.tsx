@@ -38,11 +38,11 @@ export const PIECES: Piece[] = [
     ink: '#F4EFE2',
     draw: () => (
       <>
-        {/* The head is centered on the disc; the ears ride on top of it. */}
-        <circle cx={6.4} cy={5.4} r={3.1} />
-        <circle cx={17.6} cy={5.4} r={3.1} />
-        <ellipse cx={12} cy={12} rx={7.6} ry={7.2} />
-        <ellipse cx={12} cy={15} rx={3.1} ry={2.4} fill="currentColor" className="cut" />
+        {/* Ears and head together sit centered on the disc. */}
+        <circle cx={6.4} cy={7} r={3.1} />
+        <circle cx={17.6} cy={7} r={3.1} />
+        <ellipse cx={12} cy={13.6} rx={7.6} ry={7.2} />
+        <ellipse cx={12} cy={16.6} rx={3.1} ry={2.4} fill="currentColor" className="cut" />
       </>
     ),
   },
