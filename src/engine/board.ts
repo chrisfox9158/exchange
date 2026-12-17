@@ -29,6 +29,8 @@ export interface LotSquare extends SquareBase {
   district: Ticker;
   /** 1 next to the HQ (cheapest) up to 3 at the front line (priciest). */
   priceTier: PriceTier;
+  /** The block (street between two intersections) the lot sits on, e.g. "0,0-1,0". */
+  block: string;
 }
 
 export type Square = ExchangeSquare | ZoneSquare | HqSquare | SpecialSquare | LotSquare;
@@ -116,7 +118,7 @@ export function buildBoard(): Board {
       if (!street) throw new Error(`No street names for ${company.ticker}:${dir}`);
       const name = street[tier - 1]!;
       const id = `LOT:${company.ticker}-${dir}-${tier}`;
-      add({ id, kind: 'lot', district: company.ticker, priceTier: tier, name, x, y, neighbors: [] });
+      add({ id, kind: 'lot', district: company.ticker, priceTier: tier, block: `${a.join(',')}-${b.join(',')}`, name, x, y, neighbors: [] });
       chain.push(id);
     }
 
@@ -144,4 +146,9 @@ export function isOnExchange(board: Board, id: string): boolean {
 
 export function lotsInDistrict(board: Board, ticker: Ticker): LotSquare[] {
   return [...board.squares.values()].filter((s): s is LotSquare => s.kind === 'lot' && s.district === ticker);
+}
+
+/** The lots on a block, in order from its lower-coordinate end. */
+export function lotsOnBlock(board: Board, block: string): LotSquare[] {
+  return [...board.squares.values()].filter((s): s is LotSquare => s.kind === 'lot' && s.block === block);
 }

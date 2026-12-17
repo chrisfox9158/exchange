@@ -1,0 +1,199 @@
+// Companies and their shares: value, price, stakes, payouts, IPOs and CEOs.
+
+import { getSquare, lotsInDistrict, lotsOnBlock, type LotSquare } from './board';
+import { COMPANIES, type Company, type Ticker } from './companies';
+import { lotListPrice, type Stage } from './config';
+import { BOARD } from './boardInstance';
+import type { CompanyState, GameEvent, GameState, PlayerState } from './state';
+
+export interface Ctx {
+  state: GameState;
+  events: GameEvent[];
+}
+
+export function companyInfo(ticker: Ticker): Company {
+  return COMPANIES.find((c) => c.ticker === ticker)!;
+}
+
+export function newCompanyState(ticker: Ticker): CompanyState {
+  return { ticker, status: 'dormant', ceo: null, totalShares: 0, holdings: {}, pool: 0, sentiment: 1, history: [], conglomerate: false };
+}
+
+export function lotPrice(state: GameState, lotId: string): number {
+  const lot = getSquare(BOARD, lotId) as LotSquare;
+  return lotListPrice(state.config, lot.priceTier, companyInfo(lot.district).tier);
+}
+
+/** A private lot's toll. */
+export function lotToll(state: GameState, lotId: string): number {
+  return Math.round(lotPrice(state, lotId) * state.config.tollRate);
+}
+
+export function companyLotIds(state: GameState, ticker: Ticker): string[] {
+  return Object.entries(state.lots)
+    .filter(([, l]) => l.company === ticker)
+    .map(([id]) => id);
+}
+
+export function floatShares(state: GameState, c: CompanyState): number {
+  return Math.round(c.totalShares * state.config.floatFraction);
+}
+
+export function playerHeldShares(c: CompanyState): number {
+  return Object.values(c.holdings).reduce((a, b) => a + b, 0);
+}
+
+export function stake(c: CompanyState, playerId: string): number {
+  return c.totalShares === 0 ? 0 : (c.holdings[playerId] ?? 0) / c.totalShares;
+}
+
+/** What the whole company is worth before market mood: its base value plus its land. */
+export function companyValue(state: GameState, ticker: Ticker): number {
+  const base = state.config.baseValuation[companyInfo(ticker).tier];
+  return base + companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0);
+}
+
+export function sharePrice(state: GameState, ticker: Ticker): number {
+  const c = state.companies[ticker];
+  if (c.status !== 'active' || c.totalShares === 0) return 0;
+  return Math.max(1, Math.round((companyValue(state, ticker) / c.totalShares) * c.sentiment));
+}
+
+/** True when the company owns every lot on that block. */
+export function ownsBlock(state: GameState, ticker: Ticker, block: string): boolean {
+  return lotsOnBlock(BOARD, block).every((l) => state.lots[l.id]!.company === ticker);
+}
+
+export function companyStage(state: GameState, ticker: Ticker): Stage {
+  const c = state.companies[ticker];
+  if (c.conglomerate) return 'conglomerate';
+  const blocks = new Set(companyLotIds(state, ticker).map((id) => (getSquare(BOARD, id) as LotSquare).block));
+  for (const b of blocks) if (lotsOnBlock(BOARD, b).length === 6 && ownsBlock(state, ticker, b)) return 'corporation';
+  return 'startup';
+}
+
+/** The toll for landing on a company's lot: block control doubles it, a conglomerate multiplies it everywhere. */
+export function companyToll(state: GameState, ticker: Ticker, lotId: string): number {
+  const c = state.companies[ticker];
+  const lot = getSquare(BOARD, lotId) as LotSquare;
+  const m = state.config.stageTollMultiplier;
+  const mult = c.conglomerate ? m.conglomerate : lotsOnBlock(BOARD, lot.block).length === 6 && ownsBlock(state, ticker, lot.block) ? m.corporation : m.startup;
+  return Math.round(lotToll(state, lotId) * mult);
+}
+
+/** Landing on a company's HQ costs outsiders double the toll of its cheapest lot. */
+export function hqToll(state: GameState, ticker: Ticker): number {
+  const tier = companyInfo(ticker).tier;
+  const base = lotListPrice(state.config, 1, tier) * state.config.tollRate;
+  const stage = companyStage(state, ticker);
+  return Math.round(2 * base * state.config.stageTollMultiplier[stage]);
+}
+
+/**
+ * Splits money among a company's player shareholders by stake. The public float's share,
+ * and anything lost to rounding, leaves the game.
+ */
+export function payShareholders(ctx: Ctx, ticker: Ticker, amount: number): Record<string, number> {
+  const c = ctx.state.companies[ticker];
+  const paid: Record<string, number> = {};
+  if (c.totalShares === 0) return paid;
+  for (const [pid, shares] of Object.entries(c.holdings)) {
+    const p = ctx.state.players[pid]!;
+    if (shares <= 0 || p.out) continue;
+    const cut = Math.floor((amount * shares) / c.totalShares);
+    if (cut > 0) {
+      p.cash += cut;
+      paid[pid] = cut;
+    }
+  }
+  return paid;
+}
+
+export function largestHolder(state: GameState, c: CompanyState): string | null {
+  let best: string | null = null;
+  let bestShares = 0;
+  for (const pid of state.turnOrder) {
+    const n = c.holdings[pid] ?? 0;
+    if (n > bestShares) {
+      best = pid;
+      bestShares = n;
+    }
+  }
+  return best;
+}
+
+/** If the CEO has sold out entirely, the largest shareholder takes over. */
+export function refreshCeo(ctx: Ctx, ticker: Ticker) {
+  const c = ctx.state.companies[ticker];
+  if (c.status !== 'active') return;
+  if (c.ceo && (c.holdings[c.ceo] ?? 0) > 0) return;
+  const next = largestHolder(ctx.state, c);
+  if (next && next !== c.ceo) {
+    c.ceo = next;
+    ctx.events.push({ kind: 'ceo', ticker, player: next, reason: 'largest' });
+  } else if (!next) c.ceo = null;
+}
+
+/** Nudges market mood after trading: buying lifts the price, selling sinks it. */
+export function moveSentiment(state: GameState, ticker: Ticker, sharesBought: number) {
+  const c = state.companies[ticker];
+  c.sentiment *= Math.pow(1 + state.config.priceImpactPerShare, sharesBought);
+  c.sentiment = Math.min(3, Math.max(0.3, c.sentiment));
+}
+
+/**
+ * Checks whether the lot that just changed hands completes a dormant district's IPO trigger.
+ * Returns true when an IPO started (and its auction phase is now open).
+ */
+export function checkIpo(ctx: Ctx, lotId: string): boolean {
+  const { state, events } = ctx;
+  const lot = getSquare(BOARD, lotId) as LotSquare;
+  const ticker = lot.district;
+  const c = state.companies[ticker];
+  if (c.status !== 'dormant') return false;
+
+  const district = lotsInDistrict(BOARD, ticker);
+  const owned = district.filter((l) => state.lots[l.id]!.owner !== null || state.lots[l.id]!.company !== null);
+  if (owned.length < state.config.ipoTriggerLots) return false;
+
+  // Founders: each privately owned district lot converts into shares and becomes company land.
+  const cfg = state.config;
+  const founders: Record<string, number> = {};
+  for (const l of district) {
+    const ls = state.lots[l.id]!;
+    if (ls.owner === null) continue;
+    founders[ls.owner] = (founders[ls.owner] ?? 0) + cfg.founderSharesPerLot;
+    ls.owner = null;
+    ls.company = ticker;
+  }
+  const cap = Math.floor(cfg.ipoShares * cfg.founderCap);
+  const raw = Object.values(founders).reduce((a, b) => a + b, 0);
+  if (raw > cap) for (const pid of Object.keys(founders)) founders[pid] = Math.floor((founders[pid]! * cap) / raw);
+  const founderTotal = Object.values(founders).reduce((a, b) => a + b, 0);
+
+  c.status = 'active';
+  c.totalShares = cfg.ipoShares;
+  c.holdings = { ...founders };
+  c.sentiment = 1;
+  const float = floatShares(state, c);
+  const forAuction = Math.min(cfg.ipoBlocks * cfg.ipoBlockSize, cfg.ipoShares - float - founderTotal);
+  c.pool = cfg.ipoShares - float - founderTotal - forAuction;
+  c.ceo = largestHolder(state, c);
+  const price = sharePrice(state, ticker);
+  c.history = [price];
+  events.push({ kind: 'ipo', ticker, founders, price });
+  if (c.ceo) events.push({ kind: 'ceo', ticker, player: c.ceo, reason: 'ipo' });
+
+  const blocks = Math.floor(forAuction / cfg.ipoBlockSize);
+  c.pool += forAuction - blocks * cfg.ipoBlockSize;
+  if (blocks > 0) {
+    const item = { kind: 'ipo' as const, ticker, shares: cfg.ipoBlockSize, blocksLeft: blocks };
+    state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
+    events.push({ kind: 'auction-opened', item });
+  }
+  return true;
+}
+
+export function isActivePlayer(p: PlayerState | undefined): p is PlayerState {
+  return !!p && !p.out;
+}

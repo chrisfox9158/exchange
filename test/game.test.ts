@@ -129,16 +129,41 @@ describe('a whole game of random moves', () => {
     let s = fresh(2026);
     let seed = 99;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-    for (let i = 0; i < 2000 && s.round < 100; i++) {
+    let ipos = 0;
+    for (let i = 0; i < 4000 && s.round < 120; i++) {
       const p = currentPlayer(s);
       const ph = s.phase;
-      if (ph.kind === 'roll') s = apply(s, { type: 'roll', player: p.id }).state;
-      else if (ph.kind === 'move') s = apply(s, { type: 'move', player: p.id, to: ph.options[Math.floor(rand() * ph.options.length)]!.to }).state;
-      else if (ph.kind === 'buy-lot') s = apply(s, { type: rand() < 0.6 ? 'buyLot' : 'declineLot', player: p.id }).state;
-      else if (ph.kind === 'auction') s = apply(s, { type: 'closeAuction' }).state;
-      else if (ph.kind === 'end-turn') s = apply(s, { type: 'endTurn', player: p.id }).state;
+      let r;
+      if (ph.kind === 'roll') r = apply(s, { type: 'roll', player: p.id });
+      else if (ph.kind === 'move') r = apply(s, { type: 'move', player: p.id, to: ph.options[Math.floor(rand() * ph.options.length)]!.to });
+      else if (ph.kind === 'buy-lot') r = apply(s, { type: rand() < 0.7 ? 'buyLot' : 'declineLot', player: p.id });
+      else if (ph.kind === 'auction') {
+        const bidder = s.turnOrder[Math.floor(rand() * 3)]!;
+        const amount = ph.highBid + 20;
+        const ok = rand() < 0.5 && s.players[bidder]!.cash >= amount && !s.players[bidder]!.inHolding;
+        r = ok ? apply(s, { type: 'bid', player: bidder, amount }) : apply(s, { type: 'closeAuction' });
+      } else if (ph.kind === 'end-turn') {
+        const active = Object.values(s.companies).filter((c) => c.status === 'active' && c.pool > 0);
+        const c = active[Math.floor(rand() * active.length)];
+        if (c && s.hqOffer === null && (p.position === EXCHANGE_ID || p.position.startsWith('ZONE')) && rand() < 0.5) {
+          try {
+            r = apply(s, { type: 'buyShares', player: p.id, ticker: c.ticker, count: 1 });
+          } catch {
+            r = apply(s, { type: 'endTurn', player: p.id });
+          }
+        } else r = apply(s, { type: 'endTurn', player: p.id });
+      } else break;
+      s = r.state;
+      ipos += r.events.filter((e) => e.kind === 'ipo').length;
       for (const pl of Object.values(s.players)) expect(pl.cash).toBeGreaterThanOrEqual(0);
+      for (const c of Object.values(s.companies)) {
+        if (c.status !== 'active') continue;
+        // Shares up for auction in an IPO are in nobody's hands until the auction closes.
+        if (s.phase.kind === 'auction' && s.phase.item.kind === 'ipo' && s.phase.item.ticker === c.ticker) continue;
+        const held = Object.values(c.holdings).reduce((a, b) => a + b, 0);
+        expect(held + c.pool + Math.round(c.totalShares * s.config.floatFraction)).toBe(c.totalShares);
+      }
     }
-    expect(Object.values(s.lots).some((l) => l.owner !== null)).toBe(true);
+    expect(ipos).toBeGreaterThan(0);
   });
 });

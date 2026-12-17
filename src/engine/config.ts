@@ -3,6 +3,8 @@
 import type { PriceTier } from './board';
 import type { Tier } from './companies';
 
+export type Stage = 'startup' | 'corporation' | 'conglomerate';
+
 export interface Config {
   startingCash: number;
   /** Paid each time a token lands on or passes through the Exchange center tile. */
@@ -15,6 +17,33 @@ export interface Config {
   tollRate: number;
   /** Smallest raise allowed in an auction. */
   minBidIncrement: number;
+
+  // --- Companies -----------------------------------------------------------
+  /** Owned district lots it takes to trigger an IPO. */
+  ipoTriggerLots: number;
+  /** Shares issued at IPO. */
+  ipoShares: number;
+  /** The locked, non-voting public float, as a fraction of all shares. */
+  floatFraction: number;
+  /** Shares each founder gets per district lot converted at IPO. */
+  founderSharesPerLot: number;
+  /** Founders together never get more than this fraction at IPO. */
+  founderCap: number;
+  /** IPO shares auctioned to the table, in blocks of this size. */
+  ipoBlockSize: number;
+  ipoBlocks: number;
+  /** A company's starting value, before any lots. */
+  baseValuation: Record<Tier, number>;
+  /** How far one share bought (or sold) moves the price, as a fraction. */
+  priceImpactPerShare: number;
+  /** Shareholders with at least this stake skip their company's tolls. */
+  immunityStake: number;
+  /** Company tolls by stage, as a multiple of the lot's private toll. */
+  stageTollMultiplier: Record<Stage, number>;
+  /** Earnings paid each round per company lot, by stage. */
+  earningsPerLot: Record<Stage, number>;
+  /** Discount for shareholders buying on their company's HQ. */
+  hqDiscount: number;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -24,6 +53,20 @@ export const DEFAULT_CONFIG: Config = {
   edgeDistrictMultiplier: 1.2,
   tollRate: 0.12,
   minBidIncrement: 10,
+
+  ipoTriggerLots: 3,
+  ipoShares: 100,
+  floatFraction: 0.3,
+  founderSharesPerLot: 10,
+  founderCap: 0.4,
+  ipoBlockSize: 10,
+  ipoBlocks: 2,
+  baseValuation: { corner: 1500, edge: 1800 },
+  priceImpactPerShare: 0.005,
+  immunityStake: 0.2,
+  stageTollMultiplier: { startup: 1.5, corporation: 3, conglomerate: 4.5 },
+  earningsPerLot: { startup: 8, corporation: 14, conglomerate: 22 },
+  hqDiscount: 0.2,
 };
 
 export function lotListPrice(config: Config, tier: PriceTier, districtTier: Tier): number {
