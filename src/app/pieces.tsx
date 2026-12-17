@@ -23,10 +23,11 @@ export const PIECES: Piece[] = [
     // Built as a left half plus its mirror image, so both sides match exactly.
     draw: () => (
       <>
-        <path d={mirrored('M12 8.6H7.6C6 8.6 4.4 7.6 3.3 5.2C2.6 8.6 4.4 11 7 11.3L7.4 15.2C7.8 18.4 9.7 20.6 12 20.6')} />
-        <path d={pair('M7.2 11.8L4.4 13.1L7.5 14.4Z')} />
-        <circle cx={10.3} cy={17.4} r={0.95} fill="currentColor" className="cut" />
-        <circle cx={13.7} cy={17.4} r={0.95} fill="currentColor" className="cut" />
+        {/* Nudged up so the whole head sits centered on the disc. */}
+        <g transform="translate(0 -0.9)">
+          <path d={mirrored('M12 8.6H7.6C6 8.6 4.4 7.6 3.3 5.2C2.6 8.6 4.4 11 7 11.3L7.4 15.2C7.8 18.4 9.7 20.6 12 20.6')} />
+          <path d={pair('M7.2 11.8L4.4 13.1L7.5 14.4Z')} />
+        </g>
       </>
     ),
   },
@@ -37,11 +38,11 @@ export const PIECES: Piece[] = [
     ink: '#F4EFE2',
     draw: () => (
       <>
-        <circle cx={6.4} cy={6.4} r={3.1} />
-        <circle cx={17.6} cy={6.4} r={3.1} />
-        <ellipse cx={12} cy={13} rx={7.6} ry={7.2} />
-        <ellipse cx={12} cy={16} rx={3.1} ry={2.4} fill="currentColor" className="cut" />
-        <ellipse cx={12} cy={15.2} rx={1.3} ry={0.9} />
+        {/* The head is centered on the disc; the ears ride on top of it. */}
+        <circle cx={6.4} cy={5.4} r={3.1} />
+        <circle cx={17.6} cy={5.4} r={3.1} />
+        <ellipse cx={12} cy={12} rx={7.6} ry={7.2} />
+        <ellipse cx={12} cy={15} rx={3.1} ry={2.4} fill="currentColor" className="cut" />
       </>
     ),
   },

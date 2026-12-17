@@ -44,7 +44,7 @@ describe('cards', () => {
     activate(s, 'HVST', { a: 20 }, ['LOT:HVST-N-1']);
     const before = sharePrice(s, 'HVST');
     const { state, events } = drawSpecific(s, 'daily-agriculture-down');
-    expect(events.find((e) => e.kind === 'card')).toMatchObject({ title: 'Late Frost', text: 'Agriculture falls 7.5%: Harvest (HVST).' });
+    expect(events.find((e) => e.kind === 'card')).toMatchObject({ title: 'Late Frost', text: 'Agriculture falls 7.5%: ⟦HVST⟧.' });
     expect(sharePrice(state, 'HVST')).toBeLessThan(before);
   });
 
