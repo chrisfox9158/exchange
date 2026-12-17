@@ -1,0 +1,15 @@
+{
+  "name": "exchange",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A live, same-room stock-market board game: the board on a TV, every player on their phone.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
