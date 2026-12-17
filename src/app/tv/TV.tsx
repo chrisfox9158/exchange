@@ -323,52 +323,49 @@ function change(now: number, then: number | undefined) {
 }
 
 function Ticker({ state }: { state: GameState }) {
-  const quiet = COMPANIES.filter((c) => state.companies[c.ticker].status !== 'active');
   const live = COMPANIES.filter((c) => state.companies[c.ticker].status === 'active');
+  const waiting = COMPANIES.filter((c) => state.companies[c.ticker].status === 'dormant');
+  if (live.length === 0)
+    return (
+      <section className="market market-empty">
+        <h2 className="side-title">The market</h2>
+        <p>No companies are public yet.</p>
+      </section>
+    );
   return (
     <section className="market">
-      <h2 className="side-title">The market</h2>
-      {live.length > 0 && (
-        <table className="ticker">
-          <tbody>
-            {live.map((c) => {
-              const co = state.companies[c.ticker];
-              const price = sharePrice(state, c.ticker);
-              const { pct, dir } = change(price, co.turnStartPrice);
-              return (
-                <tr key={c.ticker}>
-                  <td className="co-cell">
-                    <span className="chip" style={{ background: COLOR[c.ticker] }} />
-                    <Co t={c.ticker} />
-                  </td>
-                  <td className="price">{money(price)}</td>
-                  <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`}</td>
-                  <td>
-                    <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
-                  </td>
-                  <td className="note">{companyLotIds(state, c.ticker).length} lots</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-      {quiet.length > 0 && (
+      <h2 className="market-title">The market</h2>
+      <table className="ticker">
+        <tbody>
+          {live.map((c) => {
+            const co = state.companies[c.ticker];
+            const price = sharePrice(state, c.ticker);
+            const { pct, dir } = change(price, co.turnStartPrice);
+            return (
+              <tr key={c.ticker}>
+                <td className="co-cell">
+                  <Co t={c.ticker} on="light" />
+                </td>
+                <td className="price">{money(price)}</td>
+                <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`}</td>
+                <td>
+                  <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
+                </td>
+                <td className="note">{companyLotIds(state, c.ticker).length} lots</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {waiting.length > 0 && (
         <p className="ticker-quiet">
-          {live.length === 0 ? 'Nobody is public yet. Buy up a district to take its company public: ' : 'Not public yet: '}
-          {quiet.map((c, i) => (
+          Not public yet:{' '}
+          {waiting.map((c, i) => (
             <span key={c.ticker}>
-              {i > 0 && ', '}
-              {state.companies[c.ticker].status === 'absorbed' ? (
-                <s>
-                  <Co t={c.ticker} />
-                </s>
-              ) : (
-                <Co t={c.ticker} />
-              )}
+              {i > 0 && ' '}
+              <Co t={c.ticker} on="light" />
             </span>
           ))}
-          .
         </p>
       )}
     </section>

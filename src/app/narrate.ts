@@ -7,7 +7,7 @@ import { BOARD } from '../engine/boardInstance';
 import type { Ticker } from '../engine/companies';
 import { ipoTriggerFor } from '../engine/market';
 import type { DealSide, GameEvent, GameState } from '../engine/state';
-import { co, money } from './theme';
+import { co, money, place } from './theme';
 
 export interface FeedLine {
   id: number;
@@ -27,7 +27,7 @@ export interface FeedLine {
 
 type Line = Omit<FeedLine, 'id'>;
 
-const sq = (id: string) => getSquare(BOARD, id).name;
+const sq = (id: string) => place(getSquare(BOARD, id).name);
 
 /** "Chris", "Chris and Ava", "Chris, Ava and Marcus". */
 export function listOf(names: string[]): string {
@@ -169,9 +169,9 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
         { text: `You're ${money(e.owed)} short, so you're in the holding square. Each round the bank sells your shares to cover it.`, privateTo: e.player, alert: 'pay' },
       ];
     case 'card':
-      return [{ text: `${e.deck === 'daily' ? 'The Daily Report:' : 'Newsflash!'} ${e.title}. ${e.text}`, big: true }];
+      return [{ text: `${place(e.deck === 'daily' ? 'The Daily Report' : 'Newsflash!')}: ${place(e.title)}. ${e.text}`, big: true }];
     case 'insider-tip':
-      return [{ text: `Insider tip, just for you: the next Newsflash! is “${e.title}.” ${e.text}`, privateTo: e.player, alert: 'info' }];
+      return [{ text: `Insider tip, just for you: the next ${place('Newsflash!')} is ${place(e.title)}. ${e.text}`, privateTo: e.player, alert: 'info' }];
     case 'price-move':
       return [{ text: `${co(e.ticker)} ${e.percent > 0 ? 'rises' : 'falls'} ${Math.abs(e.percent)}% to ${money(e.price)}.` }];
     case 'cash-change':

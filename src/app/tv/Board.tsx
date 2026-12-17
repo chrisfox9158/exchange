@@ -85,11 +85,11 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
     if (square === EXCHANGE_ID) {
       // On the Exchange, line up under the wordmark instead of covering it.
       const size = total <= 4 ? 14 : 11;
-      return { id, moving, size, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + 50 };
+      return { id, moving, size, compact: true, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + 50 };
     }
     const spread = total === 1 ? 0 : total === 2 ? 12 : 16;
     const angle = (n * Math.PI * 2) / total - Math.PI / 2 + (total === 2 ? Math.PI / 4 : 0);
-    return { id, moving, size: total === 1 ? 17 : total <= 3 ? 13 : 11, x: px(sq.x) + Math.cos(angle) * spread, y: px(sq.y) + Math.sin(angle) * spread };
+    return { id, moving, size: total === 1 ? 17 : total <= 3 ? 13 : 11, compact: false, x: px(sq.x) + Math.cos(angle) * spread, y: px(sq.y) + Math.sin(angle) * spread };
   });
   // The current player's token draws last, on top.
   tokens.sort((a, b) => (a.id === current ? 1 : 0) - (b.id === current ? 1 : 0));
@@ -132,17 +132,26 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
         <Label key={l.id} {...l} />
       ))}
 
-      {tokens.map(({ id, x, y, moving, size }) => (
-        <g key={id} className={`token${id === current ? ' token-current' : ''}${moving ? ' token-moving' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
-          {/* The shadow sits on the square; the piece floats above it. */}
-          <ellipse cx={0} cy={size * 0.62} rx={size * 0.95} ry={size * 0.34} className="token-shadow" />
-          <g className="token-body">
-            <g transform={`translate(0 ${-size * 0.18})`}>
-              <PieceSvg piece={pieceFor(state, id)} x={0} y={0} r={size} ringWidth={size > 15 ? 2.5 : 2} />
+      {tokens.map(({ id, x, y, moving, size, compact }, i) => {
+        const lift = compact ? 0 : size * 0.18;
+        return (
+          <g
+            key={id}
+            className={`token${compact ? ' token-compact' : ''}${moving ? ' token-moving' : ''}`}
+            style={{ transform: `translate(${x}px, ${y}px)`, ['--bob-delay' as string]: `${-i * 0.37}s` }}
+          >
+            {/* The shadow sits on the square; the piece floats above it. */}
+            <ellipse cx={0} cy={size * (compact ? 0.9 : 0.74)} rx={size * 0.95} ry={size * 0.32} className="token-shadow" />
+            <g className="token-body">
+              <g transform={`translate(0 ${-lift})`}>
+                <PieceSvg piece={pieceFor(state, id)} x={0} y={0} r={size} ringWidth={size > 15 ? 2.5 : 2} />
+                {/* Whose turn it is: an arrow over their piece. */}
+                {id === current && <path d={`M-8 ${-size - 15}h16l-8 10z`} className="token-arrow" />}
+              </g>
             </g>
           </g>
-        </g>
-      ))}
+        );
+      })}
     </svg>
   );
 }
@@ -173,7 +182,7 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
     return (
       <g className={cls}>
         <rect x={cx - side / 2} y={cy - side / 2} width={side} height={side} rx={8} transform={`rotate(45 ${cx} ${cy})`} className={news ? 'special-news' : 'special-daily'} />
-        <g transform={`translate(${cx} ${cy - 4}) scale(0.86) translate(${-cx} ${-cy})`}>{news ? <Flash cx={cx} cy={cy} /> : <Paper cx={cx} cy={cy} />}</g>
+        <g transform={`translate(${cx} ${cy - 4}) scale(0.72) translate(${-cx} ${-cy})`}>{news ? <Flash cx={cx} cy={cy} /> : <Paper cx={cx} cy={cy} />}</g>
         <g className={news ? 'special-tag special-tag-news' : 'special-tag'}>
           <circle cx={cx} cy={cy + 17} r={8.5} />
           <text x={cx} y={cy + 17} dy="0.36em">

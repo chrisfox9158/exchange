@@ -109,7 +109,7 @@ function inSector(state: GameState, sector: Sector): Ticker[] {
 }
 
 function sectorText(state: GameState, sector: Sector, verb: string): string {
-  const hit = inSector(state, sector).map((t) => `${companyInfo(t).name} (${t})`);
+  const hit = inSector(state, sector).map((t) => `⟦${t}⟧`);
   const label = SECTOR_NAMES[sector];
   return hit.length ? `${label} ${verb} 7.5%: ${hit.join(' and ')}.` : `${label} ${verb} 7.5%, but no ${label.toLowerCase()} company is public yet.`;
 }

@@ -275,7 +275,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
             return (
               <li key={t} className={`co-row ${c.status}`} style={{ borderLeftColor: COLOR[t] }}>
                 <button className="co-row-head" onClick={() => setOpen(isOpen ? null : t)} aria-expanded={isOpen}>
-                  <Co t={t} on="light" />
+                  <Co t={t} on="light" full />
                   <span className="co-row-price">{c.status === 'active' ? money(sharePrice(state, t)) : c.status === 'absorbed' ? `Now part of ${c.absorbedInto}` : 'Not public'}</span>
                 </button>
                 {isOpen && (
@@ -325,7 +325,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                   <div className="who-stakes">
                     {stakes.map((c) => (
                       <span key={c.ticker}>
-                        <Co t={c.ticker} on="light" tickerOnly /> {state.companies[c.ticker].holdings[pid]}
+                        <Co t={c.ticker} on="light" /> {state.companies[c.ticker].holdings[pid]}
                       </span>
                     ))}
                   </div>

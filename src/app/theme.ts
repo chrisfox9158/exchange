@@ -45,3 +45,6 @@ export const ON_LIGHT = Object.fromEntries(COMPANIES.map((c) => [c.ticker, mix(c
 
 /** Marks a company inside a sentence; screens render it as name plus colored ticker. */
 export const co = (t: Ticker) => `⟦${t}⟧`;
+
+/** Marks a lot or deck name inside a sentence; popups set it in bold. */
+export const place = (name: string) => `⟪${name}⟫`;

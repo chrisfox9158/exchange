@@ -10,11 +10,11 @@ import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
 import { Alerts, MarketView, PaceCard, route } from './Extras';
 import { listOf } from '../narrate';
-import { Co } from '../Rich';
+import { Co, Rich } from '../Rich';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
-import { COLOR, companyName, money } from '../theme';
+import { co, COLOR, money } from '../theme';
 
 export type Send = (action: Action) => Promise<string | null>;
 
@@ -164,7 +164,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
           ? `Fire sale: ${getSquare(BOARD, ph.lots[0]!).name}`
           : ph.item.kind === 'lot'
             ? `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
-            : `${companyName(ph.item.ticker)} IPO: ${ph.item.shares} shares`;
+            : `${co(ph.item.ticker)} IPO: ${ph.item.shares} shares`;
       const worth =
         ph.kind === 'fire-sale' ? `List price ${money(lotPrice(state, ph.lots[0]!))}` : ph.item.kind === 'lot' ? `List price ${money(lotPrice(state, ph.item.lotId))}` : `Market value ${money(ph.item.shares * sharePrice(state, ph.item.ticker))}`;
       const min = minBid(state);
@@ -204,7 +204,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
 
     case 'company-offer': {
       const lot = getSquare(BOARD, ph.lotId).name;
-      if (ph.ceo !== me) return <Waiting text={`${name(ph.ceo)}, CEO of ${companyName(ph.ticker)}, is deciding about ${lot}.`} />;
+      if (ph.ceo !== me) return <Waiting text={`${name(ph.ceo)}, CEO of ${co(ph.ticker)}, is deciding about ${lot}.`} />;
       if (ph.move === 'buyout') return <BuyoutOffer state={state} me={me} act={act} lotId={ph.lotId} ticker={ph.ticker} />;
       const what = ph.move === 'expand' ? `Expand onto ${lot}?` : `Capture ${lot}?`;
       const why =
@@ -231,7 +231,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       const per = state.config.founderSharesPerLot;
       if (mine.length === 0) {
         const waiting = [...new Set(ph.offers.filter((o) => ph.answers[o.lotId] === undefined).map((o) => name(o.owner)))];
-        return <Waiting text={`${listOf(waiting)} ${waiting.length === 1 ? 'is' : 'are'} deciding whether to sell land into ${companyInfo(ph.ticker).name} before it goes public.`} />;
+        return <Waiting text={`${listOf(waiting)} ${waiting.length === 1 ? 'is' : 'are'} deciding whether to sell land into ${co(ph.ticker)} before it goes public.`} />;
       }
       return (
         <section className="card">
@@ -269,7 +269,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
 
     case 'join-offer': {
       const lot = getSquare(BOARD, ph.lotId).name;
-      if (ph.owner !== me) return <Waiting text={`${name(ph.owner)} is deciding whether to sell ${lot} into ${companyInfo(ph.ticker).name}.`} />;
+      if (ph.owner !== me) return <Waiting text={`${name(ph.owner)} is deciding whether to sell ${lot} into ${co(ph.ticker)}.`} />;
       const per = sharePrice(state, ph.ticker);
       return (
         <section className="card">
@@ -290,7 +290,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
 
     case 'buyout-offer':
       return ph.owner === me ? (
-        <Card title={`${companyName(ph.ticker)} wants ${getSquare(BOARD, ph.lotId).name}`}>
+        <Card title={`${co(ph.ticker)} wants ${getSquare(BOARD, ph.lotId).name}`}>
           <p>
             {name(ph.ceo)} offers you {money(ph.amount)}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
           </p>
@@ -302,7 +302,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
           </div>
         </Card>
       ) : (
-        <Waiting text={`${name(ph.owner)} is weighing ${companyName(ph.ticker)}'s offer.`} />
+        <Waiting text={`${name(ph.owner)} is weighing ${co(ph.ticker)}'s offer.`} />
       );
 
     case 'buyout-force':
@@ -321,16 +321,16 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       );
 
     case 'vote': {
-      const co = state.companies[ph.ticker];
-      const mineShares = co.holdings[me] ?? 0;
+      const company = state.companies[ph.ticker];
+      const mineShares = company.holdings[me] ?? 0;
       const voted = me in ph.votes;
       if (mineShares === 0 || ph.challenger === me) {
-        return <Waiting text={`Shareholders of ${companyName(ph.ticker)} are voting on ${name(ph.challenger)}${seconds !== null ? `. ${seconds}s left` : ''}.`} />;
+        return <Waiting text={`Shareholders of ${co(ph.ticker)} are voting on ${name(ph.challenger)}${seconds !== null ? `. ${seconds}s left` : ''}.`} />;
       }
       return (
-        <Card title={`Vote: ${name(ph.challenger)} for CEO of ${companyName(ph.ticker)}?`}>
+        <Card title={`Vote: ${name(ph.challenger)} for CEO of ${co(ph.ticker)}?`}>
           <p>
-            Your {mineShares} shares are {mineShares} votes. The current CEO is {co.ceo ? name(co.ceo) : 'nobody'}. Not voting backs the CEO.
+            Your {mineShares} shares are {mineShares} votes. The current CEO is {company.ceo ? name(company.ceo) : 'nobody'}. Not voting backs the CEO.
             {seconds !== null && <> {seconds}s left.</>}
           </p>
           {voted ? (
@@ -371,7 +371,7 @@ function BuyoutOffer({ state, me, act, lotId, ticker }: P & { lotId: string; tic
   return (
     <Card title={`Buy out ${getSquare(BOARD, lotId).name}?`}>
       <p>
-        {owner.name} owns this lot in {companyName(ticker)}'s path. Make an offer. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
+        {owner.name} owns this lot in <Co t={ticker} on="light" />'s path. Make an offer. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
       </p>
       <label className="field">
         Your offer, in thousands
@@ -399,7 +399,7 @@ function Rights({ state, me, act }: P) {
       {mine.map((r) => (
         <div key={r.id} className="row spread">
           <span>
-            {companyName(r.ticker)} issued new shares. Buy your {r.shares} at {money(r.price)}?
+            <Co t={r.ticker} on="light" /> issued new shares. Buy your {r.shares} at {money(r.price)}?
           </span>
           <button className="primary" onClick={() => act({ type: 'acceptRights', player: me, offerId: r.id })}>
             Buy for {money(r.shares * r.price)}
@@ -674,14 +674,20 @@ function describeSquare(state: GameState, id: string, me: string, path: string[]
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="card">
-      <h3>{title}</h3>
+      <h3>
+        <Rich text={title} on="light" />
+      </h3>
       {children}
     </section>
   );
 }
 
 function Waiting({ text }: { text: string }) {
-  return <p className="wait">{text}</p>;
+  return (
+    <p className="wait">
+      <Rich text={text} on="light" />
+    </p>
+  );
 }
 
 function useSeconds(deadline: number | null): number | null {
