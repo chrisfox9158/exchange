@@ -25,6 +25,8 @@ import {
   stake,
   type Ctx,
 } from './market';
+import { acquireLot, frontierCompanyFor, hqController, settle } from './expansion';
+import { pay, payCompany } from './money';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
 import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState } from './state';
@@ -74,6 +76,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
     companies,
     phase: { kind: 'roll' },
     hqOffer: null,
+    rights: [],
   };
 }
 
@@ -127,9 +130,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     case 'declineLot': {
       requireTurn(state, action.player, 'buy-lot');
       const phase = state.phase as Extract<Phase, { kind: 'buy-lot' }>;
-      const item = { kind: 'lot' as const, lotId: phase.lotId };
-      state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
-      events.push({ kind: 'auction-opened', item });
+      openLotAuction(ctx, phase.lotId);
       break;
     }
 
@@ -233,9 +234,95 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       break;
     }
 
+    case 'companyDecision': {
+      if (state.phase.kind !== 'company-offer') throw new GameError('Nothing to decide');
+      const ph = state.phase;
+      if (action.player !== ph.ceo) throw new GameError('Only the CEO decides');
+      const ceo = state.players[ph.ceo]!;
+      const lander = state.players[ph.lander]!;
+      if (!action.accept) {
+        events.push({ kind: 'company-declined', move: ph.move, ticker: ph.ticker, lotId: ph.lotId, ceo: ph.ceo });
+        // The lander is on their own: buy it themselves, or pay the toll.
+        if (ph.move === 'expand') offerLotToLander(ctx, lander, ph.lotId);
+        else chargeLotToll(ctx, lander, ph.lotId);
+        break;
+      }
+      if (ph.move === 'buyout') {
+        const owner = state.lots[ph.lotId]!.owner!;
+        const amount = action.offer ?? 0;
+        if (!Number.isInteger(amount) || amount < 1) throw new GameError('Name a price for the owner');
+        if (amount > ceo.cash) throw new GameError('You can’t offer more than your cash');
+        state.phase = { kind: 'buyout-offer', ticker: ph.ticker, lotId: ph.lotId, lander: ph.lander, ceo: ph.ceo, owner, amount };
+        events.push({ kind: 'buyout-offered', ticker: ph.ticker, lotId: ph.lotId, owner, amount });
+        break;
+      }
+      if (ceo.cash < ph.price) throw new GameError(`That costs $${ph.price}`);
+      state.phase = { kind: 'end-turn' };
+      if (ph.move === 'capture') {
+        // The rival's shareholders are paid for the land they lose.
+        const rival = state.lots[ph.lotId]!.company!;
+        payShareholders(ctx, rival, ph.price);
+      }
+      acquireLot(ctx, ph.ticker, ph.lotId, ph.price, ph.move);
+      break;
+    }
+
+    case 'respondBuyout': {
+      if (state.phase.kind !== 'buyout-offer') throw new GameError('No offer to answer');
+      const ph = state.phase;
+      if (action.player !== ph.owner) throw new GameError('Only the owner answers');
+      if (action.accept) {
+        state.players[ph.owner]!.cash += ph.amount;
+        state.phase = { kind: 'end-turn' };
+        acquireLot(ctx, ph.ticker, ph.lotId, ph.amount, 'buyout');
+        break;
+      }
+      const forced = lotPrice(state, ph.lotId) * state.config.buyoutMultiple;
+      events.push({ kind: 'buyout-rejected', ticker: ph.ticker, lotId: ph.lotId, owner: ph.owner });
+      state.phase = { kind: 'buyout-force', ticker: ph.ticker, lotId: ph.lotId, lander: ph.lander, ceo: ph.ceo, owner: ph.owner, amount: forced };
+      break;
+    }
+
+    case 'forceBuyout': {
+      if (state.phase.kind !== 'buyout-force') throw new GameError('Nothing to decide');
+      const ph = state.phase;
+      if (action.player !== ph.ceo) throw new GameError('Only the CEO decides');
+      if (!action.pay) {
+        events.push({ kind: 'company-declined', move: 'buyout', ticker: ph.ticker, lotId: ph.lotId, ceo: ph.ceo });
+        chargeLotToll(ctx, state.players[ph.lander]!, ph.lotId);
+        break;
+      }
+      if (state.players[ph.ceo]!.cash < ph.amount) throw new GameError(`That costs $${ph.amount}`);
+      state.players[ph.owner]!.cash += ph.amount;
+      state.phase = { kind: 'end-turn' };
+      acquireLot(ctx, ph.ticker, ph.lotId, ph.amount, 'buyout');
+      break;
+    }
+
+    case 'acceptRights': {
+      const offer = state.rights.find((r) => r.id === action.offerId);
+      if (!offer || offer.holder !== action.player) throw new GameError('That offer isn’t open');
+      const holder = requirePlayer(state, action.player);
+      const c = state.companies[offer.ticker];
+      const fromHeld = c.holdings[offer.from] ?? 0;
+      const shares = Math.min(offer.shares, fromHeld);
+      const cost = shares * offer.price;
+      if (shares < 1) throw new GameError('Those shares are gone');
+      if (cost > holder.cash) throw new GameError('Not enough cash');
+      holder.cash -= cost;
+      state.players[offer.from]!.cash += cost;
+      c.holdings[offer.from] = fromHeld - shares;
+      c.holdings[holder.id] = (c.holdings[holder.id] ?? 0) + shares;
+      state.rights = state.rights.filter((r) => r.id !== offer.id);
+      events.push({ kind: 'rights-taken', player: holder.id, ticker: offer.ticker, shares, price: offer.price });
+      refreshCeo(ctx, offer.ticker);
+      break;
+    }
+
     case 'endTurn': {
       requireTurn(state, action.player, 'end-turn');
       state.hqOffer = null;
+      state.rights = [];
       advanceTurn(ctx);
       break;
     }
@@ -289,54 +376,89 @@ function moveTo(ctx: Ctx, playerId: string, to: string, options: { to: string; p
 }
 
 function land(ctx: Ctx, player: PlayerState) {
-  const { state, events } = ctx;
+  const { state } = ctx;
   const square = getSquare(BOARD, player.position);
   state.phase = { kind: 'end-turn' };
 
   if (square.kind === 'lot') {
     const lot = state.lots[square.id]!;
-    if (lot.company) {
-      const c = state.companies[lot.company];
-      if (stake(c, player.id) >= state.config.immunityStake) {
-        events.push({ kind: 'immune', player: player.id, ticker: lot.company });
+    if (lot.owner === player.id) return;
+
+    // A shareholder on their company's frontier: the CEO gets first call.
+    const ticker = frontierCompanyFor(state, square.id, player.id);
+    if (ticker) {
+      const ownerIsShareholder = lot.owner !== null && (state.companies[ticker].holdings[lot.owner] ?? 0) > 0;
+      if (ownerIsShareholder) {
+        settle(ctx, ticker, square.id); // a shareholder's lot just joins the company
         return;
       }
-      const amount = companyToll(state, lot.company, square.id);
-      events.push({ kind: 'company-toll', player: player.id, ticker: lot.company, square: square.id, amount });
-      payCompany(ctx, player, lot.company, amount);
+      const move = lot.company ? 'capture' : lot.owner ? 'buyout' : 'expand';
+      const base = lotPrice(state, square.id);
+      const price = move === 'capture' ? base * state.config.captureMultiple : base;
+      const ceo = state.companies[ticker].ceo!;
+      state.phase = { kind: 'company-offer', move, ticker, lotId: square.id, lander: player.id, ceo, price };
+      ctx.events.push({ kind: 'company-offer', move, ticker, lotId: square.id, lander: player.id, ceo, price });
       return;
     }
-    if (lot.owner === null) {
-      const price = lotPrice(state, square.id);
-      if (player.cash >= price) state.phase = { kind: 'buy-lot', lotId: square.id, price };
-      else {
-        const item = { kind: 'lot' as const, lotId: square.id };
-        state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
-        events.push({ kind: 'auction-opened', item });
-      }
+
+    if (lot.owner === null && lot.company === null) {
+      offerLotToLander(ctx, player, square.id);
       return;
     }
-    if (lot.owner !== player.id) {
-      const amount = lotToll(state, square.id);
-      events.push({ kind: 'toll', player: player.id, owner: lot.owner, lotId: square.id, amount });
-      pay(ctx, player, lot.owner, amount);
-    }
+    chargeLotToll(ctx, player, square.id);
     return;
   }
 
   if (square.kind === 'hq') {
-    const c = state.companies[square.company];
-    if (c.status !== 'active') return; // A dormant HQ is just an intersection.
+    const ticker = hqController(state, square.company);
+    if (!ticker) return; // A dormant HQ is just an intersection.
+    const c = state.companies[ticker];
     if ((c.holdings[player.id] ?? 0) > 0) {
-      state.hqOffer = square.company; // Shareholders may buy at a discount here.
+      state.hqOffer = ticker; // Shareholders may buy at a discount here.
       return;
     }
-    const amount = hqToll(state, square.company);
-    events.push({ kind: 'company-toll', player: player.id, ticker: square.company, square: square.id, amount });
-    payCompany(ctx, player, square.company, amount);
+    const amount = hqToll(state, ticker);
+    ctx.events.push({ kind: 'company-toll', player: player.id, ticker, square: square.id, amount });
+    payCompany(ctx, player, ticker, amount);
   }
 
   // Special squares get their cards in a later piece of the engine.
+}
+
+/** An open lot nobody's company claimed: the lander may buy it, or it goes to auction. */
+function offerLotToLander(ctx: Ctx, player: PlayerState, lotId: string) {
+  const price = lotPrice(ctx.state, lotId);
+  if (player.cash >= price) ctx.state.phase = { kind: 'buy-lot', lotId, price };
+  else openLotAuction(ctx, lotId);
+}
+
+function openLotAuction(ctx: Ctx, lotId: string) {
+  const item = { kind: 'lot' as const, lotId };
+  ctx.state.phase = { kind: 'auction', item, highBid: 0, highBidder: null };
+  ctx.events.push({ kind: 'auction-opened', item });
+}
+
+/** The toll for landing on someone else's lot, private or company. */
+function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
+  const { state, events } = ctx;
+  const lot = state.lots[lotId]!;
+  state.phase = { kind: 'end-turn' };
+  if (lot.company) {
+    const c = state.companies[lot.company];
+    if (stake(c, player.id) >= state.config.immunityStake) {
+      events.push({ kind: 'immune', player: player.id, ticker: lot.company });
+      return;
+    }
+    const amount = companyToll(state, lot.company, lotId);
+    events.push({ kind: 'company-toll', player: player.id, ticker: lot.company, square: lotId, amount });
+    payCompany(ctx, player, lot.company, amount);
+    return;
+  }
+  if (lot.owner && lot.owner !== player.id) {
+    const amount = lotToll(state, lotId);
+    events.push({ kind: 'toll', player: player.id, owner: lot.owner, lotId, amount });
+    pay(ctx, player, lot.owner, amount);
+  }
 }
 
 function closeAuction(ctx: Ctx, phase: Extract<Phase, { kind: 'auction' }>) {
@@ -420,29 +542,6 @@ function resolveVote(ctx: Ctx, phase: Extract<Phase, { kind: 'vote' }>) {
     events.push({ kind: 'ceo', ticker: phase.ticker, player: phase.challenger, reason: 'vote' });
   }
   state.phase = { kind: phase.resume };
-}
-
-/** Pays what the player can; anything short becomes a debt and sends them to the holding square. */
-function pay(ctx: Ctx, payer: PlayerState, creditor: string | null, amount: number) {
-  const paid = Math.min(payer.cash, amount);
-  payer.cash -= paid;
-  if (creditor) ctx.state.players[creditor]!.cash += paid;
-  owe(ctx, payer, creditor, amount - paid);
-}
-
-/** Pays a company toll, which goes straight out to its shareholders. */
-function payCompany(ctx: Ctx, payer: PlayerState, ticker: Ticker, amount: number) {
-  const paid = Math.min(payer.cash, amount);
-  payer.cash -= paid;
-  payShareholders(ctx, ticker, paid);
-  owe(ctx, payer, null, amount - paid);
-}
-
-function owe(ctx: Ctx, payer: PlayerState, creditor: string | null, short: number) {
-  if (short <= 0) return;
-  payer.debts.push({ creditor, amount: short });
-  payer.inHolding = true;
-  ctx.events.push({ kind: 'sent-to-holding', player: payer.id, owed: short });
 }
 
 /** End of a round: every active company pays earnings, then prices are recorded for the ticker. */

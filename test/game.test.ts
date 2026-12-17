@@ -130,6 +130,8 @@ describe('a whole game of random moves', () => {
     let seed = 99;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
     let ipos = 0;
+    const phases = new Set<string>();
+    const kinds = new Set<string>();
     for (let i = 0; i < 4000 && s.round < 120; i++) {
       const p = currentPlayer(s);
       const ph = s.phase;
@@ -152,8 +154,17 @@ describe('a whole game of random moves', () => {
             r = apply(s, { type: 'endTurn', player: p.id });
           }
         } else r = apply(s, { type: 'endTurn', player: p.id });
+      } else if (ph.kind === 'company-offer') {
+        const ok = rand() < 0.6 && s.players[ph.ceo]!.cash >= ph.price;
+        r = apply(s, { type: 'companyDecision', player: ph.ceo, accept: ok, offer: Math.max(1, Math.floor(s.players[ph.ceo]!.cash / 4)) });
+      } else if (ph.kind === 'buyout-offer') {
+        r = apply(s, { type: 'respondBuyout', player: ph.owner, accept: rand() < 0.5 });
+      } else if (ph.kind === 'buyout-force') {
+        r = apply(s, { type: 'forceBuyout', player: ph.ceo, pay: rand() < 0.5 && s.players[ph.ceo]!.cash >= ph.amount });
       } else break;
       s = r.state;
+      phases.add(s.phase.kind);
+      for (const ev of r.events) kinds.add(ev.kind);
       ipos += r.events.filter((e) => e.kind === 'ipo').length;
       for (const pl of Object.values(s.players)) expect(pl.cash).toBeGreaterThanOrEqual(0);
       for (const c of Object.values(s.companies)) {
@@ -161,9 +172,12 @@ describe('a whole game of random moves', () => {
         // Shares up for auction in an IPO are in nobody's hands until the auction closes.
         if (s.phase.kind === 'auction' && s.phase.item.kind === 'ipo' && s.phase.item.ticker === c.ticker) continue;
         const held = Object.values(c.holdings).reduce((a, b) => a + b, 0);
-        expect(held + c.pool + Math.round(c.totalShares * s.config.floatFraction)).toBe(c.totalShares);
+        expect(held + c.pool + c.float).toBe(c.totalShares);
+        expect(Math.abs(c.float / c.totalShares - s.config.floatFraction)).toBeLessThan(0.02);
       }
     }
     expect(ipos).toBeGreaterThan(0);
+    expect(s.round).toBeGreaterThanOrEqual(100);
+    expect(kinds).toContain('acquired');
   });
 });

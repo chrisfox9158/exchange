@@ -43,23 +43,46 @@ export interface CompanyState {
   holdings: Record<string, number>;
   /** Unsold shares the bank will sell on the Exchange. */
   pool: number;
+  /** The locked public float: outside shareholders who never vote and can't be bought out. Always 30% of all shares. */
+  float: number;
   /** Market mood: trading and news push this up and down; the price is value × sentiment. */
   sentiment: number;
   /** Share price at the end of each round, oldest first, for the TV's ticker. */
   history: number[];
   /** Has it taken over a rival's HQ? */
   conglomerate: boolean;
+  /** Set once the company has been taken over. */
+  absorbedInto: Ticker | null;
 }
 
 export type AuctionItem =
   | { kind: 'lot'; lotId: string }
   | { kind: 'ipo'; ticker: Ticker; shares: number; blocksLeft: number };
 
+/** A shareholder's right to buy their slice of newly issued shares from the CEO, open until the turn ends. */
+export interface RightsOffer {
+  id: string;
+  ticker: Ticker;
+  holder: string;
+  /** The CEO who received the new shares and sells the slice on. */
+  from: string;
+  shares: number;
+  price: number;
+}
+
+export type CompanyMove = 'expand' | 'capture' | 'buyout';
+
 export type Phase =
   | { kind: 'roll' }
   | { kind: 'move'; dice: [number, number]; options: MoveOption[] }
   | { kind: 'buy-lot'; lotId: string; price: number }
   | { kind: 'auction'; item: AuctionItem; highBid: number; highBidder: string | null }
+  /** A shareholder landed on their company's frontier: the CEO decides whether the company moves in. */
+  | { kind: 'company-offer'; move: CompanyMove; ticker: Ticker; lotId: string; lander: string; ceo: string; price: number }
+  /** The CEO's offer for a holdout's lot, waiting on the owner. */
+  | { kind: 'buyout-offer'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
+  /** The owner said no: the CEO pays 3× market, which can't be refused, or walks away for now. */
+  | { kind: 'buyout-force'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
   | { kind: 'vote'; ticker: Ticker; challenger: string; caller: string; votes: Record<string, boolean>; resume: 'roll' | 'end-turn' }
   | { kind: 'end-turn' }
   | { kind: 'game-over'; winner: string };
@@ -80,6 +103,8 @@ export interface GameState {
   phase: Phase;
   /** Shareholder discount on offer to the current player after landing on an HQ. */
   hqOffer: Ticker | null;
+  /** Open offers to keep a stake after the company issued new shares. They lapse when the turn ends. */
+  rights: RightsOffer[];
 }
 
 export type Action =
@@ -97,6 +122,11 @@ export type Action =
   /** Sent by the host when the vote's countdown runs out; missing votes back the CEO. */
   | { type: 'closeVote' }
   | { type: 'squeezeOut'; player: string; ticker: Ticker }
+  /** The CEO's call on a company-offer. For a buyout, `offer` is the price offered to the holdout. */
+  | { type: 'companyDecision'; player: string; accept: boolean; offer?: number }
+  | { type: 'respondBuyout'; player: string; accept: boolean }
+  | { type: 'forceBuyout'; player: string; pay: boolean }
+  | { type: 'acceptRights'; player: string; offerId: string }
   | { type: 'endTurn'; player: string };
 
 /** What happened, for the TV to narrate and the phones to react to. */
@@ -119,6 +149,15 @@ export type GameEvent =
   | { kind: 'vote-called'; ticker: Ticker; challenger: string; caller: string }
   | { kind: 'vote-result'; ticker: Ticker; challenger: string; won: boolean; support: number; needed: number }
   | { kind: 'squeeze-out'; ticker: Ticker; player: string; paid: number }
+  | { kind: 'company-offer'; move: CompanyMove; ticker: Ticker; lotId: string; lander: string; ceo: string; price: number }
+  | { kind: 'company-declined'; move: CompanyMove; ticker: Ticker; lotId: string; ceo: string }
+  | { kind: 'acquired'; ticker: Ticker; lotId: string; cost: number; how: CompanyMove; newShares: number }
+  | { kind: 'lot-absorbed'; ticker: Ticker; lotId: string; player: string; shares: number }
+  | { kind: 'rights-offered'; player: string; ticker: Ticker; shares: number; price: number }
+  | { kind: 'rights-taken'; player: string; ticker: Ticker; shares: number; price: number }
+  | { kind: 'buyout-offered'; ticker: Ticker; lotId: string; owner: string; amount: number }
+  | { kind: 'buyout-rejected'; ticker: Ticker; lotId: string; owner: string }
+  | { kind: 'takeover'; acquirer: Ticker; target: Ticker; targetPrice: number; payouts: Record<string, number> }
   | { kind: 'earnings'; ticker: Ticker; total: number; paid: Record<string, number> }
   | { kind: 'sent-to-holding'; player: string; owed: number }
   | { kind: 'turn'; player: string }

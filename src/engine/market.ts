@@ -16,7 +16,7 @@ export function companyInfo(ticker: Ticker): Company {
 }
 
 export function newCompanyState(ticker: Ticker): CompanyState {
-  return { ticker, status: 'dormant', ceo: null, totalShares: 0, holdings: {}, pool: 0, sentiment: 1, history: [], conglomerate: false };
+  return { ticker, status: 'dormant', ceo: null, totalShares: 0, holdings: {}, pool: 0, float: 0, sentiment: 1, history: [], conglomerate: false, absorbedInto: null };
 }
 
 export function lotPrice(state: GameState, lotId: string): number {
@@ -35,8 +35,18 @@ export function companyLotIds(state: GameState, ticker: Ticker): string[] {
     .map(([id]) => id);
 }
 
-export function floatShares(state: GameState, c: CompanyState): number {
-  return Math.round(c.totalShares * state.config.floatFraction);
+/**
+ * Issues brand-new shares to a player. The float gets its matching cut, so it stays at 30%
+ * of the company no matter how much it grows.
+ */
+export function issueShares(state: GameState, ticker: Ticker, playerId: string, count: number) {
+  if (count <= 0) return;
+  const c = state.companies[ticker];
+  const f = state.config.floatFraction;
+  const floatAdd = Math.round((count * f) / (1 - f));
+  c.holdings[playerId] = (c.holdings[playerId] ?? 0) + count;
+  c.float += floatAdd;
+  c.totalShares += count + floatAdd;
 }
 
 export function playerHeldShares(c: CompanyState): number {
@@ -175,7 +185,8 @@ export function checkIpo(ctx: Ctx, lotId: string): boolean {
   c.totalShares = cfg.ipoShares;
   c.holdings = { ...founders };
   c.sentiment = 1;
-  const float = floatShares(state, c);
+  c.float = Math.round(cfg.ipoShares * cfg.floatFraction);
+  const float = c.float;
   const forAuction = Math.min(cfg.ipoBlocks * cfg.ipoBlockSize, cfg.ipoShares - float - founderTotal);
   c.pool = cfg.ipoShares - float - founderTotal - forAuction;
   c.ceo = largestHolder(state, c);

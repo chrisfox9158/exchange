@@ -44,6 +44,10 @@ export interface Config {
   earningsPerLot: Record<Stage, number>;
   /** Discount for shareholders buying on their company's HQ. */
   hqDiscount: number;
+  /** Taking a rival company's lot costs this multiple of its list price. */
+  captureMultiple: number;
+  /** A holdout who turns down the CEO's offer can't refuse this multiple of list price. */
+  buyoutMultiple: number;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -67,6 +71,8 @@ export const DEFAULT_CONFIG: Config = {
   stageTollMultiplier: { startup: 1.5, corporation: 3, conglomerate: 4.5 },
   earningsPerLot: { startup: 8, corporation: 14, conglomerate: 22 },
   hqDiscount: 0.2,
+  captureMultiple: 3,
+  buyoutMultiple: 3,
 };
 
 export function lotListPrice(config: Config, tier: PriceTier, districtTier: Tier): number {
