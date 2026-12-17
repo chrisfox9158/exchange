@@ -93,6 +93,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
   else if (spot && spot.kind === 'earnings') doing = <>Earnings season. Check your phone.</>;
   else if (!settled && spot?.kind === 'card') doing = <>Drawing {spot.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}…</>;
   else if (!settled && moving && show.motion) doing = <>Moving to {getSquare(BOARD, show.motion.path.at(-1)!).name}…</>;
+  else if (!settled && show.motion && now >= show.motion.at) doing = <>Landed on {getSquare(BOARD, show.motion.path.at(-1)!).name}.</>;
   else if (!settled && diceForThisTurn && now < diceForThisTurn.at + TIMING.diceMs) doing = <>Rolling…</>;
   else {
     switch (ph.kind) {

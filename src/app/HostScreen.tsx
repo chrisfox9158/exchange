@@ -1,3 +1,4 @@
+import { isReadableSave } from '../engine/state';
 // The TV device: shows the lobby with a room code and QR code, then hosts the game.
 // Everything is saved after each move, so a refresh (or a crashed tab) picks right back up.
 
@@ -27,7 +28,12 @@ const KEY = 'exchange.host.v1';
 function loadSaved(): Saved {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const saved = JSON.parse(raw) as Saved;
+      // A game saved by an older build can't be read: keep the room, drop the game.
+      if (saved.game && !isReadableSave(saved.game.state)) saved.game = null;
+      return saved;
+    }
   } catch {
     /* fall through to a fresh room */
   }

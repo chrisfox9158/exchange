@@ -1,3 +1,4 @@
+import { isReadableSave } from '../engine/state';
 // Test mode: the whole game on one screen. The TV on the left, every player's phone on the
 // right, switching to whoever needs to act. Nothing leaves this browser.
 
@@ -13,7 +14,13 @@ const KEY = 'exchange.local.v1';
 function load(): HostSnapshot | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : null;
+    const saved = raw ? (JSON.parse(raw) as HostSnapshot) : null;
+    // A game saved by an older build of Exchange can't be read: start fresh instead of crashing.
+    if (saved && !isReadableSave(saved.state)) {
+      localStorage.removeItem(KEY);
+      return null;
+    }
+    return saved;
   } catch {
     return null;
   }

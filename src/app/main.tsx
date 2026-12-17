@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HostScreen } from './HostScreen';
 import { JoinScreen } from './JoinScreen';
@@ -56,8 +56,40 @@ function App() {
   );
 }
 
+/** If anything crashes, offer a way out instead of a blank page. */
+class Rescue extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const clear = () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('exchange.')) localStorage.removeItem(k);
+      location.hash = '';
+      location.reload();
+    };
+    return (
+      <main className="home">
+        <h1 className="wordmark">Exchange</h1>
+        <p className="lede">Something broke loading this screen, most likely a game saved by an older version.</p>
+        <div className="home-actions">
+          <button className="primary huge" onClick={clear}>
+            Clear saved games and start over
+          </button>
+          <button className="link" onClick={() => location.reload()}>
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Rescue>
+      <App />
+    </Rescue>
   </StrictMode>,
 );

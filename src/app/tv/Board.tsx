@@ -69,7 +69,10 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
   const zones = squares.filter((s) => s.kind === 'zone');
 
   // Tokens, fanned out when several share a square.
-  const live = state.turnOrder.filter((id) => !state.players[id]!.out && !state.players[id]!.inHolding);
+  // A player sent to the holding square walks there first; they move into the circle once the move has played out.
+  const settled = now >= show.paceUntil;
+  const held = state.turnOrder.filter((id) => state.players[id]!.inHolding && !state.players[id]!.out && (settled || show.motion?.player !== id));
+  const live = state.turnOrder.filter((id) => !state.players[id]!.out && !held.includes(id));
   const at = live.map((id) => ({ id, ...tokenSquare(state, show, now, id) }));
   const count = new Map<string, number>();
   for (const t of at) count.set(t.square, (count.get(t.square) ?? 0) + 1);
@@ -96,7 +99,7 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
   return (
     <svg className="board" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label="Game board">
       <rect x={6} y={6} width={SIZE - 12} height={SIZE - 12} rx={30} className="board-surface" />
-      <Interiors state={state} />
+      <Interiors state={state} held={held} />
       <g className="streets">
         {[0, 1, 2].map((i) => (
           <g key={i}>
@@ -132,9 +135,9 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
       {tokens.map(({ id, x, y, moving, size }) => (
         <g key={id} className={`token${id === current ? ' token-current' : ''}${moving ? ' token-moving' : ''}`} style={{ transform: `translate(${x}px, ${y}px)` }}>
           {/* The shadow sits on the square; the piece floats above it. */}
-          <ellipse cx={0} cy={0} rx={size * 0.85} ry={size * 0.32} className="token-shadow" />
+          <ellipse cx={0} cy={size * 0.62} rx={size * 0.95} ry={size * 0.34} className="token-shadow" />
           <g className="token-body">
-            <g transform={`translate(0 ${-size * 0.75})`}>
+            <g transform={`translate(0 ${-size * 0.18})`}>
               <PieceSvg piece={pieceFor(state, id)} x={0} y={0} r={size} ringWidth={size > 15 ? 2.5 : 2} />
             </g>
           </g>
@@ -170,10 +173,10 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
     return (
       <g className={cls}>
         <rect x={cx - side / 2} y={cy - side / 2} width={side} height={side} rx={8} transform={`rotate(45 ${cx} ${cy})`} className={news ? 'special-news' : 'special-daily'} />
-        {news ? <Flash cx={cx} cy={cy - 1} /> : <Paper cx={cx} cy={cy - 1} />}
+        <g transform={`translate(${cx} ${cy - 4}) scale(0.86) translate(${-cx} ${-cy})`}>{news ? <Flash cx={cx} cy={cy} /> : <Paper cx={cx} cy={cy} />}</g>
         <g className={news ? 'special-tag special-tag-news' : 'special-tag'}>
-          <circle cx={cx + 17} cy={cy - 17} r={9.5} />
-          <text x={cx + 17} y={cy - 13.2}>
+          <circle cx={cx} cy={cy + 17} r={8.5} />
+          <text x={cx} y={cy + 17} dy="0.36em">
             {s.tag}
           </text>
         </g>
@@ -215,7 +218,7 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
               {money(toll.amount)}
             </text>
           )}
-          <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - badge - 2} y={y + badge + 2} r={badge} ringWidth={1.1} />
+          <PieceSvg piece={pieceFor(state, lot.owner)} x={x + TILE - badge} y={y + badge} r={badge} ringWidth={1.1} />
         </>
       ) : (
         <text x={cx} y={cy + 6} className="tile-price">
@@ -265,10 +268,10 @@ function ExchangeMark({ lit }: { lit: boolean }) {
     <g className={lit ? 'lit' : undefined}>
       <circle cx={cx} cy={cy} r={80} className="exchange-ring" />
       <circle cx={cx} cy={cy} r={71} className="exchange-core" />
-      <text x={cx} y={cy + 4} className="exchange-mark">
+      <text x={cx} y={cy} dy="0.35em" className="exchange-mark">
         EXCHANGE
       </text>
-      <line x1={cx - 24} y1={cy + 18} x2={cx + 24} y2={cy + 18} className="exchange-rule" />
+      <line x1={cx - 24} y1={cy + 20} x2={cx + 24} y2={cy + 20} className="exchange-rule" />
     </g>
   );
 }

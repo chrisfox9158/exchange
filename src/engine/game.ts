@@ -39,7 +39,7 @@ import { pay, payCompany } from './money';
 import { autoCloseVote, resolveVote, startVote } from './votes';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
-import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState } from './state';
+import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState, SAVE_VERSION } from './state';
 
 export { BOARD } from './boardInstance';
 export { lotPrice, lotToll, sharePrice, companyToll, stake } from './market';
@@ -75,7 +75,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
   }
 
   const state: GameState = {
-    version: 1,
+    version: SAVE_VERSION,
     config,
     seed: seed | 0,
     round: 1,

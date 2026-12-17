@@ -41,11 +41,14 @@ const seenKey = (me: string) => `exchange.seen.${me}`;
 export function Alerts({ feed, me, paused }: { feed: FeedLine[]; me: string; paused: boolean }) {
   const lastId = feed.at(-1)?.id ?? 0;
   const [seen, setSeen] = useState<number>(() => {
+    // Nothing seen yet (a phone just joined, or a test-mode tab opened for the first time):
+    // show what happened since this turn began, not the whole backlog.
+    const turnStart = [...feed].reverse().find((l) => l.turn)?.id ?? lastId;
     try {
       const v = Number(localStorage.getItem(seenKey(me)));
-      return Number.isFinite(v) && v > 0 ? v : lastId;
+      return Number.isFinite(v) && v > 0 ? v : turnStart;
     } catch {
-      return lastId;
+      return turnStart;
     }
   });
   const mark = (id: number) => {
@@ -106,9 +109,22 @@ export function PaceCard({ snap, me, now }: { snap: HostSnapshot; me: string; no
   if (spot && spot.kind !== 'card') return <SpotOnPhone spot={spot} state={state} me={me} now={now} />;
   const mine = (id: string | undefined) => id === me;
   const who = (id: string) => (mine(id) ? 'You' : state.players[id]!.name);
+  if (spot?.kind === 'card')
+    return (
+      <section className={`pace-card pace-${spot.deck}`}>
+        <span className="pace-deck">{spot.deck === 'daily' ? 'The Daily Report' : 'Newsflash!'}</span>
+        <span className="pace-title">{spot.title}</span>
+        <span className="pace-who">
+          {mine(spot.player) ? 'You drew it.' : `${state.players[spot.player]!.name} drew it.`} The details are on the TV.
+        </span>
+      </section>
+    );
   let text = 'Watch the TV…';
-  if (spot?.kind === 'card') text = `${who(spot.player)} drew ${spot.deck === 'daily' ? 'The Daily Report' : 'a Newsflash!'}: “${spot.title}.” Look up at the TV.`;
-  else if (show.motion && now >= show.motion.at) text = `${mine(show.motion.player) ? 'You’re' : `${state.players[show.motion.player]!.name} is`} moving to ${getSquare(BOARD, show.motion.path.at(-1)!).name}…`;
+  if (show.motion && now >= show.motion.at) {
+    const where = getSquare(BOARD, show.motion.path.at(-1)!).name;
+    const arrived = now >= show.motion.at + show.motion.path.length * TIMING.stepMs;
+    text = arrived ? `${who(show.motion.player)} landed on ${where}.` : `${mine(show.motion.player) ? 'You’re' : `${state.players[show.motion.player]!.name} is`} moving to ${where}…`;
+  }
   else if (show.dice && now >= show.dice.at) {
     const rolled = now >= show.dice.at + TIMING.diceMs;
     text = rolled ? `${who(show.dice.player)} rolled ${show.dice.dice[0]} and ${show.dice.dice[1]}.` : mine(show.dice.player) ? 'Rolling the dice…' : `${state.players[show.dice.player]!.name} is rolling…`;
@@ -179,19 +195,19 @@ function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind:
       <dl className="tally">
         <div>
           <dt>Earnings</dt>
-          <dd className="up">+{money(mine?.earnings ?? 0)}</dd>
+          <dd className={mine?.earnings ? 'up' : 'zero'}>+{money(mine?.earnings ?? 0)}</dd>
         </div>
         <div>
           <dt>Tolls you collected</dt>
-          <dd className="up">+{money(mine?.tollsIn ?? 0)}</dd>
+          <dd className={mine?.tollsIn ? 'up' : 'zero'}>+{money(mine?.tollsIn ?? 0)}</dd>
         </div>
         <div>
           <dt>Tolls you paid</dt>
-          <dd className="down">−{money(mine?.tollsOut ?? 0)}</dd>
+          <dd className={mine?.tollsOut ? 'down' : 'zero'}>−{money(mine?.tollsOut ?? 0)}</dd>
         </div>
         <div>
           <dt>From the Exchange</dt>
-          <dd className="up">+{money(mine?.exchange ?? 0)}</dd>
+          <dd className={mine?.exchange ? 'up' : 'zero'}>+{money(mine?.exchange ?? 0)}</dd>
         </div>
       </dl>
       {holdings.length > 0 ? (

@@ -10,13 +10,13 @@ const TR = { x: 715, y: 285 };
 const BL = { x: 285, y: 715 };
 const BR = { x: 715, y: 715 };
 
-export function Interiors({ state }: { state: GameState }) {
+export function Interiors({ state, held }: { state: GameState; held: string[] }) {
   return (
     <g className="interiors" aria-hidden="true">
       <Decks cx={TL.x} cy={TL.y} />
       <Skyline cx={TR.x} cy={TR.y} />
       <Park cx={BL.x} cy={BL.y} />
-      <Holding cx={BR.x} cy={BR.y} state={state} />
+      <Holding cx={BR.x} cy={BR.y} state={state} held={held} />
     </g>
   );
 }
@@ -184,8 +184,7 @@ function Digit({ x, y, ch, w = 22, h = 40 }: { x: number; y: number; ch: string;
   );
 }
 
-function Holding({ cx, cy, state }: { cx: number; cy: number; state: GameState }) {
-  const held = state.turnOrder.filter((id) => state.players[id]!.inHolding && !state.players[id]!.out);
+function Holding({ cx, cy, state, held }: { cx: number; cy: number; state: GameState; held: string[] }) {
   const owed = Math.round(held.reduce((sum, id) => sum + state.players[id]!.debts.reduce((a, d) => a + d.amount, 0), 0));
   const digits = String(Math.min(99999, owed)).padStart(5, ' ');
   const r = 128;

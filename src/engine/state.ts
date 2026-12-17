@@ -147,7 +147,8 @@ export type Phase =
   | { kind: 'game-over'; winner: string };
 
 export interface GameState {
-  version: 1;
+  /** Bumped whenever saved games from older builds can't be read. */
+  version: typeof SAVE_VERSION;
   config: Config;
   /** Seed for the next random draw. */
   seed: number;
@@ -258,3 +259,12 @@ export type GameEvent =
   | { kind: 'round'; round: number };
 
 export class GameError extends Error {}
+
+/** The save format this build reads. Version 2: renamed companies, sectors, per-game variety. */
+export const SAVE_VERSION = 2 as const;
+
+/** True when a saved game came from a build this one can read. */
+export function isReadableSave(state: unknown): state is GameState {
+  const s = state as Partial<GameState> | null;
+  return !!s && s.version === SAVE_VERSION && !!s.companies && !!s.players && !!s.lots;
+}

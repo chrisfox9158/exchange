@@ -370,7 +370,7 @@ select {
 }
 
 .token-shadow {
-  fill: rgba(20, 32, 26, 0.28);
+  fill: rgba(20, 32, 26, 0.34);
 }
 
 .token-body {
@@ -378,7 +378,7 @@ select {
 }
 
 .token-moving .token-body {
-  transform: translateY(-9px) scale(1.08);
+  transform: translateY(-6px) scale(1.06);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1402,8 +1402,11 @@ select {
   white-space: nowrap;
 }
 
-.co-ticker {
+.co-name {
   margin-left: 0.3em;
+}
+
+.co-ticker {
   font-family: var(--display);
   font-weight: 800;
   font-size: 0.92em;
@@ -2026,7 +2029,7 @@ select {
 .special-tag text {
   font-family: var(--display);
   font-weight: 900;
-  font-size: 12px;
+  font-size: 11.5px;
   text-anchor: middle;
   fill: var(--paper);
 }
@@ -2037,7 +2040,7 @@ select {
 
 .exchange-rule {
   stroke: var(--gold);
-  stroke-width: 3;
+  stroke-width: 2.4;
   stroke-linecap: round;
 }
 
@@ -2053,7 +2056,7 @@ select {
 }
 
 .token-body {
-  opacity: 0.93;
+  opacity: 0.82;
 }
 
 /* Block interiors */
@@ -2260,4 +2263,166 @@ select {
 
 .founder-status .up {
   color: var(--up);
+}
+
+/* Pop-ups, second pass: printed pages on a darker scrim ------------------------------ */
+
+.spot-layer {
+  background: rgba(8, 20, 14, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.spot-panel {
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 8px solid var(--gold);
+}
+
+.spot-panel .spot-kicker {
+  color: #8a6d1c;
+}
+
+.spot-panel .muted {
+  color: var(--ink-soft);
+}
+
+.spot-panel .spot-foot {
+  color: var(--ink-soft);
+  border-top: 1px solid #dfe8db;
+  padding-top: 0.9rem;
+}
+
+.spot-panel .spot-timer {
+  background: #e3ebe0;
+}
+
+.spot-button {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.spot-card .spot-button {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+
+.spot-panel .up,
+.spot-panel .moves .up,
+.spot-panel .toll-sum .up {
+  color: #1f8a4c;
+}
+
+.spot-panel .down,
+.spot-panel .moves .down,
+.spot-panel .toll-sum .down {
+  color: #c62828;
+}
+
+.spot-panel .payout-who {
+  color: var(--ink-soft);
+}
+
+.spot-panel .headlines li {
+  border-left-color: #d6e2d2;
+}
+
+.spot-panel .why li::before {
+  background: #8a6d1c;
+}
+
+.spot-panel h3 {
+  color: var(--ink);
+}
+
+.ipo-head {
+  border-left: 0;
+  padding-left: 0;
+}
+
+/* The card's own frame is the pop-up's frame: no box inside a box. */
+.spot-card .reveal-news {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.spot-newsflash .spot-foot {
+  color: #c8d3ff;
+}
+
+.spot-newsflash .spot-timer {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.spot-daily .spot-timer {
+  background: #e7e1cf;
+}
+
+/* Phone: the card you drew, in its deck's own look */
+.pace-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-radius: 16px;
+  animation: card-in 240ms var(--ease-out) both;
+}
+
+.pace-daily {
+  background: #fbf8ef;
+  border: 2px solid var(--ink);
+  font-family: var(--serif);
+}
+
+.pace-daily .pace-deck {
+  font-weight: 700;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: 0.2rem;
+}
+
+.pace-daily .pace-title {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.pace-newsflash {
+  background: var(--news-blue);
+  border: 4px solid var(--news-red);
+  color: #fff;
+}
+
+.pace-newsflash .pace-deck {
+  justify-self: start;
+  background: var(--news-red);
+  color: #ffe14d;
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 1.2rem;
+  padding: 0 0.5rem;
+  transform: rotate(-2deg);
+}
+
+.pace-newsflash .pace-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.pace-who {
+  font-family: var(--body);
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.tally dd.zero {
+  color: var(--ink-soft);
+}
+
+.local .alert-modal {
+  place-items: start center;
+  padding-top: 8rem;
 }

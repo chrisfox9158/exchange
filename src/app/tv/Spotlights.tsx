@@ -52,14 +52,14 @@ export function SpotlightView({ spot, state, now, onSkip }: { spot: Spotlight; s
       );
     case 'ipo':
       return (
-        <div className="spot spot-panel" key={spot.at}>
+        <div className="spot spot-panel" key={spot.at} style={{ borderTopColor: COLOR[spot.ticker] }}>
           <IpoBrief spot={spot} state={state} />
           {footer('Start bidding', 'Bidding opens in')}
         </div>
       );
     case 'ipo-next':
       return (
-        <div className="spot spot-panel spot-small" key={spot.at}>
+        <div className="spot spot-panel spot-small" key={spot.at} style={{ borderTopColor: COLOR[spot.ticker] }}>
           <IpoNext spot={spot} state={state} />
           {footer('Next block', 'Bidding opens in')}
         </div>
@@ -124,7 +124,7 @@ function ShareSplit({ parts }: { parts: { label: string; n: number; color: strin
           .map((p) => (
             <li key={p.label}>
               <span className="swatch" style={{ background: p.color }} />
-              <b>{p.n}</b> {p.label} <span className="muted-light">({Math.round((p.n / total) * 100)}%)</span>
+              <b>{p.n}</b> {p.label} <span className="muted">({Math.round((p.n / total) * 100)}%)</span>
             </li>
           ))}
       </ul>
@@ -144,9 +144,9 @@ function IpoBrief({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo' }>; 
       <header className="ipo-head" style={{ borderColor: color }}>
         <div className="spot-kicker">Going public</div>
         <h2>
-          <Co t={spot.ticker} />
+          <Co t={spot.ticker} on="light" />
         </h2>
-        <p className="muted-light">
+        <p className="muted">
           {sectors}. Worth {money(companyValue(state, spot.ticker))} with {companyLotIds(state, spot.ticker).length} lots of land.
         </p>
       </header>
@@ -186,7 +186,7 @@ function IpoBrief({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo' }>; 
           </ol>
           <h3>Why own shares</h3>
           <ul className="why">
-            <li>Every toll paid on <Co t={spot.ticker} /> land is split among its shareholders.</li>
+            <li>Every toll paid on <Co t={spot.ticker} on="light" /> land is split among its shareholders.</li>
             <li>Earnings are paid out every round.</li>
             <li>Hold 20% and you ride its land free.</li>
           </ul>
@@ -201,7 +201,7 @@ function IpoNext({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo-next' 
     <>
       <PieceBadge piece={pieceFor(state, spot.winner)} size={44} />
       <span>
-        {state.players[spot.winner]?.name} paid {money(spot.paid)} for {spot.blockSize} <Co t={spot.ticker} /> shares.
+        {state.players[spot.winner]?.name} paid {money(spot.paid)} for {spot.blockSize} <Co t={spot.ticker} on="light" /> shares.
       </span>
     </>
   ) : (
@@ -210,13 +210,13 @@ function IpoNext({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo-next' 
   return (
     <div className="ipo-next">
       <div className="spot-kicker">
-        <Co t={spot.ticker} /> IPO
+        <Co t={spot.ticker} on="light" /> IPO
       </div>
       <p className="ipo-sold">{sold}</p>
       <p className="ipo-left">
         {spot.blocksLeft === 1 ? 'Last block' : `${spot.blocksLeft} blocks left`}: {spot.blockSize} shares, worth about {money(spot.blockSize * sharePrice(state, spot.ticker))}. First bid at least {money(spot.opening)}.
       </p>
-      <p className="muted-light">{spot.blocksLeft === 1 ? 'After this block, the biggest shareholder becomes CEO.' : 'Bid on your phone when the clock starts.'}</p>
+      <p className="muted">{spot.blocksLeft === 1 ? 'After this block, the biggest shareholder becomes CEO.' : 'Bid on your phone when the clock starts.'}</p>
     </div>
   );
 }
@@ -232,19 +232,19 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
       <header>
         <div className="spot-kicker">Round {r.round} is over</div>
         <h2>Earnings season</h2>
-        <p className="muted-light">Every public company pays its shareholders, and the market settles. Check your phone for your own summary.</p>
+        <p className="muted">Every public company pays its shareholders, and the market settles. Check your phone for your own summary.</p>
       </header>
       <div className="earn-grid">
         <section>
           <h3>Payouts</h3>
           {paidOut.length === 0 ? (
-            <p className="muted-light">No company owns land yet, so nobody earns this round.</p>
+            <p className="muted">No company owns land yet, so nobody earns this round.</p>
           ) : (
             <ul className="payouts">
               {paidOut.map((e) => (
                 <li key={e.ticker}>
                   <div className="payout-head">
-                    <Co t={e.ticker} /> <b>{money(e.total)}</b>
+                    <Co t={e.ticker} on="light" /> <b>{money(e.total)}</b>
                   </div>
                   <div className="payout-who">
                     {Object.entries(e.paid)
@@ -263,7 +263,7 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
         <section>
           <h3>The market this round</h3>
           {r.prices.length === 0 ? (
-            <p className="muted-light">No company is public yet.</p>
+            <p className="muted">No company is public yet.</p>
           ) : (
             <table className="moves">
               <tbody>
@@ -272,7 +272,7 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
                   return (
                     <tr key={p.ticker}>
                       <td>
-                        <Co t={p.ticker} />
+                        <Co t={p.ticker} on="light" />
                       </td>
                       <td>{money(p.before)}</td>
                       <td>→</td>
@@ -287,7 +287,7 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
             </table>
           )}
           <h3>Tolls this round</h3>
-          {state.turnOrder.every((id) => !r.players[id]?.tollsIn && !r.players[id]?.tollsOut) && <p className="muted-light">Nobody paid a toll.</p>}
+          {state.turnOrder.every((id) => !r.players[id]?.tollsIn && !r.players[id]?.tollsOut) && <p className="muted">Nobody paid a toll.</p>}
           <ul className="toll-sum">
             {state.turnOrder.map((id) => {
               const pr = r.players[id];
@@ -307,10 +307,10 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
           <ul className="headlines">
             {r.headlines.slice(-6).map((h, i) => (
               <li key={i}>
-                <Rich text={h} />
+                <Rich text={h} on="light" />
               </li>
             ))}
-            {r.headlines.length === 0 && <li className="muted-light">A quiet round.</li>}
+            {r.headlines.length === 0 && <li className="muted">A quiet round.</li>}
           </ul>
         </section>
       </div>

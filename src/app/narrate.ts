@@ -16,6 +16,8 @@ export interface FeedLine {
   privateTo?: string;
   /** Lines worth the TV's big headline spot. */
   big?: boolean;
+  /** Marks the start of a player's turn. */
+  turn?: boolean;
   /**
    * Phones pop these up. `pay` must be acknowledged (you owe money); `gain` is good news worth
    * gloating over; `info` is a heads-up.
@@ -202,7 +204,7 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'game-over':
       return [{ text: `${who(e.winner)} wins Exchange!`, big: true }];
     case 'turn':
-      return [{ text: `${who(e.player)}'s turn.` }];
+      return [{ text: `${who(e.player)}'s turn.`, turn: true }];
     case 'round':
       return [{ text: `Earnings season is over. Round ${e.round} begins.` }];
   }

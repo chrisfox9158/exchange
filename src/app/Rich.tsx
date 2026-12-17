@@ -9,10 +9,10 @@ export function Co({ t, on = 'dark', tickerOnly = false }: { t: Ticker; on?: 'da
   const color = on === 'dark' ? ON_DARK[t] : ON_LIGHT[t];
   return (
     <span className="co">
-      {!tickerOnly && <span className="co-name">{companyName(t)}</span>}
       <span className="co-ticker" style={{ color }}>
         {t}
       </span>
+      {!tickerOnly && <span className="co-name">{companyName(t)}</span>}
     </span>
   );
 }
