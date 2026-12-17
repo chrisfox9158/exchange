@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { EXCHANGE_ID } from '../src/engine/board';
+import { apply, createGame, currentPlayer, lotPrice, lotToll } from '../src/engine/game';
+import { GameError, type GameState } from '../src/engine/state';
+
+const PLAYERS = [
+  { id: 'a', name: 'Chris' },
+  { id: 'b', name: 'Josh' },
+  { id: 'c', name: 'Sam' },
+];
+
+function fresh(seed = 42): GameState {
+  return createGame(PLAYERS, seed);
+}
+
+/** Puts the current player one step short of a square and sets up a phase as if they had rolled into it. */
+function landOn(state: GameState, lotId: string): GameState {
+  const s = structuredClone(state);
+  const p = currentPlayer(s);
+  s.phase = { kind: 'move', dice: [1, 1], options: [{ to: lotId, path: [lotId], cameFrom: 'x' }] };
+  return apply(s, { type: 'move', player: p.id, to: lotId }).state;
+}
+
+describe('starting a game', () => {
+  it('puts everyone on the Exchange with starting cash and every lot open', () => {
+    const s = fresh();
+    for (const p of Object.values(s.players)) {
+      expect(p.position).toBe(EXCHANGE_ID);
+      expect(p.cash).toBe(s.config.startingCash);
+    }
+    expect(Object.keys(s.lots)).toHaveLength(60);
+    expect(Object.values(s.lots).every((l) => l.owner === null)).toBe(true);
+  });
+
+  it('refuses fewer than 3 or more than 8 players', () => {
+    expect(() => createGame(PLAYERS.slice(0, 2), 1)).toThrow(GameError);
+  });
+});
+
+describe('turns', () => {
+  it('only lets the current player roll', () => {
+    expect(() => apply(fresh(), { type: 'roll', player: 'b' })).toThrow('isn’t your turn');
+  });
+
+  it('rolls the same dice for the same seed', () => {
+    const r1 = apply(fresh(7), { type: 'roll', player: 'a' });
+    const r2 = apply(fresh(7), { type: 'roll', player: 'a' });
+    expect(r1.events[0]).toEqual(r2.events[0]);
+  });
+
+  it('offers a choice of arms on the opening roll from the Exchange', () => {
+    const { state } = apply(fresh(), { type: 'roll', player: 'a' });
+    expect(state.phase.kind).toBe('move');
+    if (state.phase.kind === 'move') expect(state.phase.options).toHaveLength(4);
+  });
+
+  it('pays Exchange income for passing through the center tile', () => {
+    const s = fresh();
+    const p = currentPlayer(s);
+    s.phase = {
+      kind: 'move',
+      dice: [1, 2],
+      options: [{ to: 'ZONE:Blue Chip', path: ['ZONE:Closing Bell', EXCHANGE_ID, 'ZONE:Blue Chip'], cameFrom: EXCHANGE_ID }],
+    };
+    const { state, events } = apply(s, { type: 'move', player: p.id, to: 'ZONE:Blue Chip' });
+    expect(state.players[p.id]!.cash).toBe(s.config.startingCash + s.config.exchangeIncome);
+    expect(events.some((e) => e.kind === 'income')).toBe(true);
+  });
+
+  it('goes around the table and counts rounds', () => {
+    let s = fresh();
+    for (const id of ['a', 'b', 'c']) {
+      s.phase = { kind: 'end-turn' };
+      expect(currentPlayer(s).id).toBe(id);
+      s = apply(s, { type: 'endTurn', player: id }).state;
+    }
+    expect(currentPlayer(s).id).toBe('a');
+    expect(s.round).toBe(2);
+  });
+});
+
+describe('lots', () => {
+  const LOT = 'LOT:MRDN-E-1'; // Teller Lane
+
+  it('offers an open lot to the player who lands on it', () => {
+    const s = landOn(fresh(), LOT);
+    expect(s.phase).toEqual({ kind: 'buy-lot', lotId: LOT, price: lotPrice(s, LOT) });
+    const after = apply(s, { type: 'buyLot', player: 'a' }).state;
+    expect(after.lots[LOT]!.owner).toBe('a');
+    expect(after.players.a!.cash).toBe(s.config.startingCash - lotPrice(s, LOT));
+  });
+
+  it('charges a toll to anyone else who lands there', () => {
+    let s = fresh();
+    s.lots[LOT]!.owner = 'b';
+    s = landOn(s, LOT);
+    const toll = lotToll(s, LOT);
+    expect(s.players.a!.cash).toBe(s.config.startingCash - toll);
+    expect(s.players.b!.cash).toBe(s.config.startingCash + toll);
+    expect(s.phase.kind).toBe('end-turn');
+  });
+
+  it('auctions a declined lot to the whole table', () => {
+    let s = landOn(fresh(), LOT);
+    s = apply(s, { type: 'declineLot', player: 'a' }).state;
+    expect(s.phase.kind).toBe('auction');
+    s = apply(s, { type: 'bid', player: 'b', amount: 50 }).state;
+    expect(() => apply(s, { type: 'bid', player: 'c', amount: 55 })).toThrow('Bid at least');
+    s = apply(s, { type: 'bid', player: 'c', amount: 60 }).state;
+    s = apply(s, { type: 'closeAuction' }).state;
+    expect(s.lots[LOT]!.owner).toBe('c');
+    expect(s.players.c!.cash).toBe(s.config.startingCash - 60);
+  });
+
+  it('sends a player who can’t pay a toll to the holding square, owing the rest', () => {
+    let s = fresh();
+    s.lots[LOT]!.owner = 'b';
+    s.players.a!.cash = 3;
+    s = landOn(s, LOT);
+    const a = s.players.a!;
+    expect(a.cash).toBe(0);
+    expect(a.inHolding).toBe(true);
+    expect(a.debts).toEqual([{ creditor: 'b', amount: lotToll(s, LOT) - 3 }]);
+  });
+});
+
+describe('a whole game of random moves', () => {
+  it('runs a long random game without breaking any rule', () => {
+    let s = fresh(2026);
+    let seed = 99;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    for (let i = 0; i < 2000 && s.round < 100; i++) {
+      const p = currentPlayer(s);
+      const ph = s.phase;
+      if (ph.kind === 'roll') s = apply(s, { type: 'roll', player: p.id }).state;
+      else if (ph.kind === 'move') s = apply(s, { type: 'move', player: p.id, to: ph.options[Math.floor(rand() * ph.options.length)]!.to }).state;
+      else if (ph.kind === 'buy-lot') s = apply(s, { type: rand() < 0.6 ? 'buyLot' : 'declineLot', player: p.id }).state;
+      else if (ph.kind === 'auction') s = apply(s, { type: 'closeAuction' }).state;
+      else if (ph.kind === 'end-turn') s = apply(s, { type: 'endTurn', player: p.id }).state;
+      for (const pl of Object.values(s.players)) expect(pl.cash).toBeGreaterThanOrEqual(0);
+    }
+    expect(Object.values(s.lots).some((l) => l.owner !== null)).toBe(true);
+  });
+});

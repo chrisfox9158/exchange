@@ -14,7 +14,7 @@ Players buy land, take companies public, fight for control of them on the board 
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules engine: pure TypeScript, no UI, no network. Board, movement, and (next) the full game state and actions. |
+| `src/engine/` | The rules engine: pure TypeScript, no UI, no network. `apply(state, action)` returns the next state and what happened. |
 | `test/` | Tests for the engine (Vitest). |
 
 ## Develop
