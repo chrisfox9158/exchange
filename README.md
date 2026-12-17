@@ -1,4 +1,5 @@
 # Exchange
+*Personal, non-portfolio project vibe-coded with Claude*
 
 A live, same-room stock-market board game for a group of friends. The board runs on a TV, and every player plays from their phone.
 
