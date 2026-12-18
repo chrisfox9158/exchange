@@ -3,6 +3,7 @@
 import { getSquare, lotsInDistrict, lotsOnBlock, type LotSquare } from './board';
 import { COMPANIES, type Company, type Sector, type Ticker } from './companies';
 import { buildingsValue, buildMultiplier } from './buildings';
+import { rollDie } from './rng';
 import { lotListPrice, type Stage } from './config';
 import { BOARD } from './boardInstance';
 import type { AuctionItem, CompanyState, GameEvent, GameState, PlayerState } from './state';
@@ -29,7 +30,7 @@ export function lotPrice(state: GameState, lotId: string): number {
   const set = state.lots[lotId]?.price;
   if (set !== undefined) return set;
   const lot = getSquare(BOARD, lotId) as LotSquare;
-  return lotListPrice(state.config, lot.priceTier, companyInfo(lot.district).tier);
+  return Math.round((lotListPrice(state.config, lot.priceTier, companyInfo(lot.district).tier) * lot.streetValue) / 5) * 5;
 }
 
 /** A private lot's toll. */
@@ -168,17 +169,39 @@ export function payShareholders(ctx: Ctx, ticker: Ticker, amount: number): Recor
   return paid;
 }
 
-export function largestHolder(state: GameState, c: CompanyState): string | null {
-  let best: string | null = null;
-  let bestShares = 0;
-  for (const pid of state.turnOrder) {
-    const n = c.holdings[pid] ?? 0;
-    if (n > bestShares) {
-      best = pid;
-      bestShares = n;
+/** Everyone holding the most shares (players still in the game). */
+export function topHolders(state: GameState, c: CompanyState): string[] {
+  let most = 0;
+  for (const pid of state.turnOrder) if (!state.players[pid]!.out) most = Math.max(most, c.holdings[pid] ?? 0);
+  if (most === 0) return [];
+  return state.turnOrder.filter((pid) => !state.players[pid]!.out && (c.holdings[pid] ?? 0) === most);
+}
+
+/**
+ * Who should run the company: the largest shareholder. On a tie the sitting CEO keeps the seat;
+ * a tie without them is settled by a roll-off, two dice each, rolling again until one is highest.
+ */
+export function largestHolder(ctx: Ctx, c: CompanyState): string | null {
+  const { state } = ctx;
+  const top = topHolders(state, c);
+  if (top.length <= 1) return top[0] ?? null;
+  if (c.ceo && top.includes(c.ceo)) return c.ceo;
+  let left = top;
+  const rounds: Record<string, number>[] = [];
+  while (left.length > 1) {
+    const rolls: Record<string, number> = {};
+    for (const pid of left) {
+      const a = rollDie(state.seed);
+      const b = rollDie(a.seed);
+      state.seed = b.seed;
+      rolls[pid] = a.die + b.die;
     }
+    rounds.push(rolls);
+    const high = Math.max(...Object.values(rolls));
+    left = left.filter((pid) => rolls[pid] === high);
   }
-  return best;
+  ctx.events.push({ kind: 'ceo-rolloff', ticker: c.ticker, rounds, winner: left[0]! });
+  return left[0]!;
 }
 
 /** If the CEO has sold out entirely, the largest shareholder takes over. */
@@ -186,7 +209,7 @@ export function refreshCeo(ctx: Ctx, ticker: Ticker) {
   const c = ctx.state.companies[ticker];
   if (c.status !== 'active') return;
   if (c.ceo && (c.holdings[c.ceo] ?? 0) > 0) return;
-  const next = largestHolder(ctx.state, c);
+  const next = largestHolder(ctx, c);
   if (next && next !== c.ceo) {
     c.ceo = next;
     ctx.events.push({ kind: 'ceo', ticker, player: next, reason: 'largest' });
@@ -263,7 +286,8 @@ export function launchIpo(ctx: Ctx, ticker: Ticker, joined: string[]) {
   const float = c.float;
   const forAuction = Math.min(cfg.ipoBlocks * cfg.ipoBlockSize, cfg.ipoShares - float - founderTotal);
   c.pool = cfg.ipoShares - float - founderTotal - forAuction;
-  c.ceo = largestHolder(state, c);
+  c.ceo = null;
+  c.ceo = largestHolder(ctx, c);
   const price = sharePrice(state, ticker);
   c.history = [price];
   events.push({ kind: 'ipo', ticker, founders, price });

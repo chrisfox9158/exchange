@@ -34,6 +34,8 @@ export interface LotSquare extends SquareBase {
   block: string;
   /** The street the lot is on: its set of three, built up together. */
   street: string;
+  /** How much more (or less) this street's land is worth than usual. */
+  streetValue: number;
 }
 
 export type Square = ExchangeSquare | ZoneSquare | HqSquare | SpecialSquare | LotSquare;
@@ -121,7 +123,7 @@ export function buildBoard(): Board {
       if (!street) throw new Error(`No street names for ${company.ticker}:${dir}`);
       const name = street.lots[tier - 1]!;
       const id = `LOT:${company.ticker}-${dir}-${tier}`;
-      add({ id, kind: 'lot', district: company.ticker, priceTier: tier, block: `${a.join(',')}-${b.join(',')}`, street: street.name, name, x, y, neighbors: [] });
+      add({ id, kind: 'lot', district: company.ticker, priceTier: tier, block: `${a.join(',')}-${b.join(',')}`, street: street.name, streetValue: street.value ?? 1, name, x, y, neighbors: [] });
       chain.push(id);
     }
 

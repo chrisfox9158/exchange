@@ -246,6 +246,8 @@ export type GameEvent =
   | { kind: 'join-offered'; ticker: Ticker; lotId: string; owner: string; shares: number }
   | { kind: 'join-declined'; ticker: Ticker; lotId: string; owner: string }
   | { kind: 'ceo'; ticker: Ticker; player: string; reason: 'ipo' | 'vote' | 'largest' }
+  /** Tied for the most shares: two dice each, again until one is highest. */
+  | { kind: 'ceo-rolloff'; ticker: Ticker; rounds: Record<string, number>[]; winner: string }
   | { kind: 'shares-bought'; player: string; ticker: Ticker; count: number; price: number; discount: boolean }
   | { kind: 'shares-sold'; player: string; ticker: Ticker; count: number; price: number }
   | { kind: 'vote-called'; ticker: Ticker; challenger: string; caller: string }

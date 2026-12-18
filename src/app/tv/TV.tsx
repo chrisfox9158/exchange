@@ -334,13 +334,13 @@ function Ticker({ state }: { state: GameState }) {
   if (live.length === 0)
     return (
       <section className="market market-empty">
-        <h2 className="side-title">The market</h2>
+        <h2 className="side-title">The Market</h2>
         <p>No companies are public yet.</p>
       </section>
     );
   return (
     <section className="market">
-      <h2 className="market-title">The market</h2>
+      <h2 className="market-title">The Market</h2>
       <table className="ticker">
         <tbody>
           {live.map((c) => {
@@ -382,20 +382,22 @@ function Ticker({ state }: { state: GameState }) {
 function Supply({ state }: { state: GameState }) {
   const { offices, towers } = bankSupply(state);
   return (
-    <section className="supply" aria-label="Buildings left in the bank">
-      <span className="supply-title">The bank</span>
-      <span className={offices <= 8 ? 'supply-item low' : 'supply-item'}>
-        <svg viewBox="0 0 14 18" aria-hidden="true">
-          <rect x={2} y={4} width={10} height={13} rx={1.5} fill="var(--paper)" />
-        </svg>
-        <b>{Math.max(0, offices)}</b> {offices === 1 ? 'office' : 'offices'}
-      </span>
-      <span className={towers <= 3 ? 'supply-item low' : 'supply-item'}>
-        <svg viewBox="0 0 14 18" aria-hidden="true">
-          <rect x={3} y={2} width={8} height={16} rx={1} fill="var(--gold)" />
-        </svg>
-        <b>{Math.max(0, towers)}</b> {towers === 1 ? 'Tower' : 'Towers'}
-      </span>
+    <section aria-label="Buildings left in the bank">
+      <h2 className="side-title">The Bank</h2>
+      <div className="supply">
+        <span className={offices <= 8 ? 'supply-item low' : 'supply-item'}>
+          <svg viewBox="0 0 14 18" aria-hidden="true">
+            <rect x={2} y={2.5} width={10} height={13} rx={1.5} fill="var(--paper)" />
+          </svg>
+          <b>{Math.max(0, offices)}</b> {offices === 1 ? 'Office' : 'Offices'}
+        </span>
+        <span className={towers <= 3 ? 'supply-item low' : 'supply-item'}>
+          <svg viewBox="0 0 14 18" aria-hidden="true">
+            <rect x={3} y={1} width={8} height={16} rx={1} fill="var(--gold)" />
+          </svg>
+          <b>{Math.max(0, towers)}</b> {towers === 1 ? 'Tower' : 'Towers'}
+        </span>
+      </div>
     </section>
   );
 }

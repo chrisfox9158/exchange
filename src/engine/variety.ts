@@ -36,7 +36,7 @@ export function setupVariety(state: GameState) {
   if (!v.lotPrice && !v.valuation && v.ipoTrigger[0] === v.ipoTrigger[1] && v.ipoTrigger[0] === state.config.ipoTriggerLots) return;
   for (const [id, lot] of Object.entries(state.lots)) {
     const sq = getSquare(BOARD, id) as LotSquare;
-    const list = lotListPrice(state.config, sq.priceTier, COMPANIES.find((c) => c.ticker === sq.district)!.tier);
+    const list = lotListPrice(state.config, sq.priceTier, COMPANIES.find((c) => c.ticker === sq.district)!.tier) * sq.streetValue;
     lot.price = Math.max(10, roundTo(list * between(state, 1 - v.lotPrice, 1 + v.lotPrice), 5));
   }
   for (const c of COMPANIES) {

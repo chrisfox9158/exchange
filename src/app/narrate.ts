@@ -241,6 +241,15 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
+    case 'ceo-rolloff': {
+      const line = (r: Record<string, number>) => Object.entries(r).map(([pid, n]) => `${who(pid)} ${n}`).join(', ');
+      return [
+        {
+          text: `Tied for the most ${co(e.ticker)} shares, so they roll for CEO: ${e.rounds.map(line).join(', then ')}. ${who(e.winner)} runs ${co(e.ticker)}.`,
+          big: true,
+        },
+      ];
+    }
     case 'street-completed':
       return [
         {

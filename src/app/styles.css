@@ -2870,7 +2870,7 @@ select {
 /* The bank's building supply, under the market */
 .supply {
   display: flex;
-  gap: 1rem;
+  gap: 1.4rem;
   align-items: center;
   padding: 0.45rem 0.7rem;
   border-radius: 12px;
@@ -2896,6 +2896,7 @@ select {
 }
 
 .supply-item svg {
+  display: block;
   width: 14px;
   height: 18px;
 }

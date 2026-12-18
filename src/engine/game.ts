@@ -675,7 +675,7 @@ function closeAuction(ctx: Ctx, phase: Extract<Phase, { kind: 'auction' }>) {
     return;
   }
   // After the last block, whoever holds the most runs the company.
-  const ceo = largestHolder(state, c);
+  const ceo = largestHolder(ctx, c);
   if (ceo && ceo !== c.ceo) {
     c.ceo = ceo;
     events.push({ kind: 'ceo', ticker: item.ticker, player: ceo, reason: 'largest' });
