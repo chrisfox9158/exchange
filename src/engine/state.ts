@@ -172,6 +172,8 @@ export interface GameState {
   effects: Effects;
   /** For minting ids. */
   nextId: number;
+  /** The current player's last roll was doubles: they roll again when they end this turn. */
+  doubles?: boolean;
 }
 
 export type Action =
@@ -254,6 +256,8 @@ export type GameEvent =
   | { kind: 'deal-declined'; dealId: string }
   | { kind: 'game-over'; winner: string }
   | { kind: 'turn'; player: string }
+  /** Doubles: the same player rolls again (no limit). */
+  | { kind: 'doubles'; player: string }
   /** The market moved on its own: each turn a little, at earnings season a bit more. Percent by company. */
   | { kind: 'market'; size: 'turn' | 'round'; moves: Partial<Record<Ticker, number>> }
   | { kind: 'round'; round: number };

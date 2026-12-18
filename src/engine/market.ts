@@ -56,6 +56,17 @@ export function issueShares(state: GameState, ticker: Ticker, playerId: string, 
   c.totalShares += count + floatAdd;
 }
 
+/** New shares for the bank to sell on the Exchange, with the float's matching cut. */
+export function issueToPool(state: GameState, ticker: Ticker, count: number) {
+  if (count <= 0) return;
+  const c = state.companies[ticker];
+  const f = state.config.floatFraction;
+  const floatAdd = Math.round((count * f) / (1 - f));
+  c.pool += count;
+  c.float += floatAdd;
+  c.totalShares += count + floatAdd;
+}
+
 export function playerHeldShares(c: CompanyState): number {
   return Object.values(c.holdings).reduce((a, b) => a + b, 0);
 }

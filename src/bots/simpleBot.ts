@@ -55,7 +55,7 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
     }
     case 'company-offer': {
       const ceo = state.players[ph.ceo]!;
-      const ok = ceo.cash - ph.price >= opts.cushion;
+      const ok = ceo.cash - ph.price * (state.config.ceoFundingShare ?? 1) >= opts.cushion;
       return { type: 'companyDecision', player: ph.ceo, accept: ok, offer: Math.round(lotPrice(state, ph.lotId) * 1.5) };
     }
     case 'founders': {

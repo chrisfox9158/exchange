@@ -2609,3 +2609,53 @@ select {
 .who-card > .muted {
   font-size: 0.92rem;
 }
+
+/* Boardroom: a block per company */
+.board-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.board-co {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  border-left: 6px solid;
+  background: #edf3ea;
+}
+
+.board-co-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-weight: 700;
+}
+
+.board-co-head .co-ticker {
+  font-size: 1.1rem;
+}
+
+.board-you {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.board-ceo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.board-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.board-co .row button {
+  min-height: 42px;
+}

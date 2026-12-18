@@ -205,6 +205,8 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: `${who(e.winner)} wins Exchange!`, big: true }];
     case 'turn':
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
+    case 'doubles':
+      return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
     case 'round':
       return [{ text: `Earnings season is over. Round ${e.round} begins.` }];
   }

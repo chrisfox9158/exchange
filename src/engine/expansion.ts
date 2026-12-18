@@ -4,7 +4,7 @@
 import { getSquare, type LotSquare } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
-import { checkIpo, issueShares, lotPrice, sectorsOf, sharePrice, sharesForLot, type Ctx } from './market';
+import { checkIpo, issueShares, issueToPool, lotPrice, sectorsOf, sharePrice, sharesForLot, type Ctx } from './market';
 import type { GameState } from './state';
 
 /** The company that currently controls an HQ: its own, or whoever took it over. */
@@ -78,9 +78,14 @@ export function acquireLot(ctx: Ctx, ticker: Ticker, lotId: string, cost: number
   const c = state.companies[ticker];
   const ceo = state.players[c.ceo!]!;
   const price = Math.max(1, sharePrice(state, ticker));
-  ceo.cash -= cost;
+  const f = state.config.ceoFundingShare ?? 1;
+  const ceoPays = Math.round(cost * f);
+  ceo.cash -= ceoPays;
+  // The rest is raised from the market: new shares the bank will sell on the Exchange.
+  const raised = cost - ceoPays;
+  if (raised > 0) issueToPool(state, ticker, Math.max(1, Math.round(raised / price)));
 
-  const newShares = Math.max(1, Math.round(cost / price));
+  const newShares = Math.max(1, Math.round(ceoPays / price));
   const othersHeld = Object.entries(c.holdings).filter(([pid, n]) => pid !== ceo.id && n > 0 && !state.players[pid]!.out);
   const playerHeld = Object.values(c.holdings).reduce((a, b) => a + b, 0);
   issueShares(state, ticker, ceo.id, newShares);

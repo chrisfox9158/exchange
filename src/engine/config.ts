@@ -56,6 +56,11 @@ export interface Config {
   captureMultiple: number;
   /** A holdout who turns down the CEO's offer can't refuse this multiple of list price. */
   buyoutMultiple: number;
+  /**
+   * Share of an expansion's cost the CEO pays. The rest is raised by issuing new shares to the
+   * bank, which sells them on the Exchange. 1 means the CEO pays it all.
+   */
+  ceoFundingShare: number;
 
   /** How much each game varies. Zeroes make every game the same (the tests use that). */
   variety: {
@@ -102,6 +107,7 @@ export const DEFAULT_CONFIG: Config = {
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
+  ceoFundingShare: 1,
   variety: { lotPrice: 0.1, valuation: 0.15, ipoTrigger: [2, 4], turnDrift: 0.015, roundDrift: 0.035, meanReversion: 0.04 },
 };
 

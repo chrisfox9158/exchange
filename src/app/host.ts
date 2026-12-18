@@ -85,7 +85,7 @@ export const TIMING = {
   /** A card stays up this long unless skipped; phones wait the shorter pace before play goes on. */
   cardMs: 15000,
   cardPaceMs: 5000,
-  ipoMs: 10000,
+  ipoMs: 90000,
   ipoNextMs: 7000,
   earningsMs: 45000,
 };

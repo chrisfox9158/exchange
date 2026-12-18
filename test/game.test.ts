@@ -204,3 +204,24 @@ describe('a whole game of random moves', () => {
     expect(kinds).toContain('acquired');
   });
 });
+
+describe('doubles', () => {
+  it('gives the same player another roll, with no limit', () => {
+    let s = createGame(PLAYERS, 1, FIXED);
+    const p = s.turnOrder[0]!;
+    for (let i = 0; i < 3; i++) {
+      s = structuredClone(s);
+      s.phase = { kind: 'end-turn' };
+      s.doubles = true;
+      const r = apply(s, { type: 'endTurn', player: p });
+      expect(r.state.phase.kind).toBe('roll');
+      expect(r.state.turnOrder[r.state.current]).toBe(p);
+      expect(r.events.some((e) => e.kind === 'doubles')).toBe(true);
+      s = r.state;
+    }
+    s.phase = { kind: 'end-turn' };
+    s.doubles = false;
+    const next = apply(s, { type: 'endTurn', player: p }).state;
+    expect(next.turnOrder[next.current]).not.toBe(p);
+  });
+});

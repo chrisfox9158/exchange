@@ -503,31 +503,61 @@ function TurnTools({ state, me, act }: P) {
   if (!myTurn || p.inHolding) return null;
   const mine = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (state.companies[t].holdings[me] ?? 0) > 0);
   if (mine.length === 0) return null;
+  const pct = (n: number, total: number) => `${Math.round((n / total) * 100)}%`;
   return (
     <Card title="Boardroom">
       {!open ? (
         <button onClick={() => setOpen(true)}>Call a vote or buy out a company</button>
       ) : (
-        mine.map((t) => {
-          const c = state.companies[t];
-          const held = c.holdings[me] ?? 0;
-          const canSqueeze = held * 2 > c.totalShares && Object.entries(c.holdings).some(([id, n]) => id !== me && n > 0);
-          return (
-            <div key={t} className="row spread">
-              <span>
-                <b>{t}</b> CEO: {c.ceo ? state.players[c.ceo]!.name : 'nobody'}
-              </span>
-              {c.ceo !== me && (
-                <button onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>Vote me in</button>
-              )}
-              {canSqueeze && (
-                <button className="primary" onClick={() => act({ type: 'squeezeOut', player: me, ticker: t })}>
-                  Buy everyone out
-                </button>
-              )}
-            </div>
-          );
-        })
+        <div className="board-list">
+          {mine.map((t) => {
+            const c = state.companies[t];
+            const held = c.holdings[me] ?? 0;
+            const voting = Object.values(c.holdings).reduce((x, y) => x + y, 0);
+            const canSqueeze = held * 2 > c.totalShares && Object.entries(c.holdings).some(([id, n]) => id !== me && n > 0);
+            const ceo = c.ceo;
+            return (
+              <div key={t} className="board-co" style={{ borderLeftColor: COLOR[t] }}>
+                <div className="board-co-head">
+                  <Co t={t} on="light" full />
+                  <span className="board-you">You own {pct(held, c.totalShares)}</span>
+                </div>
+                <div className="board-ceo">
+                  {ceo ? (
+                    <>
+                      <PieceBadge piece={pieceFor(state, ceo)} size={22} />
+                      <span>
+                        CEO: <b>{ceo === me ? 'you' : state.players[ceo]!.name}</b> ({pct(c.holdings[ceo] ?? 0, c.totalShares)})
+                      </span>
+                    </>
+                  ) : (
+                    <span>No CEO right now.</span>
+                  )}
+                </div>
+                {ceo !== me && (
+                  <p className="board-note">
+                    A vote needs more than half of the {voting} player-held shares. You have {held}.
+                  </p>
+                )}
+                {canSqueeze && <p className="board-note">You hold over half of all shares, so you can buy everyone else out at market price.</p>}
+                {(ceo !== me || canSqueeze) && (
+                  <div className="row">
+                    {ceo !== me && <button onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>Call a vote for me</button>}
+                    {canSqueeze && (
+                      <button className="primary" onClick={() => act({ type: 'squeezeOut', player: me, ticker: t })}>
+                        Buy everyone out
+                      </button>
+                    )}
+                  </div>
+                )}
+                {ceo === me && !canSqueeze && <p className="board-note">You run this one. Nothing to call.</p>}
+              </div>
+            );
+          })}
+          <button className="link" onClick={() => setOpen(false)}>
+            Close
+          </button>
+        </div>
       )}
     </Card>
   );

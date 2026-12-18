@@ -119,6 +119,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const b = rollDie(a.seed);
       state.seed = b.seed;
       const dice: [number, number] = [a.die, b.die];
+      state.doubles = a.die === b.die;
       events.push({ kind: 'rolled', player: player.id, dice });
       const options = moveOptions(BOARD, player.position, player.cameFrom, a.die + b.die);
       if (options.length === 1) moveTo(ctx, player.id, options[0]!.to, options);
@@ -279,7 +280,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
         events.push({ kind: 'buyout-offered', ticker: ph.ticker, lotId: ph.lotId, owner, amount });
         break;
       }
-      if (ceo.cash < ph.price) throw new GameError(`That costs ${dollars(ph.price)}`);
+      const share = Math.round(ph.price * (state.config.ceoFundingShare ?? 1));
+      if (ceo.cash < share) throw new GameError(`That costs you ${dollars(share)}`);
       state.phase = { kind: 'end-turn' };
       if (ph.move === 'capture') {
         // The rival's shareholders are paid for the land they lose.
@@ -390,8 +392,16 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
 
     case 'endTurn': {
-      requireTurn(state, action.player, 'end-turn');
+      const player = requireTurn(state, action.player, 'end-turn');
       state.hqOffer = null;
+      // Doubles: roll again, as many times as the dice allow. Rights offers stay open, since the turn goes on.
+      if (state.doubles && !player.inHolding && !player.out) {
+        state.doubles = false;
+        state.phase = { kind: 'roll' };
+        events.push({ kind: 'doubles', player: player.id });
+        break;
+      }
+      state.doubles = false;
       state.rights = [];
       advanceTurn(ctx);
       break;
