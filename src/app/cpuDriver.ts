@@ -32,21 +32,30 @@ export class CpuDriver {
       .map((id) => ({ id, persona: (PERSONAS.includes(s.players[id]!.cpu as Persona) ? s.players[id]!.cpu : 'banker') as Persona }));
   }
 
+  /** When the pending step is due, so a sooner reason to act (a skipped pop-up) can bring it forward. */
+  private due = 0;
+
   private kick() {
-    if (this.timer || this.cpus().length === 0) return;
-    const { state, show } = this.host.current;
+    if (this.cpus().length === 0) return;
+    const { state, show, clock } = this.host.current;
     if (state.phase.kind === 'game-over') return;
     const now = Date.now();
-    // Let the TV finish: the move, the pop-ups that hold play.
+    // Let the TV finish: the move, and any pop-up that holds play (unless the host skips it).
     const spot = activeSpotlight(show, now);
     const waitFor = Math.max(show.paceUntil, spot && blocksPlay(spot) ? spot.until : 0);
     const bidding = state.phase.kind === 'auction' || state.phase.kind === 'fire-sale';
-    const think = bidding ? 1400 + this.rand() * 2200 : state.phase.kind === 'vote' || state.phase.kind === 'founders' ? 1600 + this.rand() * 1200 : THINK_MS;
-    const delay = Math.max(0, waitFor - now) + think;
+    let think = bidding ? 1400 + this.rand() * 2200 : state.phase.kind === 'vote' || state.phase.kind === 'founders' ? 1600 + this.rand() * 1200 : THINK_MS;
+    // Never think past a countdown: act with a couple of seconds still on the clock.
+    const start = Math.max(now, waitFor);
+    if (clock) think = Math.max(300, Math.min(think, clock.deadline - start - 2000));
+    const due = start + think;
+    if (this.timer && this.due <= due) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.due = due;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.step();
-    }, delay);
+    }, due - now);
   }
 
   private step() {
@@ -82,7 +91,7 @@ export class CpuDriver {
     if (err === null) return true;
     this.refused.add(`${id}:${JSON.stringify(action)}`);
     // Try again shortly with whatever else it might do.
-    if (!this.timer) this.timer = setTimeout(() => ((this.timer = null), this.step()), 300);
+    if (!this.timer) { this.due = Date.now() + 300; this.timer = setTimeout(() => ((this.timer = null), this.step()), 300); }
     return false;
   }
 
