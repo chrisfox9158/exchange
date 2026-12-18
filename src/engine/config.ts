@@ -72,8 +72,10 @@ export interface Config {
   ending: { mode: EndingMode; target: number; maxRounds?: number };
   /** Build-ups on whole streets of company land. */
   build: {
-    /** Each level costs this fraction of the lot's list price. */
+    /** Each level costs this fraction of the lot's list price… */
     costFraction: number;
+    /** …times this, by level (offices 1–4, then the Tower), so maxing out a street takes real money. */
+    costByLevel?: number[];
     /** Toll multiple by level: bare, 1–4 offices, Tower. */
     tollMultiplier: number[];
     /** The bank's fixed supply. */
@@ -173,7 +175,7 @@ export const DEFAULT_CONFIG: Config = {
   buyoutMultiple: 3,
   ceoFundingShare: 0.5,
   ending: { mode: 'last', target: 5000, maxRounds: 60 },
-  build: { costFraction: 0.35, tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
+  build: { costFraction: 0.38, costByLevel: [1, 1.1, 1.25, 1.4, 1.8], tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [12, 24],
   marginCallAll: true,
   immunityEndsAt: 3,

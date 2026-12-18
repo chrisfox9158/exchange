@@ -40,8 +40,15 @@ export function bankSupply(state: GameState): { offices: number; towers: number 
 }
 
 /** What the next level on a lot costs. */
+/** What one level costs: a fraction of the lot's list price, rising with each level, the Tower dearest. */
+export function levelCost(state: GameState, lotId: string, level: number): number {
+  const c = cfg(state);
+  return Math.round(lotPrice(state, lotId) * c.costFraction * (c.costByLevel?.[level - 1] ?? 1));
+}
+
+/** What the next level on this lot costs. */
 export function buildCost(state: GameState, lotId: string): number {
-  return Math.round(lotPrice(state, lotId) * cfg(state).costFraction);
+  return levelCost(state, lotId, Math.min(TOWER, levelOf(state, lotId) + 1));
 }
 
 /** The toll multiplier for a lot's buildings: ×1 bare, up to ×40 with a Tower. */
@@ -54,7 +61,7 @@ export function buildingsValue(state: GameState, ticker: Ticker): number {
   let v = 0;
   for (const [id, l] of Object.entries(state.lots)) {
     if (l.company !== ticker || !l.buildings) continue;
-    v += l.buildings * buildCost(state, id) * cfg(state).valueFactor;
+    for (let lv = 1; lv <= l.buildings; lv++) v += levelCost(state, id, lv) * cfg(state).valueFactor;
   }
   return v;
 }
