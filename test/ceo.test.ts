@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { checkEnding, createGame } from '../src/engine/game';
-import { isImmune, largestHolder, lotToll, tollInflation } from '../src/engine/market';
+import { companyValue, hqToll, isImmune, largestHolder, lotToll, tollInflation, tollShare } from '../src/engine/market';
 import type { GameEvent } from '../src/engine/state';
 import { FIXED } from './fixed';
+import { DEFAULT_CONFIG } from '../src/engine/config';
+import { roundMilestones } from '../src/engine/milestones';
 
 function setup(holdings: Record<string, number>, ceo: string | null) {
   const state = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 9, FIXED);
@@ -46,6 +48,26 @@ describe('endgame pressure', () => {
     expect(isImmune(state, c, 'a')).toBe(false);
   });
 
+  it('charges a big shareholder half once the pass ends, and outsiders in full', () => {
+    const { state, c } = setup({ a: 30, b: 5 }, 'a');
+    c.totalShares = 100;
+    state.config = { ...state.config, immunityEndsAt: 2, bigHolderDiscount: 0.5 };
+    expect(tollShare(state, c, 'a')).toBe(0);
+    state.players.c!.out = true;
+    expect(tollShare(state, c, 'a')).toBe(0.5);
+    expect(tollShare(state, c, 'b')).toBe(1);
+  });
+
+  it('prices an HQ by what the company is worth', () => {
+    const { state, c } = setup({ a: 30 }, 'a');
+    c.totalShares = 100;
+    state.config = { ...state.config, hqValueRate: 0.2 };
+    const small = hqToll(state, 'NEON');
+    for (const id of ['LOT:NEON-E-1', 'LOT:NEON-E-2', 'LOT:NEON-E-3', 'LOT:NEON-N-1', 'LOT:NEON-N-2', 'LOT:NEON-N-3']) state.lots[id] = { owner: null, company: 'NEON', buildings: 4 };
+    expect(hqToll(state, 'NEON')).toBeGreaterThan(small);
+    expect(hqToll(state, 'NEON')).toBe(Math.round(companyValue(state, 'NEON') * 0.2));
+  });
+
   it('inflates tolls a little each round late in the game', () => {
     const { state } = setup({}, null);
     state.config = { ...state.config, inflation: { from: 10, perRound: 0.1 } };
@@ -62,5 +84,24 @@ describe('endgame pressure', () => {
     const events: GameEvent[] = [];
     checkEnding({ state, events });
     expect(state.phase).toMatchObject({ kind: 'game-over', winner: 'b', reason: 'closing-bell' });
+  });
+});
+
+describe('announcing rule shifts', () => {
+  const keysAt = (round: number) => {
+    const state = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 2, DEFAULT_CONFIG);
+    state.round = round;
+    const events: GameEvent[] = [];
+    roundMilestones({ state, events }, { ...state, round: round - 1 });
+    return events.map((e) => (e.kind === 'milestone' ? e.key : e.kind));
+  };
+
+  it('says when inflation starts, the free money fades and the closing bell nears', () => {
+    expect(keysAt(11)).toEqual(expect.arrayContaining(['free-money-fading', 'inflation-starts']));
+    expect(keysAt(18)).toContain('free-money-gone');
+    expect(keysAt(19)).toContain('inflation-step');
+    expect(keysAt(51)).toContain('closing-bell-near');
+    expect(keysAt(60)).toContain('final-round');
+    expect(keysAt(12)).toEqual([]);
   });
 });

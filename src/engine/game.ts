@@ -4,6 +4,7 @@
 // the exact same rules.
 
 import { build } from './buildings';
+import { roundMilestones } from './milestones';
 import { EXCHANGE_ID, getSquare, isOnExchange } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
@@ -24,6 +25,7 @@ import {
   exchangeIncomeFor,
   freeMoneyLeft,
   isImmune,
+  tollShare,
   baseEarnings,
   launchIpo,
   sharesForLot,
@@ -612,9 +614,10 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
       bonus(ctx, player, Math.round(lotToll(state, lotId) * (state.config.landing?.siteVisit ?? 0)), 'site-visit', lotId, lot.company);
       return;
     }
-    const amount = adjustToll(state, companyToll(state, lot.company, lotId), lot.company);
+    const share = tollShare(state, c, player.id);
+    const amount = Math.round(adjustToll(state, companyToll(state, lot.company, lotId), lot.company) * share);
     if (amount === 0) return;
-    const event = { kind: 'company-toll' as const, player: player.id, ticker: lot.company, square: lotId, amount, paid: {} };
+    const event = { kind: 'company-toll' as const, player: player.id, ticker: lot.company, square: lotId, amount, paid: {}, ...(share < 1 ? { half: true } : {}) };
     events.push(event);
     event.paid = payCompany(ctx, player, lot.company, amount);
     return;
@@ -782,8 +785,10 @@ function advanceTurn(ctx: Ctx) {
       if (Object.keys(moves).length) events.push({ kind: 'market', size: 'round', moves });
       if (season) for (const s of [...(state.shorts ?? [])]) settleShort(ctx, s, true);
       for (const c of Object.values(state.companies)) if (c.status === 'active') c.history.push(sharePrice(state, c.ticker));
+      const before = { ...state, round: state.round };
       state.round += 1;
       events.push({ kind: 'round', round: state.round, earnings: season });
+      roundMilestones(ctx, before);
       checkEnding(ctx);
       if (state.phase.kind === 'game-over') return;
     }

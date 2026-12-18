@@ -2,7 +2,8 @@
 // bankruptcy, and the end of the game.
 
 import { COMPANIES, type Ticker } from './companies';
-import { moveSentiment, refreshCeo, sharePrice, type Ctx } from './market';
+import { knockoutMilestones } from './milestones';
+import { moveSentiment, passEnded, refreshCeo, sharePrice, type Ctx } from './market';
 import type { PlayerState } from './state';
 
 /** Puts a player's cash toward their debts, oldest first. Frees them once nothing is owed. */
@@ -91,6 +92,7 @@ export function privateLots(ctx: Ctx, player: PlayerState): string[] {
 /** Out of the game: what cash is left goes to creditors, and the player's stakes go back to the bank. */
 export function bankrupt(ctx: Ctx, player: PlayerState) {
   const { state, events } = ctx;
+  const wasEnded = passEnded(state);
   settleDebts(ctx, player);
   player.out = true;
   player.inHolding = false;
@@ -108,6 +110,7 @@ export function bankrupt(ctx: Ctx, player: PlayerState) {
   state.rights = state.rights.filter((r) => r.holder !== player.id && r.from !== player.id);
   state.deals = state.deals.filter((d) => d.from !== player.id && d.to !== player.id);
   events.push({ kind: 'bankrupt', player: player.id });
+  knockoutMilestones(ctx, wasEnded);
 
   const left = Object.values(state.players).filter((p) => !p.out);
   if (left.length === 1) {

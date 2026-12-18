@@ -564,7 +564,7 @@ function BuildCard({ state, me, act }: P) {
               <Co t={ticker} on="light" />
             </div>
             {!inTerritory(state, me, ticker) && (
-              <p className="board-note build-away">Stand on {companyInfo(ticker).name}'s HQ or land to build here.</p>
+              <p className="board-note build-away">Stand on {companyInfo(ticker).name}'s HQ or any of its land to build here.</p>
             )}
             {lots.map((id) => {
               const level = levelOf(state, id);

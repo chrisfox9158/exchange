@@ -1,6 +1,7 @@
 // The whole game as plain data. Everything here is JSON-safe, so the host can save it after
 // every move and send each phone its view of it. The board itself is fixed and lives in board.ts.
 
+import type { Milestone } from './milestones';
 import type { Sector, Ticker } from './companies';
 import type { Config, Stage } from './config';
 import type { MoveOption } from './movement';
@@ -232,7 +233,7 @@ export type GameEvent =
   | { kind: 'bought-lot'; player: string; lotId: string; price: number }
   | { kind: 'toll'; player: string; owner: string; lotId: string; amount: number }
   /** `paid` is each shareholder's cut (the float's cut leaves the game). */
-  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number; paid?: Record<string, number> }
+  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number; paid?: Record<string, number>; half?: boolean }
   | { kind: 'immune'; player: string; ticker: Ticker }
   | { kind: 'auction-opened'; item: AuctionItem }
   | { kind: 'bid'; player: string; amount: number }
@@ -246,6 +247,8 @@ export type GameEvent =
   | { kind: 'ceo'; ticker: Ticker; player: string; reason: 'ipo' | 'vote' | 'largest' }
   /** Tied for the most shares: two dice each, again until one is highest. */
   | { kind: 'ipo-called-off'; ticker: Ticker }
+  /** A rule shifts as the game goes on (see milestones.ts). */
+  | ({ kind: 'milestone'; round: number } & Milestone)
   | { kind: 'ceo-rolloff'; ticker: Ticker; rounds: Record<string, number>[]; winner: string }
   | { kind: 'shares-bought'; player: string; ticker: Ticker; count: number; price: number; discount: boolean }
   | { kind: 'shares-sold'; player: string; ticker: Ticker; count: number; price: number }

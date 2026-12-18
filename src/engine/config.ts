@@ -93,6 +93,10 @@ export interface Config {
   landingRate: number;
   /** Toll immunity for big shareholders ends once this many players (or fewer) are left. */
   immunityEndsAt?: number;
+  /** After the free pass ends, a big shareholder pays this share of their company's tolls. */
+  bigHolderDiscount?: number;
+  /** An HQ's toll is at least this share of the company's value. */
+  hqValueRate?: number;
   /** A margin call sells across every holding at once instead of one company a round. */
   marginCallAll?: boolean;
   /** Tolls rise by `perRound` (0.05 = 5% of the base) every round after round `from`. */
@@ -170,6 +174,8 @@ export const DEFAULT_CONFIG: Config = {
   freeMoneyFade: [10, 18],
   marginCallAll: true,
   immunityEndsAt: 3,
+  bigHolderDiscount: 0.5,
+  hqValueRate: 0.04,
   inflation: { from: 10, perRound: 0.12 },
   earningsMultiple: 8,
   landingRate: 0.012,

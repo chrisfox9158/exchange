@@ -157,7 +157,9 @@ export function hqToll(state: GameState, ticker: Ticker): number {
   const tier = companyInfo(ticker).tier;
   const base = lotListPrice(state.config, 1, tier) * state.config.tollRate;
   const stage = companyStage(state, ticker);
-  return Math.round(2 * base * state.config.stageTollMultiplier[stage] * sizeFactor(state, ticker));
+  const floor = 2 * base * state.config.stageTollMultiplier[stage] * sizeFactor(state, ticker);
+  // A valuable company's HQ costs more: a slice of what the whole company is worth.
+  return Math.round(Math.max(floor, companyValue(state, ticker) * (state.config.hqValueRate ?? 0)));
 }
 
 /**
@@ -182,14 +184,31 @@ export function payShareholders(ctx: Ctx, ticker: Ticker, amount: number): Recor
 
 /**
  * A big shareholder (20% or more) passes their company's lots free. Once only a few players are
- * left (`immunityEndsAt`), nobody is immune: otherwise two players who both own a slice of everything never pay
+ * left (`immunityEndsAt`), the pass ends and they pay half instead (see tollShare): otherwise two players who both own a slice of everything never pay
  * each other and the game can't end.
  */
 export function isImmune(state: GameState, c: CompanyState, playerId: string): boolean {
-  const left = state.turnOrder.filter((id) => !state.players[id]!.out).length;
-  if (left <= (state.config.immunityEndsAt ?? 2)) return false;
+  return bigHolder(state, c, playerId) && !passEnded(state);
+}
+
+/** Holds 20% or more of the company. */
+export function bigHolder(state: GameState, c: CompanyState, playerId: string): boolean {
   const held = c.holdings[playerId] ?? 0;
   return c.totalShares > 0 && held / c.totalShares >= state.config.immunityStake;
+}
+
+/** The free pass for big shareholders is over once only a few players are left. */
+export function passEnded(state: GameState): boolean {
+  return state.turnOrder.filter((id) => !state.players[id]!.out).length <= (state.config.immunityEndsAt ?? 2);
+}
+
+/**
+ * The share of a company toll this player pays: nothing with the free pass, half once the pass
+ * has ended (a big shareholder still gets a break on their own company's land), all otherwise.
+ */
+export function tollShare(state: GameState, c: CompanyState, playerId: string): number {
+  if (!bigHolder(state, c, playerId)) return 1;
+  return passEnded(state) ? (state.config.bigHolderDiscount ?? 0) : 0;
 }
 
 /** Everyone holding the most shares (players still in the game). */

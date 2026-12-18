@@ -53,6 +53,38 @@ function ipoProgress(state: GameState, lotId: string): string {
   return left === 1 ? ` One more ${co(t)} lot and it goes public.` : left > 1 ? ` ${owned} of ${need} ${co(t)} lots owned before it goes public.` : '';
 }
 
+/** A headline on the TV plus a note on every phone still in the game. */
+function everyone(state: GameState, text: string): Line[] {
+  return [
+    { text, big: true },
+    ...state.turnOrder.filter((id) => !state.players[id]!.out).map((id) => ({ text, privateTo: id, alert: 'info' as const })),
+  ];
+}
+
+/** What each rule shift means, in a sentence or two. */
+function milestoneText(m: Extract<GameEvent, { kind: 'milestone' }>): string {
+  switch (m.key) {
+    case 'stipend-taper':
+      return `The Exchange's early bonus is winding down: it pays a little less each round until round ${m.until}.`;
+    case 'free-money-fading':
+      return `Free money is drying up. The Exchange payment and landing rewards shrink every round and are gone by round ${m.until}.`;
+    case 'free-money-gone':
+      return 'No more free money: the Exchange no longer pays for passing, and landing rewards are gone. From here, money comes from what you own.';
+    case 'inflation-starts':
+      return `Inflation has started. Every toll and every company's earnings now grow by ${Math.round(m.perRound * 100)}% of their base each round.`;
+    case 'inflation-step':
+      return `Inflation check: tolls and earnings are now ${m.multiple} times what they started at.`;
+    case 'bust-era':
+      return `The boom is over. Windfall cards leave the decks, and bust cards come in: ${place('Building Inspection')}, ${place('Credit Crunch')}, ${place('Margin Squeeze')} and ${place('Wrecking Ball')}.`;
+    case 'pass-ends':
+      return `Only ${m.left} players left. Big shareholders lose their free pass: anyone holding 20% of a company now pays ${m.share === 0.5 ? 'half' : `${Math.round(m.share * 100)}%`} of the toll on its land.`;
+    case 'closing-bell-near':
+      return `${m.roundsLeft} rounds to the closing bell. If the game isn't decided by the end of round ${m.last}, the richest player still in wins.`;
+    case 'final-round':
+      return `Final round! The closing bell rings after round ${m.last}: unless the game ends first, the richest player still in wins.`;
+  }
+}
+
 export function narrate(state: GameState, e: GameEvent): Line[] {
   const who = (id: string) => state.players[id]?.name ?? 'Someone';
   switch (e.kind) {
@@ -75,7 +107,12 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       ];
     case 'company-toll': {
       const lines: Line[] = [
-        { text: `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}. It goes out to the shareholders.`, big: true },
+        {
+          text: e.half
+            ? `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}, half price as a big shareholder. It goes out to the shareholders.`
+            : `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}. It goes out to the shareholders.`,
+          big: true,
+        },
         { text: `You owe ${co(e.ticker)} ${money(e.amount)} as a toll for ${sq(e.square)}. Its shareholders split it.`, privateTo: e.player, alert: 'pay' },
       ];
       for (const [pid, cut] of Object.entries(e.paid ?? {}))
@@ -244,7 +281,9 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
     case 'ipo-called-off':
-      return [{ text: `Nobody sold land into ${co(e.ticker)}, so its IPO is called off for now.`, big: true }];
+      return everyone(state, `Nobody sold land into ${co(e.ticker)}, so its IPO is called off. It tries again the next time someone buys a lot in its district.`);
+    case 'milestone':
+      return everyone(state, milestoneText(e));
     case 'ceo-rolloff': {
       const line = (r: Record<string, number>) => Object.entries(r).map(([pid, n]) => `${who(pid)} ${n}`).join(', ');
       return [

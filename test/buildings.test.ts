@@ -37,14 +37,17 @@ describe('build-ups', () => {
     expect(() => build(later, 'LOT:MRDN-E-1')).toThrow(/your turn/);
   });
 
-  it('only builds while the CEO stands in the company’s territory', () => {
+  it('only builds while the CEO stands on the company’s HQ or land', () => {
     const away = game();
     away.players.a!.position = 'LOT:NEON-E-1';
-    expect(() => build(away, 'LOT:MRDN-E-1')).toThrow(/territory/);
+    expect(() => build(away, 'LOT:MRDN-E-1')).toThrow(/HQ or company land/);
     expect(buildableLots(away, 'a')).toEqual([]);
     const district = game();
-    district.players.a!.position = 'LOT:MRDN-S-2'; // another street in the district, not owned
-    expect(() => build(district, 'LOT:MRDN-E-1')).not.toThrow();
+    district.players.a!.position = 'LOT:MRDN-S-2'; // in the district, but not company land
+    expect(() => build(district, 'LOT:MRDN-E-1')).toThrow(/HQ or company land/);
+    const onLot = game();
+    onLot.players.a!.position = 'LOT:MRDN-E-2';
+    expect(() => build(onLot, 'LOT:MRDN-E-1')).not.toThrow();
     const owned = game();
     owned.players.a!.position = 'LOT:NEON-E-1';
     owned.lots['LOT:NEON-E-1'] = { owner: null, company: 'MRDN' }; // company land outside its district
