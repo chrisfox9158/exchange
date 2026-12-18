@@ -251,7 +251,7 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       ];
     }
     case 'built': {
-      const what = e.level >= 5 ? 'a Tower' : e.level === 1 ? 'an office' : `office ${e.level}`;
+      const what = e.level >= 5 ? 'a Tower' : e.level === 1 ? 'an office' : `${e.level} offices`;
       return [
         { text: `${who(e.player)} built ${what} on ${sq(e.lotId)} for ${co(e.ticker)}.`, big: true },
         { text: `You built ${what} on ${sq(e.lotId)} for ${money(e.cost)} and got ${e.shares} new ${co(e.ticker)} shares.`, privateTo: e.player, alert: 'info' },
