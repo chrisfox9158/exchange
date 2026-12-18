@@ -68,8 +68,10 @@ export interface CompanyState {
   baseValue?: number;
   /** District lots that must be owned before it goes public. */
   ipoTrigger?: number;
-  /** Share price when the current turn began, for the TV's turn-by-turn arrows. */
+  /** Share price when the current turn began (older saves; see lapPrices). */
   turnStartPrice?: number;
+  /** Share price at the start of each of the last few turns, oldest first, so the TV can show the move over a full round. */
+  lapPrices?: number[];
 }
 
 export type AuctionItem =

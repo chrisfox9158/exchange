@@ -799,7 +799,13 @@ export function checkEnding(ctx: Ctx) {
 
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
-  for (const c of Object.values(state.companies)) if (c.status === 'active') c.turnStartPrice = sharePrice(state, c.ticker);
+  // Remember the price at each turn start, a round's worth back, for the TV's past-round change.
+  const lap = state.turnOrder.filter((id) => !state.players[id]!.out).length + 1;
+  for (const c of Object.values(state.companies)) {
+    if (c.status !== 'active') continue;
+    c.turnStartPrice = sharePrice(state, c.ticker);
+    c.lapPrices = [...(c.lapPrices ?? []), c.turnStartPrice].slice(-lap);
+  }
   const tick = marketDrift(state, 'turn');
   if (Object.keys(tick).length) events.push({ kind: 'market', size: 'turn', moves: tick });
   const n = state.turnOrder.length;

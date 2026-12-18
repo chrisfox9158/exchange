@@ -339,6 +339,7 @@ export function launchIpo(ctx: Ctx, ticker: Ticker, joined: string[]) {
   c.ceo = largestHolder(ctx, c);
   const price = sharePrice(state, ticker);
   c.history = [price];
+  c.lapPrices = [price];
   events.push({ kind: 'ipo', ticker, founders, price });
   if (c.ceo) events.push({ kind: 'ceo', ticker, player: c.ceo, reason: 'ipo' });
 

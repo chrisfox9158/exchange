@@ -354,11 +354,20 @@ function Ticker({ state }: { state: GameState }) {
     <section className="market">
       <h2 className="market-title">The Market</h2>
       <table className="ticker">
+        <thead>
+          <tr>
+            <th />
+            <th className="price">Price</th>
+            <th className="chg">Past round</th>
+            <th />
+            <th />
+          </tr>
+        </thead>
         <tbody>
           {live.map((c) => {
             const co = state.companies[c.ticker];
             const price = sharePrice(state, c.ticker);
-            const { pct, dir } = change(price, co.turnStartPrice);
+            const { pct, dir } = change(price, co.lapPrices?.[0] ?? co.turnStartPrice);
             return (
               <tr key={c.ticker}>
                 <td className="co-cell">

@@ -2488,6 +2488,16 @@ select {
   border-top-color: #e1e9dd;
 }
 
+.market .ticker th {
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  padding: 0 0.35rem 0.1rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .market .ticker tr:first-child td {
   border-top: 0;
 }
