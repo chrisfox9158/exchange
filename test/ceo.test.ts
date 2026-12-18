@@ -97,11 +97,12 @@ describe('announcing rule shifts', () => {
   };
 
   it('says when inflation starts, the free money fades and the closing bell nears', () => {
-    expect(keysAt(11)).toEqual(expect.arrayContaining(['free-money-fading', 'inflation-starts']));
-    expect(keysAt(18)).toContain('free-money-gone');
-    expect(keysAt(19)).toContain('inflation-step');
+    expect(keysAt(2)).toContain('stipend-taper');
+    expect(keysAt(13)).toEqual(expect.arrayContaining(['free-money-fading', 'inflation-starts']));
+    expect(keysAt(24)).toContain('free-money-gone');
+    expect(keysAt(21)).toContain('inflation-step');
     expect(keysAt(51)).toContain('closing-bell-near');
     expect(keysAt(60)).toContain('final-round');
-    expect(keysAt(12)).toEqual([]);
+    expect(keysAt(14)).toEqual([]);
   });
 });

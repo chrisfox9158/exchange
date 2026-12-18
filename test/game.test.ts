@@ -81,11 +81,11 @@ describe('turns', () => {
 
   it('dries the stipend up late in the game', () => {
     const s = fresh();
-    s.config = { ...s.config, freeMoneyFade: [10, 18] };
+    s.config = { ...s.config, freeMoneyFade: [14, 18] };
     const at = (round: number) => exchangeIncomeFor({ ...s, round });
-    expect(at(10)).toBe(s.config.exchangeIncome);
-    expect(at(14)).toBeLessThan(s.config.exchangeIncome);
-    expect(at(14)).toBeGreaterThan(0);
+    expect(at(14)).toBe(s.config.exchangeIncome);
+    expect(at(16)).toBeLessThan(s.config.exchangeIncome);
+    expect(at(16)).toBeGreaterThan(0);
     expect(at(18)).toBe(0);
   });
 

@@ -25,7 +25,7 @@ export function roundMilestones(ctx: Ctx, before: GameState) {
 
   // The Exchange's early bonus starts tapering down to its normal payment.
   const [a, b] = cfg.exchangeTaper;
-  if (cfg.exchangeIncomeEarly !== undefined && at === a + 1 && exchangeIncomeFor(state) < exchangeIncomeFor(before)) push({ key: 'stipend-taper', until: b });
+  if (cfg.exchangeIncomeEarly !== undefined && at === Math.max(2, a + 1) && exchangeIncomeFor(state) < exchangeIncomeFor(before)) push({ key: 'stipend-taper', until: b });
 
   // The free money (Exchange payment, landing rewards) fades out, then stops.
   const was = freeMoneyLeft(before);

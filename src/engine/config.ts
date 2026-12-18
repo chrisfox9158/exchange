@@ -145,7 +145,10 @@ export const DEFAULT_CONFIG: Config = {
   startingCash: 1500,
   exchangeIncome: 50,
   exchangeIncomeEarly: 100,
-  exchangeTaper: [4, 10],
+  // The calendar: 3 rounds make a quarter, 4 quarters a year. Year one, the Exchange's start-up
+  // bonus winds down to its normal payment by round 13; year two, inflation starts and the free
+  // money fades out, gone by the end of the year.
+  exchangeTaper: [1, 13],
   lotPrice: { 1: 100, 2: 140, 3: 180 },
   edgeDistrictMultiplier: 1.2,
   tollRate: 0.2,
@@ -171,12 +174,12 @@ export const DEFAULT_CONFIG: Config = {
   ceoFundingShare: 0.5,
   ending: { mode: 'last', target: 5000, maxRounds: 60 },
   build: { costFraction: 0.35, tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
-  freeMoneyFade: [10, 18],
+  freeMoneyFade: [12, 24],
   marginCallAll: true,
   immunityEndsAt: 3,
   bigHolderDiscount: 0.5,
   hqValueRate: 0.04,
-  inflation: { from: 10, perRound: 0.12 },
+  inflation: { from: 12, perRound: 0.12 },
   earningsMultiple: 8,
   landingRate: 0.012,
   earningsEvery: 3,

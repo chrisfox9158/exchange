@@ -65,13 +65,13 @@ function everyone(state: GameState, text: string): Line[] {
 function milestoneText(m: Extract<GameEvent, { kind: 'milestone' }>): string {
   switch (m.key) {
     case 'stipend-taper':
-      return `The Exchange's early bonus is winding down: it pays a little less each round until round ${m.until}.`;
+      return `The Exchange's start-up bonus is winding down: it pays a little less each round until round ${m.until}, the start of year two.`;
     case 'free-money-fading':
       return `Free money is drying up. The Exchange payment and landing rewards shrink every round and are gone by round ${m.until}.`;
     case 'free-money-gone':
       return 'No more free money: the Exchange no longer pays for passing, and landing rewards are gone. From here, money comes from what you own.';
     case 'inflation-starts':
-      return `Inflation has started. Every toll and every company's earnings now grow by ${Math.round(m.perRound * 100)}% of their base each round.`;
+      return `Year two: inflation has started. Every toll and every company's earnings now grow by ${Math.round(m.perRound * 100)}% of their base each round.`;
     case 'inflation-step':
       return `Inflation check: tolls and earnings are now ${m.multiple} times what they started at.`;
     case 'bust-era':

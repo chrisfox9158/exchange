@@ -158,6 +158,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       {/* The round line runs the full width above, so it never wraps beside the dice. */}
       <div className="stage-round">
         Round {state.round}
+        {(state.config.earningsEvery ?? 1) === 3 && ` · Year ${Math.ceil(state.round / 12)}, Q${Math.ceil((((state.round - 1) % 12) + 1) / 3)}`}
         {(state.config.earningsEvery ?? 1) > 1 && ` · Earnings after round ${Math.ceil(state.round / state.config.earningsEvery) * state.config.earningsEvery}`}
       </div>
       <header className="stage-head">
