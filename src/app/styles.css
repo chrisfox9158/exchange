@@ -143,11 +143,17 @@ select {
 .setup {
   min-height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: start;
   gap: 1rem;
   padding: 2rem clamp(1.5rem, 8vw, 6rem);
   max-width: 44rem;
+  box-sizing: border-box;
+}
+
+.setup > * {
+  max-width: 100%;
 }
 
 .home-actions {
@@ -2850,7 +2856,7 @@ select {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  width: min(100%, 26rem);
+  width: min(100%, 30rem);
 }
 
 .setup-piece {
@@ -3124,8 +3130,17 @@ details.how[open] summary {
   font-weight: 500;
 }
 
+/* Name first, then who plays it: the name box takes the room, the picker stays compact. */
+.setup-seat input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
 .setup-kind {
-  flex: none;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 10.5rem;
   padding: 0.5rem;
   border-radius: 10px;
   font: inherit;
