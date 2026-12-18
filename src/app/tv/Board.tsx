@@ -6,7 +6,7 @@
 import { EXCHANGE_ID, lotsInDistrict, type LotSquare, type Square } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { hqController } from '../../engine/expansion';
-import { ipoTriggerFor, lotPrice } from '../../engine/market';
+import { freeMoneyLeft, ipoTriggerFor, lotPrice } from '../../engine/market';
 import type { GameState } from '../../engine/state';
 import { TIMING, type Show } from '../host';
 import { PieceSvg, pieceFor } from '../pieces';
@@ -332,7 +332,8 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
   }
 
   if (s.kind === 'zone') {
-    const desk = state.config.landing?.tradingDesk ?? 0;
+    // What the trading desk pays right now: it fades with the free money, and the tag goes when it's gone.
+    const desk = Math.round((state.config.landing?.tradingDesk ?? 0) * freeMoneyLeft(state));
     return (
       <g className={cls}>
         <rect x={x} y={y} width={TILE} height={TILE} rx={6} className="zone" />
