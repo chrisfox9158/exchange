@@ -38,7 +38,7 @@ import {
 } from './market';
 import { acquireLot, frontierCompanyFor, hqController, joinLot } from './expansion';
 import { drawCard, freshDeck } from './cards';
-import { cancelDeal, proposeDeal, respondDeal } from './deals';
+import { cancelDeal, checkSide, cleanSide, hand, isEmpty, proposeDeal, respondDeal, sideValue } from './deals';
 import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
 import { marketDrift, setupVariety } from './variety';
 import { adjustToll, expireLaps, lapActive, noEffects } from './effects';
@@ -46,7 +46,7 @@ import { owe, pay, payCompany } from './money';
 import { autoCloseVote, resolveVote, startVote } from './votes';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
-import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState, type Short, SAVE_VERSION } from './state';
+import { GameError, type Action, type DealSide, type GameEvent, type GameState, type Phase, type PlayerState, type Short, SAVE_VERSION } from './state';
 
 export { BOARD } from './boardInstance';
 export { lotPrice, lotToll, sharePrice, companyToll, stake } from './market';
@@ -332,11 +332,15 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       }
       if (ph.move === 'buyout') {
         const owner = state.lots[ph.lotId]!.owner!;
-        const amount = action.offer ?? 0;
-        if (!Number.isInteger(amount) || amount < 1) throw new GameError('Name a price for the owner');
-        if (amount > ceo.cash) throw new GameError('You can’t offer more than your cash');
-        state.phase = { kind: 'buyout-offer', ticker: ph.ticker, lotId: ph.lotId, lander: ph.lander, ceo: ph.ceo, owner, amount };
-        events.push({ kind: 'buyout-offered', ticker: ph.ticker, lotId: ph.lotId, owner, amount });
+        // The offer can be any mix of the CEO's cash, shares and private lots (a plain number is cash).
+        const offer = cleanSide(action.package ?? { cash: action.offer ?? 0, shares: {}, lots: [] });
+        if (isEmpty(offer)) throw new GameError('Name an offer for the owner');
+        if (offer.lots.includes(ph.lotId)) throw new GameError('That’s the lot you’re buying');
+        if (offer.cash > ceo.cash) throw new GameError('You can’t offer more than your cash');
+        checkSide(state, ceo, offer);
+        const amount = sideValue(state, offer);
+        state.phase = { kind: 'buyout-offer', ticker: ph.ticker, lotId: ph.lotId, lander: ph.lander, ceo: ph.ceo, owner, amount, offer };
+        events.push({ kind: 'buyout-offered', ticker: ph.ticker, lotId: ph.lotId, owner, amount, offer });
         break;
       }
       const share = Math.round(ph.price * (state.config.ceoFundingShare ?? 1));
@@ -388,9 +392,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const ph = state.phase;
       if (action.player !== ph.owner) throw new GameError('Only the owner answers');
       if (action.accept) {
-        state.players[ph.owner]!.cash += ph.amount;
-        state.phase = { kind: 'end-turn' };
-        acquireLot(ctx, ph.ticker, ph.lotId, ph.amount, 'buyout');
+        payForLot(ctx, ph.ceo, ph.owner, ph.offer ?? { cash: ph.amount, shares: {}, lots: [] }, ph.ticker, ph.lotId);
         break;
       }
       const forced = lotPrice(state, ph.lotId) * state.config.buyoutMultiple;
@@ -408,10 +410,12 @@ export function apply(prev: GameState, action: Action): ApplyResult {
         chargeLotToll(ctx, state.players[ph.lander]!, ph.lotId);
         break;
       }
-      if (state.players[ph.ceo]!.cash < ph.amount) throw new GameError(`That costs ${dollars(ph.amount)}`);
-      state.players[ph.owner]!.cash += ph.amount;
-      state.phase = { kind: 'end-turn' };
-      acquireLot(ctx, ph.ticker, ph.lotId, ph.amount, 'buyout');
+      // The forced price can be paid in any mix of cash, shares and lots worth at least as much.
+      const pay = cleanSide(action.with ?? { cash: ph.amount, shares: {}, lots: [] });
+      if (pay.lots.includes(ph.lotId)) throw new GameError('That’s the lot you’re buying');
+      checkSide(state, state.players[ph.ceo]!, pay);
+      if (sideValue(state, pay) < ph.amount) throw new GameError(`That’s worth less than ${dollars(ph.amount)}`);
+      payForLot(ctx, ph.ceo, ph.owner, pay, ph.ticker, ph.lotId);
       break;
     }
 
@@ -637,6 +641,29 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
 function finishFounders(ctx: Ctx, ph: Extract<Phase, { kind: 'founders' }>) {
   const joined = ph.offers.filter((o) => ph.answers[o.lotId] === true && ctx.state.lots[o.lotId]!.owner === o.owner).map((o) => o.lotId);
   launchIpo(ctx, ph.ticker, joined);
+}
+
+/**
+ * A CEO buys a holdout's lot for the company with any mix of cash, shares and lots. The owner gets
+ * the bundle; the company takes the lot. Cash is funded as usual (the CEO's share, the market the
+ * rest); shares and lots come from the CEO's own pocket, and the company repays them at today's
+ * value, so either way the CEO ends up funding their share and getting new shares for it.
+ */
+function payForLot(ctx: Ctx, ceoId: string, ownerId: string, pay: DealSide, ticker: Ticker, lotId: string) {
+  const { state } = ctx;
+  const ceo = state.players[ceoId]!;
+  const owner = state.players[ownerId]!;
+  const goods = { cash: 0, shares: pay.shares, lots: pay.lots };
+  const goodsValue = sideValue(state, goods);
+  const total = pay.cash + goodsValue;
+  const ceoShare = Math.round(total * (state.config.ceoFundingShare ?? 1));
+  if (ceo.cash + goodsValue < ceoShare) throw new GameError(`Your share of that is ${dollars(ceoShare)}`);
+  checkSide(state, ceo, goods);
+  hand(ctx, ceo, owner, goods);
+  ceo.cash += goodsValue;
+  owner.cash += pay.cash;
+  state.phase = { kind: 'end-turn' };
+  acquireLot(ctx, ticker, lotId, total, 'buyout');
 }
 
 /** True when this player has an open bet against the company. */

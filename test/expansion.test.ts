@@ -116,6 +116,41 @@ describe('holdouts and shareholders in the path', () => {
     expect(s.lots['LOT:BKFL-W-3']!.company).toBe('MRDN');
   });
 
+  it('takes an offer of cash, shares and a lot together', () => {
+    let s = game();
+    activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2', 'LOT:MRDN-E-3']);
+    activate(s, 'NEON', { a: 10 }, ['LOT:NEON-E-1']);
+    s.lots['LOT:BKFL-W-3']!.owner = 'c';
+    s.lots['LOT:ASTN-E-1']!.owner = 'a';
+    s = landOn(s, 'a', 'LOT:BKFL-W-3');
+    const offer = { cash: 50, shares: { NEON: 4 }, lots: ['LOT:ASTN-E-1'] };
+    s = run(s, { type: 'companyDecision', player: 'a', accept: true, package: offer });
+    expect(s.phase).toMatchObject({ kind: 'buyout-offer', offer });
+    const cCash = s.players.c!.cash;
+    s = run(s, { type: 'respondBuyout', player: 'c', accept: true });
+    expect(s.players.c!.cash).toBe(cCash + 50);
+    expect(s.companies.NEON.holdings.c).toBe(4);
+    expect(s.lots['LOT:ASTN-E-1']!.owner).toBe('c');
+    expect(s.lots['LOT:BKFL-W-3']!.company).toBe('MRDN');
+  });
+
+  it('lets the forced price be paid in a mix worth at least as much, and refuses one worth less', () => {
+    let s = game();
+    activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2', 'LOT:MRDN-E-3']);
+    activate(s, 'NEON', { a: 40 }, ['LOT:NEON-E-1']);
+    s.lots['LOT:BKFL-W-3']!.owner = 'c';
+    s = landOn(s, 'a', 'LOT:BKFL-W-3');
+    s = run(s, { type: 'companyDecision', player: 'a', accept: true, offer: 100 }, { type: 'respondBuyout', player: 'c', accept: false });
+    const forced = lotPrice(s, 'LOT:BKFL-W-3') * 3;
+    expect(() => apply(s, { type: 'forceBuyout', player: 'a', pay: true, with: { cash: 10, shares: {}, lots: [] } })).toThrow(/worth less/);
+    const per = sharePrice(s, 'NEON');
+    const n = Math.min(40, Math.ceil(forced / per));
+    const cash = Math.max(0, Math.ceil(forced - n * per));
+    s = run(s, { type: 'forceBuyout', player: 'a', pay: true, with: { cash, shares: { NEON: n }, lots: [] } });
+    expect(s.companies.NEON.holdings.c).toBe(n);
+    expect(s.lots['LOT:BKFL-W-3']!.company).toBe('MRDN');
+  });
+
   it('charges the toll when the CEO walks away', () => {
     let s = game();
     activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2', 'LOT:MRDN-E-3']);

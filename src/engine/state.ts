@@ -147,7 +147,8 @@ export type Phase =
   /** A shareholder landed on their company's frontier: the CEO decides whether the company moves in. */
   | { kind: 'company-offer'; move: CompanyMove; ticker: Ticker; lotId: string; lander: string; ceo: string; price: number }
   /** The CEO's offer for a holdout's lot, waiting on the owner. */
-  | { kind: 'buyout-offer'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
+  /** `offer`: what the CEO puts up, in any mix of cash, shares and lots; `amount` is its worth when offered. */
+  | { kind: 'buyout-offer'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number; offer?: DealSide }
   /** The owner said no: the CEO pays 3× market, which can't be refused, or walks away for now. */
   | { kind: 'buyout-force'; ticker: Ticker; lotId: string; lander: string; ceo: string; owner: string; amount: number }
   /**
@@ -209,9 +210,10 @@ export type Action =
   | { type: 'closeVote' }
   | { type: 'squeezeOut'; player: string; ticker: Ticker }
   /** The CEO's call on a company-offer. For a buyout, `offer` is the price offered to the holdout. */
-  | { type: 'companyDecision'; player: string; accept: boolean; offer?: number }
+  | { type: 'companyDecision'; player: string; accept: boolean; offer?: number; package?: DealSide }
   | { type: 'respondBuyout'; player: string; accept: boolean }
-  | { type: 'forceBuyout'; player: string; pay: boolean }
+  /** `with`: pay the forced price in any mix of cash, shares and lots worth at least that much. */
+  | { type: 'forceBuyout'; player: string; pay: boolean; with?: DealSide }
   | { type: 'acceptRights'; player: string; offerId: string }
   /** At an IPO: sell this district lot into the company for founder shares (join), or keep it. */
   | { type: 'founderChoice'; player: string; lotId: string; join: boolean }
@@ -263,7 +265,7 @@ export type GameEvent =
   | { kind: 'lot-absorbed'; ticker: Ticker; lotId: string; player: string; shares: number }
   | { kind: 'rights-offered'; player: string; ticker: Ticker; shares: number; price: number }
   | { kind: 'rights-taken'; player: string; ticker: Ticker; shares: number; price: number }
-  | { kind: 'buyout-offered'; ticker: Ticker; lotId: string; owner: string; amount: number }
+  | { kind: 'buyout-offered'; ticker: Ticker; lotId: string; owner: string; amount: number; offer?: DealSide }
   | { kind: 'buyout-rejected'; ticker: Ticker; lotId: string; owner: string }
   | { kind: 'takeover'; acquirer: Ticker; target: Ticker; targetPrice: number; payouts: Record<string, number> }
   | { kind: 'earnings'; ticker: Ticker; total: number; paid: Record<string, number> }

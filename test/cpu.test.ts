@@ -60,3 +60,18 @@ describe('CPU players', () => {
     expect(cpuAction(s, 'b', 'banker', () => 0.5)).toMatchObject({ type: 'respondDeal', accept: true });
   });
 });
+
+describe('CPUs weighing bundles', () => {
+  it('pays with what it values least, and never with its own CEO stake', async () => {
+    const { buildPayment } = await import('../src/bots/cpu');
+    const s = createGame([{ id: 'a', name: 'A', cpu: 'shark' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 4, DEFAULT_CONFIG);
+    Object.assign(s.companies.NEON, { status: 'active', totalShares: 100, float: 30, holdings: { a: 30 }, pool: 40, sentiment: 1, ceo: 'a' });
+    Object.assign(s.companies.MRDN, { status: 'active', totalShares: 100, float: 30, holdings: { a: 10, b: 20 }, pool: 40, sentiment: 1, ceo: 'b' });
+    s.lots['LOT:ASTN-E-1'] = { owner: 'a', company: null };
+    s.players.a!.cash = 300;
+    // A Shark rates lots lowest, then cash, and prizes shares: it pays with the lot first.
+    const pay = buildPayment(s, 'a', 'shark', 120)!;
+    expect(pay.lots).toEqual(['LOT:ASTN-E-1']);
+    expect(pay.shares.NEON).toBeUndefined();
+  });
+});

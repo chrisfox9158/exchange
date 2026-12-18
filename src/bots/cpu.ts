@@ -46,6 +46,8 @@ export interface Attitude {
   proposes: number;
   /** A little randomness in every choice. */
   whim: number;
+  /** How it rates each kind of payment against its market value, when weighing offers and paying. */
+  taste: { cash: number; shares: number; lots: number };
 }
 
 export const ATTITUDES: Record<Persona, Attitude> = {
@@ -66,6 +68,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
     dealBar: 1.1,
     proposes: 0.35,
     whim: 0.4,
+    taste: { cash: 1, shares: 0.95, lots: 1.25 },
   },
   shark: {
     label: 'Shark',
@@ -84,6 +87,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
     dealBar: 1.3,
     proposes: 0.2,
     whim: 0.4,
+    taste: { cash: 1, shares: 1.2, lots: 0.85 },
   },
   banker: {
     label: 'Banker',
@@ -102,6 +106,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
     dealBar: 1.0,
     proposes: 0.1,
     whim: 0.2,
+    taste: { cash: 1.1, shares: 0.9, lots: 1 },
   },
   wildcard: {
     label: 'Wildcard',
@@ -120,15 +125,85 @@ export const ATTITUDES: Record<Persona, Attitude> = {
     dealBar: 0.85,
     proposes: 0.3,
     whim: 2.5,
+    taste: { cash: 1, shares: 1, lots: 1 },
   },
 };
 
 export const PERSONAS = Object.keys(ATTITUDES) as Persona[];
 
-const value = (state: GameState, side: DealSide) =>
+/**
+ * What a bundle of cash, shares and lots is worth to this CPU: market value, bent by its taste,
+ * and by what each piece means to it. A share that would win it control is worth more coming in;
+ * one that would cost it the CEO seat is worth more going out; a lot that finishes one of its
+ * streets is worth more either way.
+ */
+export function worthTo(state: GameState, meId: string, persona: Persona, side: DealSide, incoming: boolean): number {
+  const t = ATTITUDES[persona].taste;
+  let v = side.cash * t.cash;
+  for (const [tk, n] of Object.entries(side.shares)) {
+    if (!n) continue;
+    const c = state.companies[tk as Ticker];
+    const mine = c.holdings[meId] ?? 0;
+    const ceoHeld = c.ceo && c.ceo !== meId ? (c.holdings[c.ceo] ?? 0) : 0;
+    let bend = t.shares;
+    if (incoming && c.ceo !== meId && mine + n > ceoHeld) bend *= 1.15;
+    if (!incoming && c.ceo === meId) {
+      const nextBest = Math.max(0, ...Object.entries(c.holdings).filter(([pid]) => pid !== meId).map(([, h]) => h));
+      if (mine - n <= nextBest) bend *= 1.4;
+    }
+    v += n * sharePrice(state, tk as Ticker) * bend;
+  }
+  for (const id of side.lots) v += lotPrice(state, id) * t.lots * (finishesMyStreet(state, meId, id) ? 1.5 : 1);
+  return v;
+}
+
+const marketValue = (state: GameState, side: DealSide) =>
   side.cash +
   Object.entries(side.shares).reduce((s, [t, n]) => s + (n ?? 0) * sharePrice(state, t as Ticker), 0) +
   side.lots.reduce((s, id) => s + lotPrice(state, id), 0);
+
+/**
+ * Puts together a payment worth at least `target` at market prices, from what this CPU values
+ * least relative to its price first. Never its CEO stakes or the lots that finish its streets.
+ * Returns null if it can't raise that much and still keep some cash.
+ */
+export function buildPayment(state: GameState, meId: string, persona: Persona, target: number, exclude?: string): DealSide | null {
+  const a = ATTITUDES[persona];
+  const me = state.players[meId]!;
+  type Piece = { kind: 'cash' | 'share' | 'lot'; key: string; value: number; pain: number };
+  const pieces: Piece[] = [];
+  const spare = Math.max(0, Math.floor(me.cash - a.cushion * 0.5));
+  if (spare > 0) pieces.push({ kind: 'cash', key: 'cash', value: spare, pain: a.taste.cash });
+  for (const { ticker } of COMPANIES) {
+    const c = state.companies[ticker];
+    const n = c.holdings[meId] ?? 0;
+    if (c.status !== 'active' || n === 0 || c.ceo === meId) continue;
+    const price = sharePrice(state, ticker);
+    for (let i = 0; i < n; i++) pieces.push({ kind: 'share', key: ticker, value: price, pain: a.taste.shares });
+  }
+  for (const [id, l] of Object.entries(state.lots)) {
+    if (l.owner !== meId || id === exclude || finishesMyStreet(state, meId, id)) continue;
+    pieces.push({ kind: 'lot', key: id, value: lotPrice(state, id), pain: a.taste.lots });
+  }
+  pieces.sort((x, y) => x.pain - y.pain);
+  const side: DealSide = { cash: 0, shares: {}, lots: [] };
+  let got = 0;
+  for (const p of pieces) {
+    if (got >= target) break;
+    if (p.kind === 'cash') {
+      const take = Math.min(p.value, Math.ceil(target - got));
+      side.cash += take;
+      got += take;
+    } else if (p.kind === 'share') {
+      side.shares[p.key as Ticker] = (side.shares[p.key as Ticker] ?? 0) + 1;
+      got += p.value;
+    } else {
+      side.lots.push(p.key);
+      got += p.value;
+    }
+  }
+  return got >= target ? side : null;
+}
 
 const isShort = (state: GameState, me: string, t: Ticker) => (state.shorts ?? []).some((s) => s.player === me && s.ticker === t);
 
@@ -182,8 +257,8 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
   // Things it may do whenever they come up: answer deals, take up rights offers.
   const deal = state.deals.find((d) => d.to === meId);
   if (deal) {
-    const gets = value(state, deal.give);
-    const gives = value(state, deal.get);
+    const gets = worthTo(state, meId, persona, deal.give, true);
+    const gives = worthTo(state, meId, persona, deal.get, false);
     // A deal the proposer can no longer pay for, or that asks for what it doesn't hold, is a no.
     const from = state.players[deal.from]!;
     const canPay = from.cash >= deal.give.cash && me.cash >= deal.get.cash;
@@ -245,18 +320,30 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
       if (ph.ceo !== meId) return null;
       const f = state.config.ceoFundingShare ?? 1;
       const keen = finishesMyStreet(state, meId, ph.lotId) || persona === 'tycoon' ? a.cushion / 2 : a.cushion;
-      const ok = me.cash - ph.price * f >= keen;
-      const offer = Math.min(Math.floor(me.cash), Math.round(lotPrice(state, ph.lotId) * (persona === 'banker' ? 1.2 : 1.5)));
-      return { type: 'companyDecision', player: meId, accept: ok && offer > 0, offer };
+      if (ph.move !== 'buyout') return { type: 'companyDecision', player: meId, accept: me.cash - ph.price * f >= keen };
+      // A buyout: offer the holdout a bundle of whatever it values least, worth 1.2–1.5× list.
+      const pay = buildPayment(state, meId, persona, Math.round(lotPrice(state, ph.lotId) * (persona === 'banker' ? 1.2 : 1.5)), ph.lotId);
+      const funding = pay ? marketValue(state, pay) * f : Infinity;
+      return pay && me.cash + marketValue(state, { ...pay, cash: 0 }) - funding >= keen / 2
+        ? { type: 'companyDecision', player: meId, accept: true, package: pay }
+        : { type: 'companyDecision', player: meId, accept: false };
     }
 
-    case 'buyout-offer':
+    case 'buyout-offer': {
       if (ph.owner !== meId) return null;
-      return { type: 'respondBuyout', player: meId, accept: ph.amount >= lotPrice(state, ph.lotId) * (persona === 'shark' ? 2.2 : persona === 'banker' ? 1.4 : 1.8) };
+      // Weigh the bundle the way it values things against what the lot means to it.
+      const offered = worthTo(state, meId, persona, ph.offer ?? { cash: ph.amount, shares: {}, lots: [] }, true);
+      const lot = worthTo(state, meId, persona, { cash: 0, shares: {}, lots: [ph.lotId] }, false);
+      return { type: 'respondBuyout', player: meId, accept: offered >= lot * (persona === 'shark' ? 2.2 : persona === 'banker' ? 1.4 : 1.8) };
+    }
 
-    case 'buyout-force':
+    case 'buyout-force': {
       if (ph.ceo !== meId) return null;
-      return { type: 'forceBuyout', player: meId, pay: me.cash - ph.amount >= a.cushion };
+      if (me.cash - ph.amount >= a.cushion) return { type: 'forceBuyout', player: meId, pay: true };
+      // Short of cash: pay with a mix, if it can raise one without selling its own control.
+      const pay = buildPayment(state, meId, persona, ph.amount, ph.lotId);
+      return pay ? { type: 'forceBuyout', player: meId, pay: true, with: pay } : { type: 'forceBuyout', player: meId, pay: false };
+    }
 
     case 'founders': {
       const mine = ph.offers.find((o) => o.owner === meId && ph.answers[o.lotId] === undefined);
@@ -330,8 +417,9 @@ function endOfTurn(state: GameState, me: PlayerState, persona: Persona, rand: ()
     if (rand() < a.proposes && !state.deals.some((d) => d.from === meId)) {
       for (const [id, l] of Object.entries(state.lots)) {
         if (!l.owner || l.owner === meId || !finishesMyStreet(state, meId, id)) continue;
-        const offer = Math.round(lotPrice(state, id) * (1.3 + rand() * 0.5));
-        if (me.cash - offer >= a.cushion) return { type: 'proposeDeal', player: meId, to: l.owner, give: { cash: offer, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: [id] } };
+        // Offer a bundle of what it values least: cash, spare shares, other lots.
+        const give = buildPayment(state, meId, persona, Math.round(lotPrice(state, id) * (1.3 + rand() * 0.5)), id);
+        if (give) return { type: 'proposeDeal', player: meId, to: l.owner, give, get: { cash: 0, shares: {}, lots: [id] } };
       }
     }
   }

@@ -6,7 +6,7 @@ import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
 import { settleDebts } from './debts';
 import { lapActive } from './effects';
-import { refreshCeo, type Ctx } from './market';
+import { lotPrice, refreshCeo, sharePrice, type Ctx } from './market';
 import { GameError, type DealSide, type GameState, type PlayerState } from './state';
 
 const TICKERS = new Set<string>(COMPANIES.map((c) => c.ticker));
@@ -15,7 +15,7 @@ export function emptySide(): DealSide {
   return { cash: 0, shares: {}, lots: [] };
 }
 
-function cleanSide(side: DealSide): DealSide {
+export function cleanSide(side: DealSide): DealSide {
   const cash = Math.max(0, Math.floor(side.cash ?? 0));
   const shares: DealSide['shares'] = {};
   for (const [t, n] of Object.entries(side.shares ?? {})) {
@@ -26,7 +26,15 @@ function cleanSide(side: DealSide): DealSide {
   return { cash, shares, lots: [...new Set(side.lots ?? [])] };
 }
 
-function isEmpty(side: DealSide) {
+/** What a bundle of cash, shares and lots is worth at today's prices. */
+export function sideValue(state: GameState, side: DealSide): number {
+  let v = side.cash;
+  for (const [t, n] of Object.entries(side.shares)) v += (n ?? 0) * sharePrice(state, t as Ticker);
+  for (const id of side.lots) v += lotPrice(state, id);
+  return Math.round(v);
+}
+
+export function isEmpty(side: DealSide) {
   return side.cash === 0 && Object.keys(side.shares).length === 0 && side.lots.length === 0;
 }
 
@@ -59,7 +67,7 @@ export function proposeDeal(ctx: Ctx, from: PlayerState, to: PlayerState, give: 
   ctx.events.push({ kind: 'deal-proposed', deal });
 }
 
-function hand(ctx: Ctx, from: PlayerState, to: PlayerState, side: DealSide) {
+export function hand(ctx: Ctx, from: PlayerState, to: PlayerState, side: DealSide) {
   const { state } = ctx;
   from.cash -= side.cash;
   to.cash += side.cash;

@@ -10,7 +10,8 @@ import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
 import { Alerts, MarketView, PaceCard, route } from './Extras';
-import { listOf } from '../narrate';
+import { listOf, sideText } from '../narrate';
+import { sideValue } from '../../engine/deals';
 import { Co, Rich } from '../Rich';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
@@ -303,11 +304,13 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       return ph.owner === me ? (
         <Card title={`${co(ph.ticker)} wants ${getSquare(BOARD, ph.lotId).name}`}>
           <p>
-            {name(ph.ceo)} offers you {money(ph.amount)}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
+            {name(ph.ceo)} offers you <Rich text={sideText(state, ph.offer ?? { cash: ph.amount, shares: {}, lots: [] })} on="light" />
+            {ph.offer && (ph.offer.lots.length > 0 || Object.keys(ph.offer.shares).length > 0) && <>, worth {money(sideValue(state, ph.offer))} today</>}. The lot is worth{' '}
+            {money(lotPrice(state, ph.lotId))}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
           </p>
           <div className="row">
             <button className="primary" onClick={() => act({ type: 'respondBuyout', player: me, accept: true })}>
-              Accept {money(ph.amount)}
+              Accept
             </button>
             <button onClick={() => act({ type: 'respondBuyout', player: me, accept: false })}>Hold out</button>
           </div>
@@ -318,15 +321,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
 
     case 'buyout-force':
       return ph.ceo === me ? (
-        <Card title={`${name(ph.owner)} held out`}>
-          <p>Pay {money(ph.amount)} (3× list) and the lot is yours, no refusing. Or walk away and {name(ph.lander)} pays the toll.</p>
-          <div className="row">
-            <button className="primary" disabled={p.cash < ph.amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true })}>
-              Pay {money(ph.amount)}
-            </button>
-            <button onClick={() => act({ type: 'forceBuyout', player: me, pay: false })}>Walk away</button>
-          </div>
-        </Card>
+        <ForceBuyout state={state} me={me} act={act} amount={ph.amount} owner={name(ph.owner)} lander={name(ph.lander)} lotId={ph.lotId} />
       ) : (
         <Waiting text={`${name(ph.ceo)} is deciding whether to force the sale.`} />
       );
@@ -377,26 +372,51 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
 
 function BuyoutOffer({ state, me, act, lotId, ticker }: P & { lotId: string; ticker: Ticker }) {
   const list = lotPrice(state, lotId);
-  const [offer, setOffer] = useState(Math.round(list * 1.5));
+  // Any mix of cash, shares and your own lots: it starts as 1.5× list in cash.
+  const [offer, setOffer] = useState<DealSide>({ cash: Math.round(list * 1.5), shares: {}, lots: [] });
   const owner = state.players[state.lots[lotId]!.owner!]!;
+  const worth = sideValue(state, offer);
   return (
     <Card title={`Buy out ${getSquare(BOARD, lotId).name}?`}>
       <p>
-        {owner.name} owns this lot in <Co t={ticker} on="light" />'s path. Make an offer. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
+        {owner.name} owns this lot in <Co t={ticker} on="light" />'s path. Make an offer in cash, shares, your own lots, or a mix. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
       </p>
-      <label className="field">
-        Your offer, in thousands
-        <span className="money-input">
-          <span>$</span>
-          <input type="number" inputMode="numeric" min={1} step={10} value={offer} onChange={(e) => setOffer(Number(e.target.value))} />
-          <span>k</span>
-        </span>
-      </label>
+      <SideEditor state={state} owner={me} side={offer} onChange={setOffer} title="Your offer" exclude={lotId} />
       <div className="row">
-        <button className="primary" onClick={() => act({ type: 'companyDecision', player: me, accept: true, offer })}>
-          Offer {money(offer)}
+        <button className="primary" disabled={worth <= 0} onClick={() => act({ type: 'companyDecision', player: me, accept: true, package: offer })}>
+          Offer {money(worth)} worth
         </button>
         <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
+      </div>
+    </Card>
+  );
+}
+
+/** The CEO pays the forced price in cash, or in any mix of cash, shares and lots worth as much. */
+function ForceBuyout({ state, me, act, amount, owner, lander, lotId }: P & { amount: number; owner: string; lander: string; lotId: string }) {
+  const p = state.players[me]!;
+  const [mix, setMix] = useState<DealSide | null>(null);
+  const worth = mix ? sideValue(state, mix) : 0;
+  return (
+    <Card title={`${owner} held out`}>
+      <p>
+        Pay {money(amount)} (3× list) and the lot is yours, no refusing. You can pay in cash, shares, your own lots, or a mix worth at least that. Or walk away and {lander} pays the toll.
+      </p>
+      {mix && <SideEditor state={state} owner={me} side={mix} onChange={setMix} title={`Your payment: ${money(worth)} of ${money(amount)}`} exclude={lotId} />}
+      <div className="row">
+        {mix ? (
+          <button className="primary" disabled={worth < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true, with: mix })}>
+            Pay {money(worth)} worth
+          </button>
+        ) : (
+          <>
+            <button className="primary" disabled={p.cash < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true })}>
+              Pay {money(amount)} cash
+            </button>
+            <button onClick={() => setMix({ cash: Math.min(Math.floor(p.cash), amount), shares: {}, lots: [] })}>Pay with a mix</button>
+          </>
+        )}
+        <button onClick={() => act({ type: 'forceBuyout', player: me, pay: false })}>Walk away</button>
       </div>
     </Card>
   );
@@ -422,14 +442,6 @@ function Rights({ state, me, act }: P) {
   );
 }
 
-function sideText(state: GameState, side: DealSide): string {
-  const parts: string[] = [];
-  if (side.cash) parts.push(money(side.cash));
-  for (const [t, n] of Object.entries(side.shares)) parts.push(`${n} ${t}`);
-  for (const l of side.lots) parts.push(getSquare(BOARD, l).name);
-  return parts.length ? parts.join(', ') : 'nothing';
-}
-
 function DealsInbox({ state, me, act }: P) {
   const incoming = state.deals.filter((d) => d.to === me);
   const outgoing = state.deals.filter((d) => d.from === me);
@@ -440,7 +452,7 @@ function DealsInbox({ state, me, act }: P) {
       {incoming.map((d: Deal) => (
         <div key={d.id} className="deal">
           <p>
-            {name(d.from)} gives you <b>{sideText(state, d.give)}</b> for <b>{sideText(state, d.get)}</b>.
+            {name(d.from)} gives you <b><Rich text={sideText(state, d.give)} on="light" /></b> for <b><Rich text={sideText(state, d.get)} on="light" /></b>. That's {money(sideValue(state, d.give))} for {money(sideValue(state, d.get))} at today's prices.
           </p>
           <div className="row">
             <button className="primary" onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: true })}>
@@ -453,7 +465,7 @@ function DealsInbox({ state, me, act }: P) {
       {outgoing.map((d) => (
         <div key={d.id} className="deal">
           <p>
-            Waiting on {name(d.to)}: your {sideText(state, d.give)} for their {sideText(state, d.get)}.
+            Waiting on {name(d.to)}: your <Rich text={sideText(state, d.give)} on="light" /> for their <Rich text={sideText(state, d.get)} on="light" />.
           </p>
           <button onClick={() => act({ type: 'cancelDeal', player: me, dealId: d.id })}>Withdraw</button>
         </div>
@@ -701,8 +713,8 @@ function DealMaker({ state, me, act }: P) {
           ))}
         </select>
       </label>
-      <SideEditor state={state} owner={me} side={give} onChange={setGive} title="You give" />
-      <SideEditor state={state} owner={to} side={get} onChange={setGet} title="You get" />
+      <SideEditor state={state} owner={me} side={give} onChange={setGive} title={`You give: ${money(sideValue(state, give))} worth`} />
+      <SideEditor state={state} owner={to} side={get} onChange={setGet} title={`You get: ${money(sideValue(state, get))} worth`} />
       <div className="row">
         <button className="primary" onClick={submit}>
           Send offer
@@ -713,9 +725,9 @@ function DealMaker({ state, me, act }: P) {
   );
 }
 
-function SideEditor({ state, owner, side, onChange, title }: { state: GameState; owner: string; side: DealSide; onChange: (s: DealSide) => void; title: string }) {
+function SideEditor({ state, owner, side, onChange, title, exclude }: { state: GameState; owner: string; side: DealSide; onChange: (s: DealSide) => void; title: string; exclude?: string }) {
   const tickers = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (state.companies[t].holdings[owner] ?? 0) > 0);
-  const lots = Object.entries(state.lots).filter(([, l]) => l.owner === owner).map(([id]) => id);
+  const lots = Object.entries(state.lots).filter(([id, l]) => l.owner === owner && id !== exclude).map(([id]) => id);
   return (
     <div className="side">
       <h4>{title}</h4>

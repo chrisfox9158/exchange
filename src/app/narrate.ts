@@ -34,12 +34,12 @@ export function listOf(names: string[]): string {
   return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-function sideText(state: GameState, side: DealSide): string {
+export function sideText(state: GameState, side: DealSide): string {
   const parts: string[] = [];
   if (side.cash > 0) parts.push(money(side.cash));
-  for (const [t, n] of Object.entries(side.shares)) if (n) parts.push(`${n} ${co(t as Ticker)}`);
+  for (const [t, n] of Object.entries(side.shares)) if (n) parts.push(`${n} ${co(t as Ticker)} ${n === 1 ? 'share' : 'shares'}`);
   for (const l of side.lots) parts.push(sq(l));
-  return parts.length ? parts.join(', ') : 'nothing';
+  return parts.length ? listOf(parts) : 'nothing';
 }
 
 /** After a lot sells: how close its company is to going public. */
@@ -195,7 +195,15 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'rights-taken':
       return [{ text: `${who(e.player)} kept their stake in ${co(e.ticker)}.` }];
     case 'buyout-offered':
-      return [{ text: `${co(e.ticker)} offers ${who(e.owner)} ${money(e.amount)} for ${sq(e.lotId)}.`, big: true }];
+      return [
+        {
+          text:
+            e.offer && (e.offer.lots.length || Object.keys(e.offer.shares).length)
+              ? `${co(e.ticker)} offers ${who(e.owner)} ${sideText(state, e.offer)} (worth ${money(e.amount)}) for ${sq(e.lotId)}.`
+              : `${co(e.ticker)} offers ${who(e.owner)} ${money(e.amount)} for ${sq(e.lotId)}.`,
+          big: true,
+        },
+      ];
     case 'buyout-rejected':
       return [{ text: `${who(e.owner)} turned it down.` }];
     case 'takeover':
