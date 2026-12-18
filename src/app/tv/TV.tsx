@@ -376,8 +376,8 @@ function Ticker({ state }: { state: GameState }) {
                 </td>
                 <td className="price">{money(price)}</td>
                 <td className="value">{money(price * co.totalShares)}</td>
-                <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`}</td>
-                <td>
+                <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(Math.abs(pct) >= 100 ? 0 : 1)}%`}</td>
+                <td className="spark-cell">
                   <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
                 </td>
                 <td className="note lots">{companyLotIds(state, c.ticker).length}</td>

@@ -3171,6 +3171,19 @@ details.how[open] summary {
   font-size: 0.9rem;
 }
 
+/* The trend line takes whatever width is left, so the table never runs past its panel. */
+.market .ticker .spark-cell {
+  width: 100%;
+}
+
 .market .spark {
-  width: 64px;
+  width: 100%;
+  min-width: 32px;
+  max-width: 80px;
+}
+
+.market .ticker td,
+.market .ticker th {
+  padding-left: 0.28rem;
+  padding-right: 0.28rem;
 }
