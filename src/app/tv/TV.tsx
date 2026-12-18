@@ -163,7 +163,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       <header className="stage-head">
         <PieceBadge piece={piece} size={64} />
         <div className="stage-who">
-          <div className="stage-name">{ph.kind === 'game-over' ? 'Game over' : `${current.name}'s turn`}</div>
+          <TurnName text={ph.kind === 'game-over' ? 'Game over' : `${current.name}'s turn`} />
         </div>
         {diceForThisTurn && <Dice dice={diceForThisTurn.dice} rolling={now < diceForThisTurn.at + TIMING.diceMs} key={diceForThisTurn.at} />}
       </header>
@@ -177,6 +177,16 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** The big turn line: long names set a little smaller so the whole line fits beside the dice. */
+function TurnName({ text }: { text: string }) {
+  const fit = Math.max(0.55, Math.min(1, 12 / text.length));
+  return (
+    <div className="stage-name" style={fit < 1 ? { fontSize: `calc(clamp(1.9rem, 2.4vw, 2.5rem) * ${fit.toFixed(2)})` } : undefined}>
+      {text}
+    </div>
   );
 }
 

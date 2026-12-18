@@ -6,7 +6,11 @@ import { cpuAction, PERSONAS, type Persona } from '../bots/cpu';
 import type { Action } from '../engine/state';
 import { activeSpotlight, blocksPlay, type Host } from './host';
 
-const THINK_MS = 900;
+/** A CPU's pause before each move on its own turn, long enough for people to read what happened. */
+const THINK_MS = 2200;
+/** Extra reading time for each headline since the CPUs last moved, by its length, up to a cap. */
+const READ_MS_PER_CHAR = 30;
+const READ_CAP_MS = 4500;
 
 export class CpuDriver {
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -34,6 +38,8 @@ export class CpuDriver {
 
   /** When the pending step is due, so a sooner reason to act (a skipped pop-up) can bring it forward. */
   private due = 0;
+  /** The newest feed line the CPUs had seen when they last moved. */
+  private readUpTo = 0;
 
   private kick() {
     if (this.cpus().length === 0) return;
@@ -44,7 +50,13 @@ export class CpuDriver {
     const spot = activeSpotlight(show, now);
     const waitFor = Math.max(show.paceUntil, spot && blocksPlay(spot) ? spot.until : 0);
     const bidding = state.phase.kind === 'auction' || state.phase.kind === 'fire-sale';
-    let think = bidding ? 1400 + this.rand() * 2200 : state.phase.kind === 'vote' || state.phase.kind === 'founders' ? 1600 + this.rand() * 1200 : THINK_MS;
+    let think = bidding ? 1400 + this.rand() * 2200 : state.phase.kind === 'vote' || state.phase.kind === 'founders' ? 2500 + this.rand() * 1500 : THINK_MS + this.rand() * 600;
+    // Time to read the headlines that came up since the CPUs last moved (not during auctions,
+    // where the countdown sets the pace).
+    if (!bidding) {
+      const fresh = this.host.current.feed.filter((l) => l.id > this.readUpTo && l.big && !l.privateTo);
+      think += Math.min(READ_CAP_MS, fresh.reduce((n, l) => n + l.text.length * READ_MS_PER_CHAR, 0));
+    }
     // Never think past a countdown: act with a couple of seconds still on the clock.
     const start = Math.max(now, waitFor);
     if (clock) think = Math.max(300, Math.min(think, clock.deadline - start - 2000));
@@ -59,7 +71,8 @@ export class CpuDriver {
   }
 
   private step() {
-    const { state, show } = this.host.current;
+    const { state, show, feed } = this.host.current;
+    this.readUpTo = feed.at(-1)?.id ?? this.readUpTo;
     if (state.phase.kind === 'game-over') return;
     const now = Date.now();
     const spot = activeSpotlight(show, now);
