@@ -26,11 +26,11 @@ export function Rich({ text, on = 'dark' }: { text: string; on?: 'dark' | 'light
   // A ticker never ends a line on its own: the space after it doesn't break.
   for (let i = 1; i < parts.length; i++) if (parts[i - 1]!.startsWith('⟦') && parts[i]!.startsWith(' ')) parts[i] = '\u00a0' + parts[i]!.slice(1);
   return (
-    <>
+    <span className="rich">
       {parts.map((p, i) =>
         p.startsWith('⟦') ? <Co key={i} t={p.slice(1, -1) as Ticker} on={on} /> : p.startsWith('⟪') ? <b key={i} className="place">{p.slice(1, -1)}</b> : <Fragment key={i}>{p}</Fragment>,
       )}
-    </>
+    </span>
   );
 }
 

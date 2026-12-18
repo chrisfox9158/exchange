@@ -324,8 +324,11 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                 {stakes.length > 0 && (
                   <div className="who-stakes">
                     {stakes.map((c) => (
-                      <span key={c.ticker}>
-                        <Co t={c.ticker} on="light" />{'\u00a0'}{state.companies[c.ticker].holdings[pid]}
+                      <span key={c.ticker} className="who-stake">
+                        <Co t={c.ticker} on="light" />
+                        <span className="who-n">
+                          {state.companies[c.ticker].holdings[pid]} {state.companies[c.ticker].holdings[pid] === 1 ? 'share' : 'shares'}
+                        </span>
                       </span>
                     ))}
                   </div>

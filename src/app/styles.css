@@ -2537,3 +2537,31 @@ select {
 .spot-card .paper-text {
   margin-bottom: 0.2rem;
 }
+
+.rich {
+  display: inline;
+}
+
+/* Who owns what: ticker and share count set to sit together */
+.who-stakes {
+  gap: 0.25rem 1rem;
+}
+
+.who-stake {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.who-stake .co-ticker {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.who-n {
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
