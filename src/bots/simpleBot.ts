@@ -19,7 +19,7 @@ export interface BotOptions {
   buildReserve?: number;
 }
 
-export const DEFAULT_BOT: BotOptions = { cushion: 250, bidCeiling: 1.1, buildReserve: 500 };
+export const DEFAULT_BOT: BotOptions = { cushion: 250, bidCeiling: 1.1, buildReserve: 250 };
 
 /** The next action the game is waiting on, played the bot's way. Returns null if nobody needs to act. */
 export function botAction(state: GameState, rand: () => number, opts: BotOptions = DEFAULT_BOT): Action | null {

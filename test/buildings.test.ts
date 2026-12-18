@@ -54,12 +54,12 @@ describe('build-ups', () => {
     expect(sharePrice(r.state, 'MRDN')).toBeGreaterThan(before);
   });
 
-  it('multiplies the toll, up to ×14 with a Tower', () => {
+  it('multiplies the toll, most of all with a Tower', () => {
     let s = game();
     const bare = companyToll(s, 'MRDN', 'LOT:MRDN-E-3');
     for (let level = 1; level <= 5; level++) for (const id of SET) s = build(s, id);
     expect(s.lots['LOT:MRDN-E-3']!.buildings).toBe(5);
-    expect(companyToll(s, 'MRDN', 'LOT:MRDN-E-3')).toBe(bare * 14);
+    expect(companyToll(s, 'MRDN', 'LOT:MRDN-E-3')).toBe(bare * s.config.build.tollMultiplier[5]!);
     expect(() => build(s, 'LOT:MRDN-E-3')).toThrow(/Tower/);
   });
 

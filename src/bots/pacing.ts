@@ -44,6 +44,13 @@ export interface Pacing {
   tail: number;
   /** The leader's net worth at rounds 10, 20 and 30. */
   leaderWorth: number[];
+  /** Build-ups: levels built, Towers, streets finished by buyout, the first build's round. */
+  builds: number;
+  towers: number;
+  streetsFinished: number;
+  firstBuild: number;
+  /** Companies that went public with no land at all. */
+  emptyIpos: number;
 }
 
 function worth(s: GameState, id: string): number {
@@ -66,7 +73,7 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
     rounds: 0, finished: false, firstPurchase: -1, firstToll: -1, firstIpo: -1, fourthIpo: -1, firstBankrupt: -1, secondBankrupt: -1,
     deadEarly: 0, deadMid: 0, income: { exchange: 0, earnings: 0, tolls: 0, cards: 0 },
     tollsEarly: [], tollsMid: [], tollsLate: [], maxToll: 0, worstHit: 0, leadChanges: 0, winnerRankAt10: 0, takeovers: 0, roundsAtLeast: 0,
-    bigCoLotsAt20: 0, coLotsAt20: 0, offers: 0, offersTaken: 0, tail: 0, leaderWorth: [],
+    bigCoLotsAt20: 0, coLotsAt20: 0, offers: 0, offersTaken: 0, tail: 0, leaderWorth: [], builds: 0, towers: 0, streetsFinished: 0, firstBuild: -1, emptyIpos: 0,
   };
   let ipos = 0;
   let turnMeaningful = false;
@@ -123,6 +130,12 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
         else if (out.secondBankrupt < 0) out.secondBankrupt = round;
       }
       if (e.kind === 'takeover') out.takeovers++;
+      if (e.kind === 'built') {
+        out.builds++;
+        if (e.level >= 5) out.towers++;
+        if (out.firstBuild < 0) out.firstBuild = round;
+      }
+      if (e.kind === 'street-completed') out.streetsFinished++;
       if (e.kind === 'company-offer') out.offers++;
       if (e.kind === 'acquired') out.offersTaken++;
       if (e.kind === 'turn') {
@@ -150,6 +163,7 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
   }
   out.rounds = s.round;
   out.finished = s.phase.kind === 'game-over';
+  out.emptyIpos = COMPANIES.filter((c) => s.companies[c.ticker].status === 'active' && !Object.values(s.lots).some((l) => l.company === c.ticker)).length;
   out.deadEarly = turns.early ? turns.earlyDead / turns.early : 0;
   out.deadMid = turns.mid ? turns.midDead / turns.mid : 0;
   if (out.firstBankrupt > 0) out.tail = s.round - out.firstBankrupt;
@@ -185,8 +199,17 @@ export function summarize(results: Pacing[]) {
     companyLotsAt20: `${med(results.map((r) => r.coLotsAt20))} of 60 (biggest ${med(results.map((r) => r.bigCoLotsAt20))})`,
     expansionOffersTaken: `${Math.round(mean(results.map((r) => r.offersTaken)))}/${Math.round(mean(results.map((r) => r.offers)))}`,
     roundsAfterFirstBankruptcy: med(results.filter((r) => r.tail > 0).map((r) => r.tail)),
+    buildsPerGame: mean(results.map((r) => r.builds)).toFixed(1),
+    towersPerGame: mean(results.map((r) => r.towers)).toFixed(1),
+    streetBuyoutsPerGame: mean(results.map((r) => r.streetsFinished)).toFixed(1),
+    firstBuild: med(ok(results.map((r) => r.firstBuild))),
+    landlessCompaniesAtEnd: mean(results.map((r) => r.emptyIpos)).toFixed(1),
     leaderWorthAtRound: Object.fromEntries([10, 20, 30, 40].map((rd, i) => [rd, med(results.map((r) => r.leaderWorth[i] ?? 0).filter((x) => x > 0))])),
   };
+}
+
+export function runBatch(games: number, players: number, config: Config = DEFAULT_CONFIG, bot: BotOptions = DEFAULT_BOT, maxRounds = 200) {
+  return summarize(Array.from({ length: games }, (_, i) => measure(1000 + i * 37, players, config, maxRounds, bot)));
 }
 
 const isMain = typeof process !== 'undefined' && process.argv[1]?.endsWith('pacing.ts');

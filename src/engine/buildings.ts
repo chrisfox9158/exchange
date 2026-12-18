@@ -45,7 +45,7 @@ export function buildCost(state: GameState, lotId: string): number {
   return Math.round(lotPrice(state, lotId) * cfg(state).costFraction);
 }
 
-/** The toll multiplier for a lot's buildings: ×1 bare, up to ×14 with a Tower. */
+/** The toll multiplier for a lot's buildings: ×1 bare, up to ×40 with a Tower. */
 export function buildMultiplier(state: GameState, lotId: string): number {
   return cfg(state).tollMultiplier[levelOf(state, lotId)] ?? 1;
 }

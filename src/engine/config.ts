@@ -78,6 +78,8 @@ export interface Config {
     /** The bank's fixed supply. */
     offices: number;
     towers: number;
+    /** Earnings multiple by level: built-up land earns more each season, not only in tolls. */
+    earningsMultiplier: number[];
     /** A building adds this multiple of its cost to the company's value. */
     valueFactor: number;
   };
@@ -159,7 +161,7 @@ export const DEFAULT_CONFIG: Config = {
   buyoutMultiple: 3,
   ceoFundingShare: 0.5,
   ending: { mode: 'last', target: 5000 },
-  build: { costFraction: 0.5, tollMultiplier: [1, 2, 4, 7, 10, 14], offices: 48, towers: 16, valueFactor: 1 },
+  build: { costFraction: 0.5, tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [10, 18],
   earningsMultiple: 8,
   landingRate: 0.012,

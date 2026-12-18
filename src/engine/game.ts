@@ -23,6 +23,7 @@ import {
   newCompanyState,
   exchangeIncomeFor,
   freeMoneyLeft,
+  baseEarnings,
   launchIpo,
   sharesForLot,
   openingBid,
@@ -704,7 +705,7 @@ function earningsSeason(ctx: Ctx, rounds = 1) {
   for (const c of Object.values(state.companies)) {
     if (c.status !== 'active') continue;
     const stage = companyStage(state, c.ticker);
-    let total = state.config.earningsPerLot[stage] * companyLotIds(state, c.ticker).length * fx.earningsMultiplier * rounds;
+    let total = baseEarnings(state, c.ticker) * fx.earningsMultiplier * rounds;
     if (fx.spotlight === c.ticker) total *= 2;
     total = Math.round(total);
     const paid = payShareholders(ctx, c.ticker, total);

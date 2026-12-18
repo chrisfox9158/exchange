@@ -87,13 +87,20 @@ export function companyValue(state: GameState, ticker: Ticker): number {
   return base + book + (state.config.earningsMultiple ?? 0) * expectedIncome(state, ticker);
 }
 
+/** A round's earnings before effects: so much per lot by stage, more on built-up land. */
+export function baseEarnings(state: GameState, ticker: Ticker): number {
+  const per = state.config.earningsPerLot[companyStage(state, ticker)];
+  const mult = state.config.build?.earningsMultiplier;
+  return companyLotIds(state, ticker).reduce((sum, id) => sum + per * (mult?.[state.lots[id]!.buildings ?? 0] ?? 1), 0);
+}
+
 /** A round's expected income: earnings season (spread per round) plus the tolls players should pay. */
 export function expectedIncome(state: GameState, ticker: Ticker): number {
   const lots = companyLotIds(state, ticker);
   if (lots.length === 0) return 0;
   const players = state.turnOrder.filter((id) => !state.players[id]!.out).length;
   const landings = (state.config.landingRate ?? 0) * players;
-  const earnings = state.config.earningsPerLot[companyStage(state, ticker)] * lots.length;
+  const earnings = baseEarnings(state, ticker);
   return earnings + landings * lots.reduce((sum, id) => sum + companyToll(state, ticker, id), 0);
 }
 
