@@ -90,8 +90,6 @@ export interface Config {
   earningsMultiple: number;
   /** How often one player lands on a given lot in a round, on average (measured from bot games). */
   landingRate: number;
-  /** Buying out the last private lot of a street costs this multiple of its price, paid to its owner. */
-  streetBuyoutPremium: number;
   /** The free money (Exchange stipend, landing rewards) runs full until the first round and is gone by the second. */
   freeMoneyFade: [number, number];
   /** Earnings season comes every this many rounds, paying for all of them at once. */
@@ -165,7 +163,6 @@ export const DEFAULT_CONFIG: Config = {
   freeMoneyFade: [10, 18],
   earningsMultiple: 8,
   landingRate: 0.012,
-  streetBuyoutPremium: 1.5,
   earningsEvery: 3,
   landing: { ownLotRent: 0.5, siteVisit: 1, tradingDesk: 20 },
   shorts: { maxShares: 10, collateral: 0.5 },

@@ -250,16 +250,6 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
         },
       ];
     }
-    case 'street-completed':
-      return [
-        {
-          text: e.from
-            ? `${who(e.player)} bought out ${who(e.from)}'s ${sq(e.lotId)} for ${money(e.cost)} to finish a ${co(e.ticker)} street.`
-            : `${who(e.player)} bought ${sq(e.lotId)} for ${money(e.cost)} to finish a ${co(e.ticker)} street.`,
-          big: true,
-        },
-        ...(e.from ? [{ text: `${who(e.player)} bought out your ${sq(e.lotId)} for ${money(e.cost)}.`, privateTo: e.from, alert: 'gain' as const }] : []),
-      ];
     case 'built': {
       const what = e.level >= 5 ? 'a Tower' : e.level === 1 ? 'an office' : `office ${e.level}`;
       return [

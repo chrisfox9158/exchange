@@ -5,7 +5,7 @@ import { EXCHANGE_ID, getSquare, isOnExchange, type LotSquare } from '../../engi
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
 import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
-import { bankSupply, buildCost, cantBuild, levelOf, setOf, streetGaps } from '../../engine/buildings';
+import { bankSupply, buildCost, cantBuild, levelOf, setOf } from '../../engine/buildings';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
@@ -546,42 +546,13 @@ function BuildCard({ state, me, act }: P) {
       seen.add(set[0]!);
       streets.push({ ticker: t, lots: set });
     }
-  const gaps = streetGaps(state, me);
-  if (streets.length === 0 && gaps.length === 0) return null;
+  if (streets.length === 0) return null;
   const bank = bankSupply(state);
-  const f = state.config.ceoFundingShare ?? 1;
   return (
     <Card title="Build">
       <p className="muted">
         You pay, and get new shares at today's price. The bank has {bank.offices} offices and {bank.towers} Towers left.
       </p>
-      {gaps.length > 0 && (
-        <div className="board-list">
-          {gaps.map((g) => {
-            const sq = getSquare(BOARD, g.lotId) as LotSquare;
-            return (
-              <div key={g.lotId} className="board-co" style={{ borderLeftColor: COLOR[g.ticker] }}>
-                <div className="board-co-head">
-                  <b>{sq.street}</b>
-                  <Co t={g.ticker} on="light" />
-                </div>
-                <div className="build-row">
-                  <div className="build-lot">
-                    <b>{sq.name}</b>
-                    <span className="board-note">
-                      The last lot on the street{g.owner ? `, owned by ${state.players[g.owner]!.name}` : ''}. You pay {money(Math.round(g.cost * f))}, the market the rest.
-                    </span>
-                  </div>
-                  <button className="primary" disabled={p.cash < Math.round(g.cost * f)} onClick={() => act({ type: 'completeStreet', player: me, lotId: g.lotId })}>
-                    {g.owner ? 'Buy out' : 'Buy'}, {money(g.cost)}
-                    <small>finish the street</small>
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
       <div className="board-list">
         {streets.map(({ ticker, lots }) => (
           <div key={lots[0]} className="board-co" style={{ borderLeftColor: COLOR[ticker] }}>

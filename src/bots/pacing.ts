@@ -135,7 +135,6 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
         if (e.level >= 5) out.towers++;
         if (out.firstBuild < 0) out.firstBuild = round;
       }
-      if (e.kind === 'street-completed') out.streetsFinished++;
       if (e.kind === 'company-offer') out.offers++;
       if (e.kind === 'acquired') out.offersTaken++;
       if (e.kind === 'turn') {
@@ -201,7 +200,6 @@ export function summarize(results: Pacing[]) {
     roundsAfterFirstBankruptcy: med(results.filter((r) => r.tail > 0).map((r) => r.tail)),
     buildsPerGame: mean(results.map((r) => r.builds)).toFixed(1),
     towersPerGame: mean(results.map((r) => r.towers)).toFixed(1),
-    streetBuyoutsPerGame: mean(results.map((r) => r.streetsFinished)).toFixed(1),
     firstBuild: med(ok(results.map((r) => r.firstBuild))),
     landlessCompaniesAtEnd: mean(results.map((r) => r.emptyIpos)).toFixed(1),
     leaderWorthAtRound: Object.fromEntries([10, 20, 30, 40].map((rd, i) => [rd, med(results.map((r) => r.leaderWorth[i] ?? 0).filter((x) => x > 0))])),

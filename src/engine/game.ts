@@ -3,7 +3,7 @@
 // touches the network or the screen, so the host, the tests and the balance bots all run
 // the exact same rules.
 
-import { build, completeStreet } from './buildings';
+import { build } from './buildings';
 import { EXCHANGE_ID, getSquare, isOnExchange } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
@@ -252,14 +252,6 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (currentPlayer(state).id !== player.id) throw new GameError('You can only build on your turn');
       if (state.phase.kind !== 'roll' && state.phase.kind !== 'end-turn') throw new GameError('You can’t build right now');
       build(ctx, player.id, action.lotId);
-      break;
-    }
-
-    case 'completeStreet': {
-      const player = requirePlayer(state, action.player);
-      if (currentPlayer(state).id !== player.id) throw new GameError('You can only do that on your turn');
-      if (state.phase.kind !== 'roll' && state.phase.kind !== 'end-turn') throw new GameError('You can’t do that right now');
-      completeStreet(ctx, player.id, action.lotId);
       break;
     }
 
