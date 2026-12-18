@@ -185,52 +185,44 @@ const OFFICE_H = [13, 16, 12, 15];
 const TOWER_W = 16;
 const TOWER_H = 30;
 
-/** A lot's build-ups beside the road: one to four offices, or a Tower, in the company's color. */
+/**
+ * A lot's build-ups beside the road: one to four offices, or a Tower, in the company's color.
+ * Every building stands with its base on the far side, toward the edge of the map, and its roof
+ * toward the road, like a Monopoly board read from the seat on that side. Drawn as if for the
+ * bottom street (upright on screen), then turned to face the others.
+ */
 function Buildings({ lot, level, color }: { lot: LotSquare; level: number; color: string }) {
   const cx = px(lot.x);
   const cy = px(lot.y);
   const [dx, dy] = buildSide(lot);
-  const alongRoad = dx === 0; // a horizontal street: offices in one row
+  const angle = dy === 1 ? 0 : dx === -1 ? 90 : dy === -1 ? 180 : -90;
   const tower = level >= 5;
-  const boxW = tower ? TOWER_W : alongRoad ? 4 * OFFICE_W + 3 * OFFICE_GAP : 2 * OFFICE_W + OFFICE_GAP;
-  const boxH = tower ? TOWER_H : alongRoad ? Math.max(...OFFICE_H) : 2 * 14 + OFFICE_GAP;
-  const reach = TILE / 2 + 5;
-  const bx = cx + dx * (reach + boxW / 2);
-  const by = cy + dy * (reach + boxH / 2);
-  const x0 = bx - boxW / 2;
-  const y0 = by - boxH / 2;
-  if (tower) {
-    return (
-      <g className="buildings">
-        <line x1={bx} y1={y0 - 5} x2={bx} y2={y0} className="tower-mast" />
-        <rect x={x0} y={y0} width={TOWER_W} height={TOWER_H} rx={1.5} fill={color} className="building" />
-        {[7, 13, 19, 25].map((h) => (
-          <line key={h} x1={x0 + 3.5} y1={y0 + h} x2={x0 + TOWER_W - 3.5} y2={y0 + h} className="building-windows" />
-        ))}
-      </g>
-    );
-  }
-  // Offices stand on a shared ground line; on a vertical street they sit two by two.
-  const spots = Array.from({ length: Math.min(4, level) }, (_, i) => {
-    if (alongRoad) {
-      const h = OFFICE_H[i]!;
-      // Centered under the lot as they fill in.
-      const start = bx - (Math.min(4, level) * OFFICE_W + (Math.min(4, level) - 1) * OFFICE_GAP) / 2;
-      return { x: start + i * (OFFICE_W + OFFICE_GAP), y: y0 + boxH - h, h };
-    }
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const h = 12 + (i % 3);
-    return { x: x0 + col * (OFFICE_W + OFFICE_GAP), y: y0 + row * (14 + OFFICE_GAP) + (14 - h), h };
-  });
-  return (
-    <g className="buildings">
-      {spots.map((s, i) => (
-        <g key={i}>
-          <rect x={s.x} y={s.y} width={OFFICE_W} height={s.h} rx={1.2} fill={color} className="building" />
-          <line x1={s.x + 2.5} y1={s.y + 4} x2={s.x + OFFICE_W - 2.5} y2={s.y + 4} className="building-windows" />
-        </g>
+  // The shared ground line, past the lot by the height of what stands on it.
+  const ground = cy + TILE / 2 + 5 + (tower ? TOWER_H : Math.max(...OFFICE_H));
+  const n = Math.min(4, level);
+  const content = tower ? (
+    <>
+      <line x1={cx} y1={ground - TOWER_H - 4} x2={cx} y2={ground - TOWER_H} className="tower-mast" />
+      <rect x={cx - TOWER_W / 2} y={ground - TOWER_H} width={TOWER_W} height={TOWER_H} rx={1.5} fill={color} className="building" />
+      {[6, 12, 18, 24].map((h) => (
+        <line key={h} x1={cx - TOWER_W / 2 + 3.5} y1={ground - TOWER_H + h} x2={cx + TOWER_W / 2 - 3.5} y2={ground - TOWER_H + h} className="building-windows" />
       ))}
+    </>
+  ) : (
+    Array.from({ length: n }, (_, i) => {
+      const h = OFFICE_H[i]!;
+      const x = cx - (n * OFFICE_W + (n - 1) * OFFICE_GAP) / 2 + i * (OFFICE_W + OFFICE_GAP);
+      return (
+        <g key={i}>
+          <rect x={x} y={ground - h} width={OFFICE_W} height={h} rx={1.2} fill={color} className="building" />
+          <line x1={x + 2.5} y1={ground - h + 4} x2={x + OFFICE_W - 2.5} y2={ground - h + 4} className="building-windows" />
+        </g>
+      );
+    })
+  );
+  return (
+    <g className="buildings" transform={angle ? `rotate(${angle} ${cx} ${cy})` : undefined}>
+      {content}
     </g>
   );
 }
