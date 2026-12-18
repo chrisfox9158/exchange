@@ -13,6 +13,7 @@ export type Milestone =
   | { key: 'inflation-step'; multiple: number }
   | { key: 'bust-era' }
   | { key: 'pass-ends'; left: number; share: number }
+  | { key: 'breaks-shrink'; left: number; holder: number; ceo: number; both: number }
   | { key: 'closing-bell-near'; roundsLeft: number; last: number }
   | { key: 'final-round'; last: number };
 
@@ -54,8 +55,14 @@ export function roundMilestones(ctx: Ctx, before: GameState) {
 /** Called after someone is knocked out: big shareholders may have just lost their free pass. */
 export function knockoutMilestones(ctx: Ctx, wasEnded: boolean) {
   const { state, events } = ctx;
-  if (!wasEnded && passEnded(state)) {
-    const left = state.turnOrder.filter((id) => !state.players[id]!.out).length;
+  if (wasEnded || !passEnded(state)) return;
+  const left = state.turnOrder.filter((id) => !state.players[id]!.out).length;
+  const late = state.config.tollBreaksLate;
+  if (state.config.tollBreaks) {
+    if (late) events.push({ kind: 'milestone', round: state.round, key: 'breaks-shrink', left, ...late });
+    return;
+  }
+  {
     events.push({ kind: 'milestone', round: state.round, key: 'pass-ends', left, share: state.config.bigHolderDiscount ?? 0 });
   }
 }

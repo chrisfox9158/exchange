@@ -17,5 +17,6 @@ export const FIXED: Config = {
   build: { ...DEFAULT_CONFIG.build, valueFactor: 2, costFraction: 0.5 },
   marginCallAll: false,
   immunityEndsAt: 0,
+  tollBreaks: undefined,
   inflation: undefined,
 };

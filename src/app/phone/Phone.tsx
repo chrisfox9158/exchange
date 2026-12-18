@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { EXCHANGE_ID, getSquare, isOnExchange, type LotSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
-import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
+import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, sharePrice, orderTotal } from '../../engine/market';
 import { bankSupply, buildCost, cantBuild, inTerritory, levelOf, setOf } from '../../engine/buildings';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
@@ -487,60 +487,87 @@ function Trade({ state, me, act }: P) {
       {onExchange && <p className="muted small-print">Betting against a company pays you if its price falls and costs you if it rises. Bets settle at the next earnings season, or cash out here any time.</p>}
       <div className="trade">
         {tickers.map((t) => {
-          const c = state.companies[t];
           const price = sharePrice(state, t);
           const buyPrice = !onExchange || state.hqOffer === t ? Math.round(price * (1 - state.config.hqDiscount)) : price;
-          const held = c.holdings[me] ?? 0;
-          const short = (state.shorts ?? []).find((s) => s.player === me && s.ticker === t);
-          const maxShort = state.config.shorts?.maxShares ?? 10;
-          const cover = (n: number) => Math.round(((short?.shares ?? 0) + n) * price * (state.config.shorts?.collateral ?? 0.5));
-          return (
-            <div key={t} className="trade-row" style={{ borderLeftColor: COLOR[t] }}>
-              <div>
-                <b>{t}</b> {money(buyPrice)}
-                <small>
-                  You hold {held}. Bank has {c.pool}.
-                  {short && (
-                    <>
-                      {' '}
-                      Betting against {short.shares} from {money(short.entry)}:{' '}
-                      <span className={(short.entry - price) * short.shares >= 0 ? 'up' : 'down'}>
-                        {(short.entry - price) * short.shares >= 0 ? 'up' : 'down'} {money(Math.abs((short.entry - price) * short.shares))}
-                      </span>
-                      .
-                    </>
-                  )}
-                </small>
-              </div>
-              <div className="row">
-                {[1, 5].map((n) => (
-                  <button key={`b${n}`} disabled={!!short || c.pool < n || p.cash < buyPrice * n} onClick={() => act({ type: 'buyShares', player: me, ticker: t, count: n })}>
-                    Buy {n}
-                  </button>
-                ))}
-                {onExchange &&
-                  [1, 5].map((n) => (
-                    <button key={`s${n}`} disabled={held < n} onClick={() => act({ type: 'sellShares', player: me, ticker: t, count: n })}>
-                      Sell {n}
-                    </button>
-                  ))}
-              </div>
-              {/* No betting against a company you own part of: the bet only shows when you hold none. */}
-              {onExchange && (held === 0 || short) && (
-                <div className="row short-row">
-                  {held === 0 && (
-                    <button disabled={(short?.shares ?? 0) + 5 > maxShort || p.cash < cover(5)} onClick={() => act({ type: 'openShort', player: me, ticker: t, count: 5 })}>
-                      Bet against 5
-                    </button>
-                  )}
-                  {short && <button onClick={() => act({ type: 'closeShort', player: me, ticker: t })}>Cash out bet</button>}
-                </div>
-              )}
-            </div>
-          );
+          return <TradeRow key={t} state={state} me={me} act={act} t={t} onExchange={onExchange} buyPrice={buyPrice} price={price} />;
         })}
       </div>
     </Card>
+  );
+}
+
+/** One company on the trading card: type how many, then buy or sell; Max fills in all you can. */
+function TradeRow({ state, me, act, t, onExchange, buyPrice, price }: P & { t: Ticker; onExchange: boolean; buyPrice: number; price: number }) {
+  const p = state.players[me]!;
+  const c = state.companies[t];
+  const held = c.holdings[me] ?? 0;
+  const short = (state.shorts ?? []).find((s) => s.player === me && s.ticker === t);
+  const maxShort = state.config.shorts?.maxShares ?? 10;
+  const cover = (n: number) => Math.round(((short?.shares ?? 0) + n) * price * (state.config.shorts?.collateral ?? 0.5));
+  const [text, setText] = useState('5');
+  const n = /^\d+$/.test(text.trim()) ? parseInt(text.trim(), 10) : 0;
+  const off = buyPrice < price ? state.config.hqDiscount : 0;
+  const cost = (k: number) => orderTotal(state, t, k, 'buy', off);
+  // The most you can buy: the bank's stock, or what your cash covers as the price climbs.
+  let maxBuy = 0;
+  if (!short) while (maxBuy < c.pool && cost(maxBuy + 1) <= p.cash) maxBuy++;
+  const canBuy = n > 0 && n <= maxBuy;
+  const canSell = onExchange && n > 0 && n <= held;
+  return (
+    <div className="trade-row" style={{ borderLeftColor: COLOR[t] }}>
+      <div>
+        <b>{t}</b> {money(buyPrice)}
+        <small>
+          You hold {held}. Bank has {c.pool}.
+          {short && (
+            <>
+              {' '}
+              Betting against {short.shares} from {money(short.entry)}:{' '}
+              <span className={(short.entry - price) * short.shares >= 0 ? 'up' : 'down'}>
+                {(short.entry - price) * short.shares >= 0 ? 'up' : 'down'} {money(Math.abs((short.entry - price) * short.shares))}
+              </span>
+              .
+            </>
+          )}
+        </small>
+      </div>
+      <div className="row trade-qty">
+        <input
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          aria-label={`How many ${t} shares`}
+          value={text}
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+        />
+        <button className="ghost" disabled={maxBuy === 0} onClick={() => setText(String(maxBuy))}>
+          Max
+        </button>
+        <button disabled={!canBuy} onClick={() => act({ type: 'buyShares', player: me, ticker: t, count: n })}>
+          Buy{n > 0 ? ` ${n}` : ''}
+          {n > 0 && <small>{money(cost(n))}</small>}
+        </button>
+        {onExchange && (
+          <button disabled={!canSell} onClick={() => act({ type: 'sellShares', player: me, ticker: t, count: n })}>
+            Sell{n > 0 ? ` ${n}` : ''}
+            {n > 0 && n <= held && <small>{money(orderTotal(state, t, n, 'sell'))}</small>}
+          </button>
+        )}
+      </div>
+      {n > maxBuy && n > 0 && !short && <p className="trade-hint">{c.pool < n ? `The bank only has ${c.pool}.` : `You can afford ${maxBuy}.`}</p>}
+      {/* No betting against a company you own part of: the bet only shows when you hold none. */}
+      {onExchange && (held === 0 || short) && (
+        <div className="row short-row">
+          {held === 0 && (
+            <button disabled={(short?.shares ?? 0) + 5 > maxShort || p.cash < cover(5)} onClick={() => act({ type: 'openShort', player: me, ticker: t, count: 5 })}>
+              Bet against 5
+            </button>
+          )}
+          {short && <button onClick={() => act({ type: 'closeShort', player: me, ticker: t })}>Cash out bet</button>}
+        </div>
+      )}
+    </div>
   );
 }
 

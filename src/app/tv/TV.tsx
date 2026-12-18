@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { getSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
-import { companyLotIds, lotPrice, sharePrice } from '../../engine/market';
+import { companyLotIds, lotPrice, sharePrice, netWorth } from '../../engine/market';
 import type { GameState } from '../../engine/state';
 import { activeSpotlight, TIMING, type HostSnapshot, type Show } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
@@ -146,7 +146,12 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
         doing = current.inHolding ? <>Sitting out in the holding square.</> : <>Trading, making deals, or ending the turn.</>;
         break;
       case 'game-over':
-        doing = <>{name(ph.winner)} wins Exchange!</>;
+        // The headline below already says who won; this line says how, and when.
+        doing = (
+          <>
+            {ph.reason === 'target' ? 'Hit the target' : ph.reason === 'closing-bell' ? 'Richest at the closing bell' : ph.reason === 'showdown' ? 'Won the final two' : 'Last one standing'} after {state.round} rounds, worth {money(netWorth(state, ph.winner))}.
+          </>
+        );
         break;
       default:
         doing = null;

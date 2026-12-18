@@ -188,6 +188,7 @@ export function payShareholders(ctx: Ctx, ticker: Ticker, amount: number): Recor
  * each other and the game can't end.
  */
 export function isImmune(state: GameState, c: CompanyState, playerId: string): boolean {
+  if (state.config.tollBreaks) return false;
   return bigHolder(state, c, playerId) && !passEnded(state);
 }
 
@@ -207,6 +208,14 @@ export function passEnded(state: GameState): boolean {
  * has ended (a big shareholder still gets a break on their own company's land), all otherwise.
  */
 export function tollShare(state: GameState, c: CompanyState, playerId: string): number {
+  const breaks = (passEnded(state) && state.config.tollBreaksLate) || state.config.tollBreaks;
+  if (breaks) {
+    // Insiders get a break on their own company's land, never a free ride.
+    const big = bigHolder(state, c, playerId);
+    const ceo = c.ceo === playerId;
+    const off = big && ceo ? breaks.both : ceo ? breaks.ceo : big ? breaks.holder : 0;
+    return 1 - off;
+  }
   if (!bigHolder(state, c, playerId)) return 1;
   return passEnded(state) ? (state.config.bigHolderDiscount ?? 0) : 0;
 }
@@ -259,6 +268,24 @@ export function refreshCeo(ctx: Ctx, ticker: Ticker) {
 }
 
 /** Nudges market mood after trading: buying lifts the price, selling sinks it. */
+/**
+ * What an order of `count` shares costs (buying) or fetches (selling) on the Exchange. Each share
+ * moves the price a little, so a big order walks the price the same way many small ones would:
+ * typing 30 costs what clicking Buy 5 six times would.
+ */
+export function orderTotal(state: GameState, ticker: Ticker, count: number, side: 'buy' | 'sell', discount = 0): number {
+  const c = state.companies[ticker];
+  const unit = sharePrice(state, ticker);
+  const step = side === 'buy' ? 1 + state.config.priceImpactPerShare : 1 / (1 + state.config.priceImpactPerShare);
+  let s = c.sentiment;
+  let total = 0;
+  for (let k = 0; k < count; k++) {
+    total += (unit * s) / c.sentiment;
+    s = Math.min(3, Math.max(0.3, s * step));
+  }
+  return Math.round(total * (1 - discount));
+}
+
 export function moveSentiment(state: GameState, ticker: Ticker, sharesBought: number) {
   const c = state.companies[ticker];
   c.sentiment *= Math.pow(1 + state.config.priceImpactPerShare, sharesBought);

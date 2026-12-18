@@ -3198,3 +3198,55 @@ details.how[open] summary {
   padding-left: 0.28rem;
   padding-right: 0.28rem;
 }
+
+/* Trading: type a number of shares, or fill in the most you can with Max. */
+.trade-qty {
+  align-items: stretch;
+}
+
+.trade-qty input {
+  width: 3.8rem;
+  min-width: 0;
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 0.5rem;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: center;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.trade-qty button {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.trade-qty button.ghost {
+  flex: 0 0 auto;
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+}
+
+.trade-row .trade-qty button small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.8;
+}
+
+.trade-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}

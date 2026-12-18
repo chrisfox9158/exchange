@@ -35,6 +35,7 @@ import {
   sharePrice,
   stake,
   type Ctx,
+  orderTotal,
 } from './market';
 import { acquireLot, frontierCompanyFor, hqController, joinLot } from './expansion';
 import { drawCard, freshDeck } from './cards';
@@ -201,9 +202,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       requireCount(action.count);
       if (isShort(state, player.id, action.ticker)) throw new GameError('Cash out your bet against it before buying in');
       if (action.count > c.pool) throw new GameError(`Only ${c.pool} shares are for sale`);
-      const unit = sharePrice(state, action.ticker);
-      const price = discount ? Math.round(unit * (1 - state.config.hqDiscount)) : unit;
-      const cost = price * action.count;
+      const cost = orderTotal(state, action.ticker, action.count, 'buy', discount ? state.config.hqDiscount : 0);
+      const price = Math.round((cost / action.count) * 10) / 10;
       if (cost > player.cash) throw new GameError('Not enough cash');
       player.cash -= cost;
       c.pool -= action.count;
@@ -624,7 +624,7 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
     const share = tollShare(state, c, player.id);
     const amount = Math.round(adjustToll(state, companyToll(state, lot.company, lotId), lot.company) * share);
     if (amount === 0) return;
-    const event = { kind: 'company-toll' as const, player: player.id, ticker: lot.company, square: lotId, amount, paid: {}, ...(share < 1 ? { half: true } : {}) };
+    const event = { kind: 'company-toll' as const, player: player.id, ticker: lot.company, square: lotId, amount, paid: {}, ...(share < 1 ? (state.config.tollBreaks ? { share } : { half: true }) : {}) };
     events.push(event);
     event.paid = payCompany(ctx, player, lot.company, amount);
     return;
@@ -725,8 +725,9 @@ function sellShares(ctx: Ctx, player: PlayerState, ticker: Ticker, count: number
   if (!c || c.status !== 'active') throw new GameError('That company isn’t trading');
   requireCount(count);
   if ((c.holdings[player.id] ?? 0) < count) throw new GameError('You don’t hold that many');
-  const price = sharePrice(state, ticker);
-  player.cash += price * count;
+  const total = orderTotal(state, ticker, count, 'sell');
+  const price = Math.round((total / count) * 10) / 10;
+  player.cash += total;
   c.holdings[player.id]! -= count;
   c.pool += count;
   moveSentiment(state, ticker, -count);

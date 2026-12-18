@@ -58,6 +58,18 @@ describe('endgame pressure', () => {
     expect(tollShare(state, c, 'b')).toBe(1);
   });
 
+  it('gives insiders a break, never a free ride: 75% off for a 20% holder, 50% for the CEO, 90% for both', () => {
+    const { state, c } = setup({ a: 30, b: 25, d: 5 }, 'a');
+    c.totalShares = 100;
+    state.config = { ...state.config, tollBreaks: { holder: 0.75, ceo: 0.5, both: 0.9 } };
+    expect(isImmune(state, c, 'a')).toBe(false);
+    expect(tollShare(state, c, 'a')).toBeCloseTo(0.1);
+    expect(tollShare(state, c, 'b')).toBeCloseTo(0.25);
+    expect(tollShare(state, c, 'c')).toBe(1);
+    c.holdings.a = 10;
+    expect(tollShare(state, c, 'a')).toBeCloseTo(0.5);
+  });
+
   it('prices an HQ by what the company is worth', () => {
     const { state, c } = setup({ a: 30 }, 'a');
     c.totalShares = 100;
@@ -100,9 +112,26 @@ describe('announcing rule shifts', () => {
     expect(keysAt(2)).toContain('stipend-taper');
     expect(keysAt(13)).toEqual(expect.arrayContaining(['free-money-fading', 'inflation-starts']));
     expect(keysAt(24)).toContain('free-money-gone');
-    expect(keysAt(21)).toContain('inflation-step');
+    expect(keysAt(19)).toContain('inflation-step');
     expect(keysAt(51)).toContain('closing-bell-near');
     expect(keysAt(60)).toContain('final-round');
     expect(keysAt(14)).toEqual([]);
+  });
+});
+
+describe('big orders', () => {
+  it('cost the same typed in one go as bought a share at a time', async () => {
+    const { orderTotal, moveSentiment } = await import('../src/engine/market');
+    const { state, c } = setup({ a: 30 }, 'a');
+    Object.assign(c, { totalShares: 100, pool: 60, sentiment: 1 });
+    const once = orderTotal(state, 'NEON', 20, 'buy');
+    let piecemeal = 0;
+    for (let k = 0; k < 20; k++) {
+      piecemeal += orderTotal(state, 'NEON', 1, 'buy');
+      moveSentiment(state, 'NEON', 1);
+    }
+    expect(Math.abs(once - piecemeal)).toBeLessThan(20 * 0.06);
+    c.sentiment = 1;
+    expect(orderTotal(state, 'NEON', 20, 'sell')).toBeLessThan(orderTotal(state, 'NEON', 20, 'buy'));
   });
 });

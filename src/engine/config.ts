@@ -93,6 +93,14 @@ export interface Config {
   earningsMultiple: number;
   /** How often one player lands on a given lot in a round, on average (measured from bot games). */
   landingRate: number;
+  /**
+   * How much less insiders pay on their own company's land: a 20% holder, the CEO, and someone who
+   * is both. Nobody rides free. When set, it replaces the older free pass (immunityEndsAt and
+   * bigHolderDiscount), which old saves still use.
+   */
+  tollBreaks?: { holder: number; ceo: number; both: number };
+  /** The smaller breaks once only `immunityEndsAt` players are left, so the endgame squeezes. */
+  tollBreaksLate?: { holder: number; ceo: number; both: number };
   /** Toll immunity for big shareholders ends once this many players (or fewer) are left. */
   immunityEndsAt?: number;
   /** After the free pass ends, a big shareholder pays this share of their company's tolls. */
@@ -178,10 +186,12 @@ export const DEFAULT_CONFIG: Config = {
   build: { costFraction: 0.38, costByLevel: [1, 1.1, 1.25, 1.4, 1.8], tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [12, 24],
   marginCallAll: true,
+  tollBreaks: { holder: 0.75, ceo: 0.5, both: 0.9 },
+  tollBreaksLate: { holder: 0.4, ceo: 0.2, both: 0.5 },
   immunityEndsAt: 3,
   bigHolderDiscount: 0.5,
   hqValueRate: 0.04,
-  inflation: { from: 12, perRound: 0.12 },
+  inflation: { from: 12, perRound: 0.15 },
   earningsMultiple: 8,
   landingRate: 0.012,
   earningsEvery: 3,

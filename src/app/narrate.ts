@@ -34,6 +34,12 @@ export function listOf(names: string[]): string {
   return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
+/** Who gets a given toll break, for the narrator. */
+function insider(share: number): string {
+  const off = 1 - share;
+  return off >= 0.85 ? 'CEO and big shareholder' : off >= 0.7 ? 'a big shareholder' : 'CEO';
+}
+
 export function sideText(state: GameState, side: DealSide): string {
   const parts: string[] = [];
   if (side.cash > 0) parts.push(money(side.cash));
@@ -76,6 +82,10 @@ function milestoneText(m: Extract<GameEvent, { kind: 'milestone' }>): string {
       return `Inflation check: tolls and earnings are now ${m.multiple} times what they started at.`;
     case 'bust-era':
       return `The boom is over. Windfall cards leave the decks, and bust cards come in: ${place('Building Inspection')}, ${place('Credit Crunch')}, ${place('Margin Squeeze')} and ${place('Wrecking Ball')}.`;
+    case 'breaks-shrink': {
+      const pct = (x: number) => `${Math.round(x * 100)}%`;
+      return `Only ${m.left} players left, and insiders' breaks shrink: on their own company's land, a 20% holder now gets ${pct(m.holder)} off, the CEO ${pct(m.ceo)}, and someone who is both ${pct(m.both)}.`;
+    }
     case 'pass-ends':
       return `Only ${m.left} players left. Big shareholders lose their free pass: anyone holding 20% of a company now pays ${m.share === 0.5 ? 'half' : `${Math.round(m.share * 100)}%`} of the toll on its land.`;
     case 'closing-bell-near':
@@ -108,7 +118,9 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'company-toll': {
       const lines: Line[] = [
         {
-          text: e.half
+          text: e.share !== undefined
+            ? `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}, ${Math.round((1 - e.share) * 100)}% off as ${insider(e.share)}. It goes out to the shareholders.`
+            : e.half
             ? `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}, half price as a big shareholder. It goes out to the shareholders.`
             : `${who(e.player)} paid ${co(e.ticker)} ${money(e.amount)} to land on ${sq(e.square)}. It goes out to the shareholders.`,
           big: true,

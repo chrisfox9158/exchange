@@ -239,7 +239,7 @@ export type GameEvent =
   | { kind: 'bought-lot'; player: string; lotId: string; price: number }
   | { kind: 'toll'; player: string; owner: string; lotId: string; amount: number }
   /** `paid` is each shareholder's cut (the float's cut leaves the game). */
-  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number; paid?: Record<string, number>; half?: boolean }
+  | { kind: 'company-toll'; player: string; ticker: Ticker; square: string; amount: number; paid?: Record<string, number>; half?: boolean; share?: number }
   | { kind: 'immune'; player: string; ticker: Ticker }
   | { kind: 'auction-opened'; item: AuctionItem }
   | { kind: 'bid'; player: string; amount: number }
