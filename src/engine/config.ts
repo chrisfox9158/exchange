@@ -5,6 +5,12 @@ import type { Tier } from './companies';
 
 export type Stage = 'startup' | 'corporation' | 'conglomerate';
 
+/**
+ * How a game ends, picked at the table: `last` is the last player standing; `target` is the
+ * first player worth `target`; `showdown` ends when two are left, and the richer one wins.
+ */
+export type EndingMode = 'last' | 'target' | 'showdown';
+
 export interface Config {
   startingCash: number;
   /** Paid each time a token lands on or passes through the Exchange center tile, once the game is under way. */
@@ -62,6 +68,26 @@ export interface Config {
    */
   ceoFundingShare: number;
 
+  ending: { mode: EndingMode; target: number };
+  /** Earnings season comes every this many rounds, paying for all of them at once. */
+  earningsEvery: number;
+  /** Rewards for landing where you'd otherwise do nothing. */
+  landing: {
+    /** On your own private lot: this fraction of its toll, from the bank. */
+    ownLotRent: number;
+    /** On your company's land when you hold enough to ride free: this multiple of the lot's private toll. */
+    siteVisit: number;
+    /** On an Exchange arm square (not the center): a flat amount. */
+    tradingDesk: number;
+  };
+  /** Betting against a company on the Exchange. */
+  shorts: {
+    /** Most shares one player can bet against one company. */
+    maxShares: number;
+    /** Cash you must hold, as a fraction of the position's value, to open one. */
+    collateral: number;
+  };
+
   /** How much each game varies. Zeroes make every game the same (the tests use that). */
   variety: {
     /** Lot prices vary up to this fraction either way. */
@@ -78,8 +104,9 @@ export interface Config {
   };
 }
 
-// Tuned with bot-vs-bot runs (src/bots/sweep.ts): 5 bots finish every game, median ~41 rounds;
-// median toll ~$110 in the first ten rounds, ~$360 after round twenty.
+// Tuned with bot-vs-bot runs (src/bots/pacing.ts, 5 bots, Dec 2026): with quarterly earnings at
+// these rates, a $4m target ends around round 28, $5m around 37, a showdown around 39, and last
+// standing around 48. Earnings are ~25% of all income, tolls ~65%.
 export const DEFAULT_CONFIG: Config = {
   startingCash: 1500,
   exchangeIncome: 50,
@@ -102,12 +129,16 @@ export const DEFAULT_CONFIG: Config = {
   priceImpactPerShare: 0.005,
   immunityStake: 0.2,
   stageTollMultiplier: { startup: 3, corporation: 7, conglomerate: 12 },
-  tollPerExtraLot: 2.5,
-  earningsPerLot: { startup: 4, corporation: 7, conglomerate: 11 },
+  tollPerExtraLot: 1.5,
+  earningsPerLot: { startup: 20, corporation: 35, conglomerate: 55 },
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
-  ceoFundingShare: 1,
+  ceoFundingShare: 0.5,
+  ending: { mode: 'last', target: 5000 },
+  earningsEvery: 3,
+  landing: { ownLotRent: 0.5, siteVisit: 1, tradingDesk: 20 },
+  shorts: { maxShares: 10, collateral: 0.5 },
   variety: { lotPrice: 0.1, valuation: 0.15, ipoTrigger: [2, 4], turnDrift: 0.015, roundDrift: 0.035, meanReversion: 0.04 },
 };
 

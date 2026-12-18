@@ -1,4 +1,5 @@
 import { isReadableSave } from '../engine/state';
+import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // Test mode: the whole game on one screen. The TV on the left, every player's phone on the
 // right, switching to whoever needs to act. Nothing leaves this browser.
 
@@ -81,11 +82,12 @@ export function Local({ onExit }: { onExit: () => void }) {
   if (!host || !snap || !tv) {
     return (
       <Setup
-        onStart={(names) => {
+        onStart={(names, ending) => {
           const h = Host.start(
             names.map((name, i) => ({ id: `p${i + 1}`, name })),
             undefined,
             save,
+            ending,
           );
           setHost(h);
         }}
@@ -129,8 +131,9 @@ export function Local({ onExit }: { onExit: () => void }) {
   );
 }
 
-function Setup({ onStart, onExit }: { onStart: (names: string[]) => void; onExit: () => void }) {
+function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending) => void; onExit: () => void }) {
   const [names, setNames] = useState(['Chris', 'Josh', 'Sam', 'Ava']);
+  const [ending, setEnding] = useState<Ending>(DEFAULT_ENDING);
   const clean = names.map((n) => n.trim()).filter(Boolean);
   return (
     <div className="setup">
@@ -153,7 +156,8 @@ function Setup({ onStart, onExit }: { onStart: (names: string[]) => void; onExit
           Remove one
         </button>
       </div>
-      <button className="primary huge" disabled={clean.length < 3} onClick={() => onStart(clean)}>
+      <EndingPicker value={ending} onChange={setEnding} />
+      <button className="primary huge" disabled={clean.length < 3} onClick={() => onStart(clean, ending)}>
         Start a test game with {clean.length} players
       </button>
       <button className="link" onClick={onExit}>

@@ -5,7 +5,9 @@
 import { getSquare, type LotSquare } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../engine/companies';
+import { DEFAULT_CONFIG, type Config } from '../engine/config';
 import { apply, createGame, minBid, type NewPlayer } from '../engine/game';
+import { money } from './theme';
 import { sharePrice } from '../engine/market';
 import { GameError, type Action, type GameEvent, type GameState } from '../engine/state';
 import { narrate, type FeedLine } from './narrate';
@@ -29,8 +31,9 @@ export interface PlayerRound {
 }
 
 export interface RoundRecap {
-  /** The round that just ended. */
+  /** The rounds this earnings season covers. */
   round: number;
+  fromRound?: number;
   earnings: { ticker: Ticker; total: number; paid: Record<string, number> }[];
   /** Share price when the round began and now, for every public company. */
   prices: { ticker: Ticker; before: number; after: number }[];
@@ -146,9 +149,11 @@ export class Host {
     return host;
   }
 
-  static start(players: NewPlayer[], seed = Date.now() % 2147483647, save?: (s: HostSnapshot) => void): Host {
-    const host = new Host(createGame(players, seed), save);
-    host.pushLines([{ text: `${players[0]!.name} goes first. Everyone starts on the Exchange.`, big: true }]);
+  static start(players: NewPlayer[], seed = Date.now() % 2147483647, save?: (s: HostSnapshot) => void, ending?: Config['ending']): Host {
+    const config = ending ? { ...DEFAULT_CONFIG, ending } : DEFAULT_CONFIG;
+    const host = new Host(createGame(players, seed, config), save);
+    const goal = config.ending.mode === 'target' ? `First to ${money(config.ending.target)} wins.` : config.ending.mode === 'showdown' ? 'When two are left, the richer one wins.' : 'Last one standing wins.';
+    host.pushLines([{ text: `${goal} ${players[0]!.name} goes first. Everyone starts on the Exchange.`, big: true }]);
     return host;
   }
 
@@ -256,7 +261,7 @@ export class Host {
           blockSize: e.item.shares,
           opening: minBid(next),
         });
-      } else if (e.kind === 'round') {
+      } else if (e.kind === 'round' && (e.earnings ?? true)) {
         queue({ kind: 'earnings', at: t, until: t + TIMING.earningsMs, recap: this.recap(next, events, log) });
       }
     }
@@ -277,7 +282,8 @@ export class Host {
       r.worthAfter = worthOf(state, id);
       players[id] = r;
     }
-    const recap: RoundRecap = { round: state.round - 1, earnings, prices, headlines: log.headlines, players };
+    const every = Math.max(1, state.config.earningsEvery ?? 1);
+    const recap: RoundRecap = { round: state.round - 1, fromRound: Math.max(1, state.round - every), earnings, prices, headlines: log.headlines, players };
     this.pendingRound = freshRound(state);
     return recap;
   }

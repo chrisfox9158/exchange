@@ -74,6 +74,15 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       // Keep stakes alive when offered.
       const rights = state.rights.find((r) => r.holder === me.id && me.cash - r.shares * r.price >= opts.cushion);
       if (rights) return { type: 'acceptRights', player: me.id, offerId: rights.id };
+      // Now and then, bet against a company it has no stake in, or cash out a bet.
+      if (isOnExchange(BOARD, me.position)) {
+        const mine = (state.shorts ?? []).find((s) => s.player === me.id);
+        if (mine && rand() < 0.3) return { type: 'closeShort', player: me.id, ticker: mine.ticker };
+        if (!mine && rand() < 0.15) {
+          const target = COMPANIES.find((c) => state.companies[c.ticker].status === 'active' && !(state.companies[c.ticker].holdings[me.id] ?? 0));
+          if (target && me.cash - sharePrice(state, target.ticker) * 5 >= opts.cushion) return { type: 'openShort', player: me.id, ticker: target.ticker, count: 5 };
+        }
+      }
       if (isOnExchange(BOARD, me.position) || state.hqOffer) {
         for (const { ticker } of COMPANIES) {
           const c = state.companies[ticker];

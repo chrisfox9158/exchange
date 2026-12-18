@@ -152,7 +152,7 @@ function SpotOnPhone({ spot, state, me, now }: { spot: Exclude<Spotlight, { kind
             {spot.blocks} blocks of {spot.blockSize} shares go up for auction, one at a time. A block is worth about {money(spot.blockSize * spot.price)}.
           </li>
           <li>The first bid must be at least {money(spot.opening)}. You have {money(cash)}.</li>
-          <li>Shareholders split every toll paid on its land and get earnings each round. The biggest holder is CEO.</li>
+          <li>Shareholders split every toll paid on its land and get earnings every earnings season. The biggest holder is CEO.</li>
         </ol>
         <p className="muted">Bidding opens in {secs}s.</p>
       </section>
@@ -185,11 +185,11 @@ function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind:
   const news = r.headlines.filter((h) => holdings.some((c) => h.includes(`⟦${c.ticker}⟧`)) || h.includes(state.players[me]!.name)).slice(-4);
   return (
     <section className="card phone-spot portfolio">
-      <div className="spot-kicker-dark">Round {r.round} wrap-up</div>
+      <div className="spot-kicker-dark">{r.fromRound && r.fromRound < r.round ? `Rounds ${r.fromRound}–${r.round}` : `Round ${r.round}`} wrap-up</div>
       <h3>Your earnings season</h3>
       {delta !== null && (
         <p className={`worth ${delta >= 0 ? 'up' : 'down'}`}>
-          You're worth {money(mine!.worthAfter!)}, {delta >= 0 ? 'up' : 'down'} {money(Math.abs(delta))} this round.
+          You're worth {money(mine!.worthAfter!)}, {delta >= 0 ? 'up' : 'down'} {money(Math.abs(delta))} since the last report.
         </p>
       )}
       <dl className="tally">
@@ -232,7 +232,7 @@ function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind:
           </ul>
         </>
       ) : (
-        <p className="muted">You don't own any stock yet. Shares pay out every round; land near an HQ to help a company go public.</p>
+        <p className="muted">You don't own any stock yet. Shares pay out every earnings season; land near an HQ to help a company go public.</p>
       )}
       {news.length > 0 && (
         <>
@@ -254,7 +254,7 @@ function Portfolio({ spot, state, me, secs }: { spot: Extract<Spotlight, { kind:
 function nextEarnings(state: GameState, t: Ticker, me: string): number {
   const c = state.companies[t];
   const per = state.config.earningsPerLot[companyStage(state, t)];
-  const total = per * companyLotIds(state, t).length;
+  const total = per * companyLotIds(state, t).length * Math.max(1, state.config.earningsEvery ?? 1);
   return c.totalShares ? (total * (c.holdings[me] ?? 0)) / c.totalShares : 0;
 }
 
@@ -331,6 +331,19 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                         </span>
                       </span>
                     ))}
+                  </div>
+                )}
+                {(state.shorts ?? []).some((b) => b.player === pid) && (
+                  <div className="who-stakes">
+                    {(state.shorts ?? [])
+                      .filter((b) => b.player === pid)
+                      .map((b) => (
+                        <span key={b.ticker} className="who-stake who-short" style={{ borderLeftColor: COLOR[b.ticker] }}>
+                          <span className="who-n">Against</span>
+                          <Co t={b.ticker} on="light" />
+                          <span className="who-n">{b.shares}</span>
+                        </span>
+                      ))}
                   </div>
                 )}
                 {lots.length > 0 && (

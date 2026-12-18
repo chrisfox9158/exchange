@@ -82,6 +82,14 @@ export interface RightsOffer {
 
 export type CompanyMove = 'expand' | 'capture' | 'buyout';
 
+/** A bet against a company: the holder gains (entry − price) × shares when it settles. */
+export interface Short {
+  player: string;
+  ticker: Ticker;
+  shares: number;
+  entry: number;
+}
+
 /** What changes hands in a deal: cash, shares by company, and private lots. */
 export interface DealSide {
   cash: number;
@@ -144,7 +152,7 @@ export type Phase =
   | { kind: 'join-offer'; ticker: Ticker; lotId: string; owner: string; lander: string; shares: number }
   | { kind: 'vote'; ticker: Ticker; challenger: string; caller: string; votes: Record<string, boolean>; resume: 'roll' | 'end-turn' }
   | { kind: 'end-turn' }
-  | { kind: 'game-over'; winner: string };
+  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' };
 
 export interface GameState {
   /** Bumped whenever saved games from older builds can't be read. */
@@ -174,6 +182,8 @@ export interface GameState {
   nextId: number;
   /** The current player's last roll was doubles: they roll again when they end this turn. */
   doubles?: boolean;
+  /** Open bets against companies. They settle at the next earnings season, or when closed early on the Exchange. */
+  shorts?: Short[];
 }
 
 export type Action =
@@ -204,7 +214,9 @@ export type Action =
   | { type: 'proposeDeal'; player: string; to: string; give: DealSide; get: DealSide }
   | { type: 'respondDeal'; player: string; dealId: string; accept: boolean }
   | { type: 'cancelDeal'; player: string; dealId: string }
-  | { type: 'endTurn'; player: string };
+  | { type: 'endTurn'; player: string }
+  | { type: 'openShort'; player: string; ticker: Ticker; count: number }
+  | { type: 'closeShort'; player: string; ticker: Ticker };
 
 /** What happened, for the TV to narrate and the phones to react to. */
 export type GameEvent =
@@ -254,13 +266,16 @@ export type GameEvent =
   | { kind: 'deal-proposed'; deal: Deal }
   | { kind: 'deal-done'; deal: Deal }
   | { kind: 'deal-declined'; dealId: string }
-  | { kind: 'game-over'; winner: string }
+  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' }
+  | { kind: 'landing-bonus'; player: string; amount: number; why: 'own-lot' | 'site-visit' | 'trading-desk'; square: string; ticker?: Ticker }
+  | { kind: 'short-opened'; player: string; ticker: Ticker; shares: number; price: number }
+  | { kind: 'short-closed'; player: string; ticker: Ticker; shares: number; entry: number; price: number; pnl: number; settled: boolean }
   | { kind: 'turn'; player: string }
   /** Doubles: the same player rolls again (no limit). */
   | { kind: 'doubles'; player: string }
   /** The market moved on its own: each turn a little, at earnings season a bit more. Percent by company. */
   | { kind: 'market'; size: 'turn' | 'round'; moves: Partial<Record<Ticker, number>> }
-  | { kind: 'round'; round: number };
+  | { kind: 'round'; round: number; earnings?: boolean };
 
 export class GameError extends Error {}
 

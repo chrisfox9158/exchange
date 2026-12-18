@@ -196,9 +196,15 @@ function Tile({ s, state, lit }: { s: Square; state: GameState; lit: boolean }) 
   }
 
   if (s.kind === 'zone') {
+    const desk = state.config.landing?.tradingDesk ?? 0;
     return (
       <g className={cls}>
         <rect x={x} y={y} width={TILE} height={TILE} rx={6} className="zone" />
+        {desk > 0 && (
+          <text x={cx} y={cy + 5.5} className="zone-pay">
+            +{money(desk)}
+          </text>
+        )}
       </g>
     );
   }

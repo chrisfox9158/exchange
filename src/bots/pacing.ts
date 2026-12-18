@@ -42,6 +42,8 @@ export interface Pacing {
   offersTaken: number;
   /** Rounds from the first bankruptcy to the end. */
   tail: number;
+  /** The leader's net worth at rounds 10, 20 and 30. */
+  leaderWorth: number[];
 }
 
 function worth(s: GameState, id: string): number {
@@ -64,7 +66,7 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
     rounds: 0, finished: false, firstPurchase: -1, firstToll: -1, firstIpo: -1, fourthIpo: -1, firstBankrupt: -1, secondBankrupt: -1,
     deadEarly: 0, deadMid: 0, income: { exchange: 0, earnings: 0, tolls: 0, cards: 0 },
     tollsEarly: [], tollsMid: [], tollsLate: [], maxToll: 0, worstHit: 0, leadChanges: 0, winnerRankAt10: 0, takeovers: 0, roundsAtLeast: 0,
-    bigCoLotsAt20: 0, coLotsAt20: 0, offers: 0, offersTaken: 0, tail: 0,
+    bigCoLotsAt20: 0, coLotsAt20: 0, offers: 0, offersTaken: 0, tail: 0, leaderWorth: [],
   };
   let ipos = 0;
   let turnMeaningful = false;
@@ -138,6 +140,7 @@ export function measure(seed: number, players: number, config: Config = DEFAULT_
         leader = ranked[0];
       }
       if (s.round === 10) rankAt10 = ranked;
+      if (s.round % 10 === 0 && s.round <= 40) out.leaderWorth.push(ranked[0] ? worth(s, ranked[0]) : 0);
       if (s.round === 20) {
         const counts = COMPANIES.map((c) => Object.values(s.lots).filter((l) => l.company === c.ticker).length);
         out.bigCoLotsAt20 = Math.max(...counts);
@@ -182,6 +185,7 @@ export function summarize(results: Pacing[]) {
     companyLotsAt20: `${med(results.map((r) => r.coLotsAt20))} of 60 (biggest ${med(results.map((r) => r.bigCoLotsAt20))})`,
     expansionOffersTaken: `${Math.round(mean(results.map((r) => r.offersTaken)))}/${Math.round(mean(results.map((r) => r.offers)))}`,
     roundsAfterFirstBankruptcy: med(results.filter((r) => r.tail > 0).map((r) => r.tail)),
+    leaderWorthAtRound: Object.fromEntries([10, 20, 30, 40].map((rd, i) => [rd, med(results.map((r) => r.leaderWorth[i] ?? 0).filter((x) => x > 0))])),
   };
 }
 

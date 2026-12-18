@@ -187,7 +187,7 @@ function IpoBrief({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo' }>; 
           <h3>Why own shares</h3>
           <ul className="why">
             <li>Every toll paid on <Co t={spot.ticker} on="light" />{'\u00a0'}land is split among its shareholders.</li>
-            <li>Earnings are paid out every round.</li>
+            <li>Earnings are paid out every earnings season, every {state.config.earningsEvery ?? 1} rounds.</li>
             <li>Hold 20% and you ride its land free.</li>
           </ul>
         </section>
@@ -230,15 +230,15 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
   return (
     <div className="earnings">
       <header>
-        <div className="spot-kicker">Round {r.round} is over</div>
-        <h2>Earnings season</h2>
+        <div className="spot-kicker">{r.fromRound && r.fromRound < r.round ? `Rounds ${r.fromRound}–${r.round} are in the books` : `Round ${r.round} is in the books`}</div>
+        <h2>Earnings season{r.fromRound && r.fromRound < r.round ? `: quarter ${Math.round(r.round / (r.round - r.fromRound + 1))}` : ''}</h2>
         <p className="muted">Every public company pays its shareholders, and the market settles. Check your phone for your own summary.</p>
       </header>
       <div className="earn-grid">
         <section>
           <h3>Payouts</h3>
           {paidOut.length === 0 ? (
-            <p className="muted">No company owns land yet, so nobody earns this round.</p>
+            <p className="muted">No company owns land yet, so nobody earns this quarter.</p>
           ) : (
             <ul className="payouts">
               {paidOut.map((e) => (
@@ -261,7 +261,7 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
           )}
         </section>
         <section>
-          <h3>The market this round</h3>
+          <h3>The market this quarter</h3>
           {r.prices.length === 0 ? (
             <p className="muted">No company is public yet.</p>
           ) : (
@@ -286,7 +286,7 @@ function Earnings({ spot, state }: { spot: Extract<Spotlight, { kind: 'earnings'
               </tbody>
             </table>
           )}
-          <h3>Tolls this round</h3>
+          <h3>Tolls this quarter</h3>
           {state.turnOrder.every((id) => !r.players[id]?.tollsIn && !r.players[id]?.tollsOut) && <p className="muted">Nobody paid a toll.</p>}
           <ul className="toll-sum">
             {state.turnOrder.map((id) => {

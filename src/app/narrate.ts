@@ -202,12 +202,46 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'deal-declined':
       return [];
     case 'game-over':
-      return [{ text: `${who(e.winner)} wins Exchange!`, big: true }];
+      return [
+        {
+          text:
+            e.reason === 'target'
+              ? `${who(e.winner)} hit the target and wins Exchange!`
+              : e.reason === 'showdown'
+                ? `Two left standing, and ${who(e.winner)} is worth more. ${who(e.winner)} wins Exchange!`
+                : `${who(e.winner)} wins Exchange!`,
+          big: true,
+        },
+      ];
+    case 'landing-bonus': {
+      const where = sq(e.square);
+      const why = e.why === 'own-lot' ? `checked on ${where} and collected ${money(e.amount)} in rent` : e.why === 'site-visit' ? `paid a site visit to ${where} and collected a ${money(e.amount)} bonus from ${co(e.ticker!)}` : `worked the trading desk at ${where} for ${money(e.amount)}`;
+      return [
+        { text: `${who(e.player)} ${why}.` },
+        { text: `${e.why === 'own-lot' ? 'Rent' : e.why === 'site-visit' ? 'Site visit' : 'Trading desk'}: you collected ${money(e.amount)} at ${where}.`, privateTo: e.player, alert: 'gain' },
+      ];
+    }
+    case 'short-opened':
+      return [{ text: `${who(e.player)} is betting against ${co(e.ticker)}: ${e.shares} shares at ${money(e.price)}.`, big: true }];
+    case 'short-closed': {
+      const lines: Line[] = [
+        {
+          text: `${who(e.player)}'s bet against ${co(e.ticker)} ${e.settled ? 'settled' : 'closed'}: ${e.pnl >= 0 ? `up ${money(e.pnl)}` : `down ${money(-e.pnl)}`}.`,
+          big: Math.abs(e.pnl) > 0,
+        },
+      ];
+      lines.push(
+        e.pnl >= 0
+          ? { text: `Your bet against ${co(e.ticker)} paid ${money(e.pnl)}: in at ${money(e.entry)}, out at ${money(e.price)}.`, privateTo: e.player, alert: 'gain' }
+          : { text: `Your bet against ${co(e.ticker)} cost you ${money(-e.pnl)}: in at ${money(e.entry)}, out at ${money(e.price)}.`, privateTo: e.player, alert: 'pay' },
+      );
+      return lines;
+    }
     case 'turn':
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
     case 'round':
-      return [{ text: `Earnings season is over. Round ${e.round} begins.` }];
+      return [{ text: e.earnings ? `Earnings season is over. Round ${e.round} begins.` : `Round ${e.round} begins.` }];
   }
 }

@@ -18,6 +18,7 @@ import {
   lotPrice,
   lotToll,
   moveSentiment,
+  netWorth,
   newCompanyState,
   exchangeIncomeFor,
   launchIpo,
@@ -35,11 +36,11 @@ import { cancelDeal, proposeDeal, respondDeal } from './deals';
 import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
 import { marketDrift, setupVariety } from './variety';
 import { adjustToll, expireLaps, lapActive, noEffects } from './effects';
-import { pay, payCompany } from './money';
+import { owe, pay, payCompany } from './money';
 import { autoCloseVote, resolveVote, startVote } from './votes';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
-import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState, SAVE_VERSION } from './state';
+import { GameError, type Action, type GameEvent, type GameState, type Phase, type PlayerState, type Short, SAVE_VERSION } from './state';
 
 export { BOARD } from './boardInstance';
 export { lotPrice, lotToll, sharePrice, companyToll, stake } from './market';
@@ -204,6 +205,40 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (!isOnExchange(BOARD, player.position)) throw new GameError('Shares are sold on the Exchange');
       if (lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
       sellShares(ctx, player, action.ticker, action.count);
+      break;
+    }
+
+    case 'openShort': {
+      const player = requireTurn(state, action.player, 'end-turn');
+      if (!isOnExchange(BOARD, player.position)) throw new GameError('Bets are placed on the Exchange');
+      if (lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
+      const c = state.companies[action.ticker];
+      if (!c || c.status !== 'active') throw new GameError('That company isn’t trading');
+      requireCount(action.count);
+      const shorts = (state.shorts ??= []);
+      const open = shorts.find((s) => s.player === player.id && s.ticker === action.ticker);
+      const already = open?.shares ?? 0;
+      const max = state.config.shorts?.maxShares ?? 10;
+      if (already + action.count > max) throw new GameError(`You can bet against at most ${max} shares of a company`);
+      const price = sharePrice(state, action.ticker);
+      const needed = Math.round((already + action.count) * price * (state.config.shorts?.collateral ?? 0.5));
+      if (player.cash < needed) throw new GameError(`You need ${dollars(needed)} in cash to cover that bet`);
+      if (open) {
+        open.entry = Math.round(((open.entry * open.shares + price * action.count) / (open.shares + action.count)) * 10) / 10;
+        open.shares += action.count;
+      } else shorts.push({ player: player.id, ticker: action.ticker, shares: action.count, entry: price });
+      moveSentiment(state, action.ticker, -action.count);
+      events.push({ kind: 'short-opened', player: player.id, ticker: action.ticker, shares: action.count, price });
+      break;
+    }
+
+    case 'closeShort': {
+      const player = requireTurn(state, action.player, 'end-turn');
+      if (!isOnExchange(BOARD, player.position)) throw new GameError('Bets are closed on the Exchange');
+      const open = (state.shorts ?? []).find((s) => s.player === player.id && s.ticker === action.ticker);
+      if (!open) throw new GameError('You have no bet against that company');
+      settleShort(ctx, open, false);
+      moveSentiment(state, action.ticker, open.shares);
       break;
     }
 
@@ -413,6 +448,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
   }
 
+  checkEnding(ctx);
   return { state, events };
 }
 
@@ -460,9 +496,18 @@ function land(ctx: Ctx, player: PlayerState) {
   const square = getSquare(BOARD, player.position);
   state.phase = { kind: 'end-turn' };
 
+  if (square.kind === 'zone') {
+    bonus(ctx, player, state.config.landing?.tradingDesk ?? 0, 'trading-desk', square.id);
+    return;
+  }
+
   if (square.kind === 'lot') {
     const lot = state.lots[square.id]!;
-    if (lot.owner === player.id) return;
+    if (lot.owner === player.id) {
+      // Checking on your own property: a little rent from the bank.
+      bonus(ctx, player, Math.round(lotToll(state, square.id) * (state.config.landing?.ownLotRent ?? 0)), 'own-lot', square.id);
+      return;
+    }
 
     // A shareholder on their company's frontier: the CEO gets first call.
     const ticker = frontierCompanyFor(state, square.id, player.id);
@@ -513,6 +558,13 @@ function land(ctx: Ctx, player: PlayerState) {
   if (square.kind === 'special') drawCard(ctx, square.deck, player);
 }
 
+/** A landing reward from the bank. */
+function bonus(ctx: Ctx, player: PlayerState, amount: number, why: 'own-lot' | 'site-visit' | 'trading-desk', square: string, ticker?: Ticker) {
+  if (amount <= 0) return;
+  player.cash += amount;
+  ctx.events.push({ kind: 'landing-bonus', player: player.id, amount, why, square, ...(ticker ? { ticker } : {}) });
+}
+
 /** An open lot nobody's company claimed: the lander may buy it, or it goes to auction. */
 function offerLotToLander(ctx: Ctx, player: PlayerState, lotId: string) {
   const price = lotPrice(ctx.state, lotId);
@@ -535,6 +587,8 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
     const c = state.companies[lot.company];
     if (stake(c, player.id) >= state.config.immunityStake) {
       events.push({ kind: 'immune', player: player.id, ticker: lot.company });
+      // A site visit: a big shareholder on their own company's land collects a bonus.
+      bonus(ctx, player, Math.round(lotToll(state, lotId) * (state.config.landing?.siteVisit ?? 0)), 'site-visit', lotId, lot.company);
       return;
     }
     const amount = adjustToll(state, companyToll(state, lot.company, lotId), lot.company);
@@ -622,13 +676,13 @@ function sellShares(ctx: Ctx, player: PlayerState, ticker: Ticker, count: number
 }
 
 /** End of a round: every active company pays earnings, then prices are recorded for the ticker. */
-function earningsSeason(ctx: Ctx) {
+function earningsSeason(ctx: Ctx, rounds = 1) {
   const { state, events } = ctx;
   const fx = state.effects;
   for (const c of Object.values(state.companies)) {
     if (c.status !== 'active') continue;
     const stage = companyStage(state, c.ticker);
-    let total = state.config.earningsPerLot[stage] * companyLotIds(state, c.ticker).length * fx.earningsMultiplier;
+    let total = state.config.earningsPerLot[stage] * companyLotIds(state, c.ticker).length * fx.earningsMultiplier * rounds;
     if (fx.spotlight === c.ticker) total *= 2;
     total = Math.round(total);
     const paid = payShareholders(ctx, c.ticker, total);
@@ -643,6 +697,41 @@ function earningsSeason(ctx: Ctx) {
   for (const p of Object.values(state.players)) if (p.inHolding) settleDebts(ctx, p);
 }
 
+/** Settles a bet against a company: the holder collects the drop, or pays the rise. */
+function settleShort(ctx: Ctx, short: Short, settled: boolean) {
+  const { state, events } = ctx;
+  const player = state.players[short.player]!;
+  const price = state.companies[short.ticker].status === 'active' ? sharePrice(state, short.ticker) : 0;
+  const pnl = Math.round((short.entry - price) * short.shares);
+  state.shorts = (state.shorts ?? []).filter((s) => s !== short);
+  if (player.out) return;
+  events.push({ kind: 'short-closed', player: player.id, ticker: short.ticker, shares: short.shares, entry: short.entry, price, pnl, settled });
+  if (pnl >= 0) player.cash += pnl;
+  else {
+    const paid = Math.min(player.cash, -pnl);
+    player.cash -= paid;
+    owe(ctx, player, null, -pnl - paid);
+  }
+}
+
+/** Ends the game when the table's chosen ending is met. */
+export function checkEnding(ctx: Ctx) {
+  const { state, events } = ctx;
+  if (state.phase.kind === 'game-over') return;
+  const ending = state.config.ending ?? { mode: 'last', target: 0 };
+  const live = state.turnOrder.filter((id) => !state.players[id]!.out);
+  const richest = () => [...live].sort((a, b) => netWorth(state, b) - netWorth(state, a))[0]!;
+  let winner: string | null = null;
+  if (ending.mode === 'showdown' && live.length <= 2 && live.length > 0) winner = richest();
+  if (ending.mode === 'target') {
+    const reached = live.filter((id) => netWorth(state, id) >= ending.target);
+    if (reached.length) winner = [...reached].sort((a, b) => netWorth(state, b) - netWorth(state, a))[0]!;
+  }
+  if (!winner) return;
+  state.phase = { kind: 'game-over', winner, reason: ending.mode };
+  events.push({ kind: 'game-over', winner, reason: ending.mode });
+}
+
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
   for (const c of Object.values(state.companies)) if (c.status === 'active') c.turnStartPrice = sharePrice(state, c.ticker);
@@ -653,13 +742,18 @@ function advanceTurn(ctx: Ctx) {
     const start = state.current;
     const next = (start + 1) % n;
     if (next <= start) {
-      // Passed the end of the turn order: the round is over.
-      earningsSeason(ctx);
+      // Passed the end of the turn order: the round is over. Every few rounds, earnings season.
+      const every = Math.max(1, state.config.earningsEvery ?? 1);
+      const season = state.round % every === 0;
+      if (season) earningsSeason(ctx, every);
       const moves = marketDrift(state, 'round');
       if (Object.keys(moves).length) events.push({ kind: 'market', size: 'round', moves });
+      if (season) for (const s of [...(state.shorts ?? [])]) settleShort(ctx, s, true);
       for (const c of Object.values(state.companies)) if (c.status === 'active') c.history.push(sharePrice(state, c.ticker));
       state.round += 1;
-      events.push({ kind: 'round', round: state.round });
+      events.push({ kind: 'round', round: state.round, earnings: season });
+      checkEnding(ctx);
+      if (state.phase.kind === 'game-over') return;
     }
     state.current = next;
     expireLaps(state);

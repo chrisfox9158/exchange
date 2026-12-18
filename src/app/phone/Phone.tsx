@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { EXCHANGE_ID, getSquare, isOnExchange } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
-import { companyInfo, exchangeIncomeFor, lotPrice, sharePrice } from '../../engine/market';
+import { companyInfo, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
@@ -54,6 +54,12 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
             {player.name} <span className="me-piece">the {pieceFor(state, me).name}</span>
           </div>
           <div className="me-where">{shown.out ? 'Out of the game' : shown.inHolding ? 'In the holding square' : getSquare(BOARD, shown.position).name}</div>
+          {!shown.out && (
+            <div className="me-worth">
+              Worth {money(netWorth(held.state, me))}
+              {held.state.config.ending?.mode === 'target' && <> of {money(held.state.config.ending.target)} to win</>}
+            </div>
+          )}
         </div>
         <div className="cash">{money(shown.cash)}</div>
       </header>
@@ -207,16 +213,19 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       if (ph.ceo !== me) return <Waiting text={`${name(ph.ceo)}, CEO of ${co(ph.ticker)}, is deciding about ${lot}.`} />;
       if (ph.move === 'buyout') return <BuyoutOffer state={state} me={me} act={act} lotId={ph.lotId} ticker={ph.ticker} />;
       const what = ph.move === 'expand' ? `Expand onto ${lot}?` : `Capture ${lot}?`;
+      const share = state.config.ceoFundingShare ?? 1;
+      const yours = Math.round(ph.price * share);
+      const funding = share < 1 ? ` You pay ${money(yours)}; the company sells new shares at the bank for the rest. You get new shares for what you put in.` : ' You get new shares worth what you pay.';
       const why =
         ph.move === 'expand'
-          ? `${name(ph.lander)} landed on your frontier. Buy it for the company at ${money(ph.price)}. You get new shares worth what you pay.`
-          : `${name(ph.lander)} landed on a rival lot touching your territory. Capturing costs ${money(ph.price)} (3× list), paid to the rival's shareholders. If you pass, ${name(ph.lander)} pays the rival's toll.`;
+          ? `${name(ph.lander)} landed on your frontier. It costs ${money(ph.price)}.${funding}`
+          : `${name(ph.lander)} landed on a rival lot touching your territory. Capturing costs ${money(ph.price)} (3× list), paid to the rival's shareholders.${funding} If you pass, ${name(ph.lander)} pays the rival's toll.`;
       return (
         <Card title={what}>
           <p>{why}</p>
           <div className="row">
-            <button className="primary" disabled={p.cash < ph.price} onClick={() => act({ type: 'companyDecision', player: me, accept: true })}>
-              {ph.move === 'expand' ? 'Buy' : 'Capture'} for {money(ph.price)}
+            <button className="primary" disabled={p.cash < yours} onClick={() => act({ type: 'companyDecision', player: me, accept: true })}>
+              {ph.move === 'expand' ? 'Expand' : 'Capture'}: you pay {money(yours)}
             </button>
             <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
           </div>
@@ -461,18 +470,32 @@ function Trade({ state, me, act }: P) {
   if (tickers.length === 0) return <Card title="Trade shares"><p className="muted">{halted ? 'Trading is halted this round.' : 'No company is public yet.'}</p></Card>;
   return (
     <Card title={onExchange ? 'Trade shares' : 'HQ discount'}>
+      {onExchange && <p className="muted small-print">Betting against a company pays you if its price falls and costs you if it rises. Bets settle at the next earnings season, or cash out here any time.</p>}
       <div className="trade">
         {tickers.map((t) => {
           const c = state.companies[t];
           const price = sharePrice(state, t);
           const buyPrice = !onExchange || state.hqOffer === t ? Math.round(price * (1 - state.config.hqDiscount)) : price;
           const held = c.holdings[me] ?? 0;
+          const short = (state.shorts ?? []).find((s) => s.player === me && s.ticker === t);
+          const maxShort = state.config.shorts?.maxShares ?? 10;
+          const cover = (n: number) => Math.round(((short?.shares ?? 0) + n) * price * (state.config.shorts?.collateral ?? 0.5));
           return (
             <div key={t} className="trade-row" style={{ borderLeftColor: COLOR[t] }}>
               <div>
                 <b>{t}</b> {money(buyPrice)}
                 <small>
                   You hold {held}. Bank has {c.pool}.
+                  {short && (
+                    <>
+                      {' '}
+                      Betting against {short.shares} from {money(short.entry)}:{' '}
+                      <span className={(short.entry - price) * short.shares >= 0 ? 'up' : 'down'}>
+                        {(short.entry - price) * short.shares >= 0 ? 'up' : 'down'} {money(Math.abs((short.entry - price) * short.shares))}
+                      </span>
+                      .
+                    </>
+                  )}
                 </small>
               </div>
               <div className="row">
@@ -488,6 +511,14 @@ function Trade({ state, me, act }: P) {
                     </button>
                   ))}
               </div>
+              {onExchange && (
+                <div className="row short-row">
+                  <button disabled={(short?.shares ?? 0) + 5 > maxShort || p.cash < cover(5)} onClick={() => act({ type: 'openShort', player: me, ticker: t, count: 5 })}>
+                    Bet against 5
+                  </button>
+                  {short && <button onClick={() => act({ type: 'closeShort', player: me, ticker: t })}>Cash out bet</button>}
+                </div>
+              )}
             </div>
           );
         })}

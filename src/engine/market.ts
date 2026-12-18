@@ -275,6 +275,18 @@ export function openingBid(state: GameState, item: AuctionItem): number {
   return Math.max(step, Math.round((worth * state.config.openingBidFraction) / step) * step);
 }
 
+/** What a player is worth: cash, shares at market, private land at list, open bets, less debts. */
+export function netWorth(state: GameState, playerId: string): number {
+  const p = state.players[playerId]!;
+  if (p.out) return 0;
+  let w = p.cash;
+  for (const c of COMPANIES) w += (state.companies[c.ticker].holdings[playerId] ?? 0) * sharePrice(state, c.ticker);
+  for (const [id, l] of Object.entries(state.lots)) if (l.owner === playerId) w += lotPrice(state, id);
+  for (const s of state.shorts ?? []) if (s.player === playerId) w += (s.entry - sharePrice(state, s.ticker)) * s.shares;
+  for (const d of p.debts) w -= d.amount;
+  return Math.round(w);
+}
+
 export function isActivePlayer(p: PlayerState | undefined): p is PlayerState {
   return !!p && !p.out;
 }

@@ -1,4 +1,5 @@
 import { isReadableSave } from '../engine/state';
+import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // The TV device: shows the lobby with a room code and QR code, then hosts the game.
 // Everything is saved after each move, so a refresh (or a crashed tab) picks right back up.
 
@@ -43,6 +44,7 @@ function loadSaved(): Saved {
 export function HostScreen({ onExit }: { onExit: () => void }) {
   const saved = useRef<Saved>(loadSaved());
   const [seats, setSeats] = useState<Seat[]>(saved.current.seats);
+  const [ending, setEnding] = useState<Ending>(DEFAULT_ENDING);
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
   const [status, setStatus] = useState('Opening the room…');
@@ -211,6 +213,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
           ))}
           {seats.length === 0 && <li className="empty">Nobody's here yet.</li>}
         </ol>
+        <EndingPicker value={ending} onChange={setEnding} />
         <button
           className="primary huge"
           disabled={seats.length < 3}
@@ -219,6 +222,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
               seats.map((s) => ({ id: s.id, name: s.name })),
               undefined,
               (s) => persist({ game: { state: s.state, feed: s.feed, round: s.round } }),
+              ending,
             );
             startHost(h);
           }}

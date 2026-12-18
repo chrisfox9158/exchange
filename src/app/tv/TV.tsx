@@ -13,6 +13,7 @@ import { PieceBadge, pieceFor } from '../pieces';
 import { Co, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
 import { useHeld } from '../useHeld';
+import { endingLine } from '../Ending';
 import { Board, tokenSquare } from './Board';
 import { SpotlightView } from './Spotlights';
 
@@ -155,7 +156,10 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       <header className="stage-head">
         <PieceBadge piece={piece} size={64} />
         <div className="stage-who">
-          <div className="stage-round">Round {state.round}</div>
+          <div className="stage-round">
+            Round {state.round}
+            {(state.config.earningsEvery ?? 1) > 1 && ` · Earnings after round ${Math.ceil(state.round / state.config.earningsEvery) * state.config.earningsEvery}`}
+          </div>
           <div className="stage-name">{ph.kind === 'game-over' ? 'Game over' : `${current.name}'s turn`}</div>
         </div>
         {diceForThisTurn && <Dice dice={diceForThisTurn.dice} rolling={now < diceForThisTurn.at + TIMING.diceMs} key={diceForThisTurn.at} />}
@@ -387,6 +391,8 @@ function Spark({ values, color }: { values: number[]; color: string }) {
 
 function Players({ state }: { state: GameState }) {
   return (
+    <section className="standings">
+    <h2 className="side-title">{endingLine(state.config.ending)}</h2>
     <ul className="players">
       {state.turnOrder.map((id, i) => {
         const p = state.players[id]!;
@@ -412,11 +418,19 @@ function Players({ state }: { state: GameState }) {
                   </span>
                 );
               })}
+              {(state.shorts ?? [])
+                .filter((b) => b.player === id)
+                .map((b) => (
+                  <span key={`short-${b.ticker}`} className="stake stake-short" style={{ borderColor: COLOR[b.ticker] }}>
+                    against {b.ticker}
+                  </span>
+                ))}
               {lots === 0 && stakes.length === 0 && !p.out && <span className="stake stake-none">Nothing yet</span>}
             </span>
           </li>
         );
       })}
     </ul>
+    </section>
   );
 }
