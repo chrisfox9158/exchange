@@ -3,10 +3,11 @@
 // Any card that targets "a random company" picks with the game's seeded dice, so every sector has the same odds.
 
 import { EXCHANGE_ID, isOnExchange } from './board';
+import { bankSupply } from './buildings';
 import { BOARD } from './boardInstance';
 import { COMPANIES, SECTOR_NAMES, type Sector, type Ticker } from './companies';
 import { addLap, randomIndex, shuffle } from './effects';
-import { companyInfo, companyLotIds, sectorsOf, sharePrice, startIpo, type Ctx } from './market';
+import { companyInfo, companyLotIds, freeMoneyLeft, sectorsOf, sharePrice, startIpo, type Ctx } from './market';
 import type { GameState, PlayerState } from './state';
 import { startVote } from './votes';
 
@@ -20,6 +21,11 @@ export interface Card {
   /** Text that depends on the game, such as which companies a sector card hits right now. */
   describe?: (state: GameState) => string;
   play: (ctx: Ctx, drawer: PlayerState) => void;
+  /**
+   * Boom cards (free money) only come up early, while the bank is still generous; bust cards only
+   * late, once it has dried up. Cards without an era come up all game.
+   */
+  era?: 'boom' | 'bust';
 }
 
 // --- helpers ------------------------------------------------------------------
@@ -133,10 +139,10 @@ const DAILY: Card[] = [
       play: (ctx) => inSector(ctx.state, sector).forEach((t) => movePrice(ctx, t, -7.5)),
     },
   ]),
-  { id: 'christmas', deck: 'daily', title: 'Christmas Came Early', text: 'Earn 5% of your stock holdings’ value as cash.', play: (ctx, p) => cash(ctx, p, holdingsValue(ctx.state, p) * 0.05, 'Christmas Came Early') },
+  { id: 'christmas', era: 'boom', deck: 'daily', title: 'Christmas Came Early', text: 'Earn 5% of your stock holdings’ value as cash.', play: (ctx, p) => cash(ctx, p, holdingsValue(ctx.state, p) * 0.05, 'Christmas Came Early') },
   { id: 'interest', deck: 'daily', title: 'Interest Payment', text: 'Earn 5% on the cash you hold.', play: (ctx, p) => cash(ctx, p, p.cash * 0.05, 'Interest Payment') },
-  { id: 'windfall', deck: 'daily', title: 'Clerical Windfall', text: 'Collect $50k from the bank.', play: (ctx, p) => cash(ctx, p, 50, 'Clerical Windfall') },
-  { id: 'inheritance', deck: 'daily', title: 'Inheritance', text: 'Collect $150k from the bank.', play: (ctx, p) => cash(ctx, p, 150, 'Inheritance') },
+  { id: 'windfall', era: 'boom', deck: 'daily', title: 'Clerical Windfall', text: 'Collect $50k from the bank.', play: (ctx, p) => cash(ctx, p, 50, 'Clerical Windfall') },
+  { id: 'inheritance', era: 'boom', deck: 'daily', title: 'Inheritance', text: 'Collect $150k from the bank.', play: (ctx, p) => cash(ctx, p, 150, 'Inheritance') },
   {
     id: 'property-tax',
     deck: 'daily',
@@ -189,6 +195,7 @@ const DAILY: Card[] = [
   },
   {
     id: 'ceo-stipend',
+    era: 'boom',
     deck: 'daily',
     title: 'CEO Stipend',
     text: 'Every CEO collects $50k for each company they run.',
@@ -217,6 +224,31 @@ const DAILY: Card[] = [
   },
   { id: 'confidence', deck: 'daily', title: 'Consumer Confidence', text: 'Every company rises 5%.', play: (ctx) => moveAll(ctx, 5) },
   { id: 'slump', deck: 'daily', title: 'Consumer Slump', text: 'Every company falls 5%.', play: (ctx) => moveAll(ctx, -5) },
+  {
+    id: 'building-inspection',
+    era: 'bust',
+    deck: 'daily',
+    title: 'Building Inspection',
+    text: 'Every CEO pays $20k for each office and $100k for each Tower on the land of the companies they run.',
+    play: (ctx) => {
+      for (const t of active(ctx.state)) {
+        const ceo = ctx.state.companies[t].ceo;
+        if (!ceo) continue;
+        let bill = 0;
+        for (const l of Object.values(ctx.state.lots)) if (l.company === t && l.buildings) bill += l.buildings >= 5 ? 100 : 20 * l.buildings;
+        if (bill > 0) cash(ctx, ctx.state.players[ceo]!, -bill, 'Building Inspection');
+      }
+    },
+  },
+  { id: 'credit-crunch', era: 'bust', deck: 'daily', title: 'Credit Crunch', text: 'Pay 10% of the cash you hold.', play: (ctx, p) => cash(ctx, p, -p.cash * 0.1, 'Credit Crunch') },
+  {
+    id: 'margin-squeeze',
+    era: 'bust',
+    deck: 'daily',
+    title: 'Margin Squeeze',
+    text: 'Pay $30k for each company you hold shares in.',
+    play: (ctx, p) => cash(ctx, p, -30 * active(ctx.state).filter((t) => (ctx.state.companies[t].holdings[p.id] ?? 0) > 0).length, 'Margin Squeeze'),
+  },
 ];
 
 // --- Newsflash! ---------------------------------------------------------------
@@ -224,6 +256,21 @@ const DAILY: Card[] = [
 const NEWSFLASH: Card[] = [
   { id: 'crash', deck: 'newsflash', title: 'Market Crash', text: 'Every company falls 15%.', play: (ctx) => moveAll(ctx, -15) },
   { id: 'bull', deck: 'newsflash', title: 'Bull Run', text: 'Every company rises 15%.', play: (ctx) => moveAll(ctx, 15) },
+  {
+    id: 'wrecking-ball',
+    era: 'bust',
+    deck: 'newsflash',
+    title: 'Wrecking Ball',
+    text: 'The tallest building on the board loses a level. A Tower drops back to four offices.',
+    play: (ctx) => {
+      let best: string | null = null;
+      for (const [id, l] of Object.entries(ctx.state.lots)) if ((l.buildings ?? 0) > (best ? ctx.state.lots[best]!.buildings ?? 0 : 0)) best = id;
+      if (!best) return;
+      const lot = ctx.state.lots[best]!;
+      // A Tower comes down to four offices, or as many as the bank still has.
+      lot.buildings = lot.buildings! >= 5 ? Math.min(4, bankSupply(ctx.state).offices) : lot.buildings! - 1;
+    },
+  },
   {
     id: 'black-swan',
     deck: 'newsflash',
@@ -338,13 +385,34 @@ const NEWSFLASH: Card[] = [
 
 export const CARDS: ReadonlyMap<string, Card> = new Map([...DAILY, ...NEWSFLASH].map((c) => [c.id, c]));
 
-export function freshDeck(state: GameState, deck: DeckName): string[] {
-  return shuffle(state, (deck === 'daily' ? DAILY : NEWSFLASH).map((c) => c.id));
+/** Which era the game is in: boom while the free money flows, bust once it's mostly gone. */
+export function eraOf(state: GameState): 'boom' | 'mid' | 'bust' {
+  const left = freeMoneyLeft(state);
+  return left >= 1 ? 'boom' : left > 0.5 ? 'mid' : 'bust';
 }
 
+function inEra(state: GameState, card: Card): boolean {
+  if (!card.era) return true;
+  const era = eraOf(state);
+  return card.era === 'boom' ? era !== 'bust' : era === 'bust';
+}
+
+export function freshDeck(state: GameState, deck: DeckName): string[] {
+  return shuffle(
+    state,
+    (deck === 'daily' ? DAILY : NEWSFLASH).filter((c) => inEra(state, c)).map((c) => c.id),
+  );
+}
+
+/** The top card that fits the era. Cards from another era are set aside as the deck is dealt. */
 function peekTop(ctx: Ctx, deck: DeckName): Card {
-  if (ctx.state.decks[deck].length === 0) ctx.state.decks[deck] = freshDeck(ctx.state, deck);
-  return CARDS.get(ctx.state.decks[deck][0]!)!;
+  const d = ctx.state.decks;
+  for (;;) {
+    if (d[deck].length === 0) d[deck] = freshDeck(ctx.state, deck);
+    const card = CARDS.get(d[deck][0]!);
+    if (card && inEra(ctx.state, card)) return card;
+    d[deck].shift();
+  }
 }
 
 /** Draws and plays the top card of a deck. A deck that runs out is reshuffled. */

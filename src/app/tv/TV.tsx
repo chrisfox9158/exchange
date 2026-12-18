@@ -2,6 +2,7 @@
 // what they're deciding, the outcome of the last move, the market, and what everyone owns.
 // Big moments (cards, IPOs, earnings season) take over the board area for a while.
 
+import { bankSupply } from '../../engine/buildings';
 import { useEffect, useState } from 'react';
 import { getSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
@@ -65,6 +66,7 @@ export function TV({ snap, joinPanel, onSkip }: { snap: HostSnapshot; joinPanel?
       <aside className="tv-side">
         <Stage snap={snap} now={now} />
         <Ticker state={shownState} />
+        <Supply state={shownState} />
         <Players state={shownState} />
         {joinPanel}
       </aside>
@@ -372,6 +374,28 @@ function Ticker({ state }: { state: GameState }) {
           ))}
         </p>
       )}
+    </section>
+  );
+}
+
+/** What the bank has left to build with. */
+function Supply({ state }: { state: GameState }) {
+  const { offices, towers } = bankSupply(state);
+  return (
+    <section className="supply" aria-label="Buildings left in the bank">
+      <span className="supply-title">The bank</span>
+      <span className={offices <= 8 ? 'supply-item low' : 'supply-item'}>
+        <svg viewBox="0 0 14 18" aria-hidden="true">
+          <rect x={2} y={4} width={10} height={13} rx={1.5} fill="var(--paper)" />
+        </svg>
+        <b>{Math.max(0, offices)}</b> {offices === 1 ? 'office' : 'offices'}
+      </span>
+      <span className={towers <= 3 ? 'supply-item low' : 'supply-item'}>
+        <svg viewBox="0 0 14 18" aria-hidden="true">
+          <rect x={3} y={2} width={8} height={16} rx={1} fill="var(--gold)" />
+        </svg>
+        <b>{Math.max(0, towers)}</b> {towers === 1 ? 'Tower' : 'Towers'}
+      </span>
     </section>
   );
 }

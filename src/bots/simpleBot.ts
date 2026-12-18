@@ -5,6 +5,7 @@
 import { isOnExchange } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { COMPANIES } from '../engine/companies';
+import { buildableLots } from '../engine/buildings';
 import { currentPlayer, minBid } from '../engine/game';
 import { lotPrice, sharePrice } from '../engine/market';
 import type { Action, GameState } from '../engine/state';
@@ -14,9 +15,11 @@ export interface BotOptions {
   cushion: number;
   /** Highest bid as a multiple of list price. */
   bidCeiling: number;
+  /** A CEO builds when it would still have this much cash left. Unset: never builds. */
+  buildReserve?: number;
 }
 
-export const DEFAULT_BOT: BotOptions = { cushion: 250, bidCeiling: 1.1 };
+export const DEFAULT_BOT: BotOptions = { cushion: 250, bidCeiling: 1.1, buildReserve: 500 };
 
 /** The next action the game is waiting on, played the bot's way. Returns null if nobody needs to act. */
 export function botAction(state: GameState, rand: () => number, opts: BotOptions = DEFAULT_BOT): Action | null {
@@ -74,6 +77,11 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       // Keep stakes alive when offered.
       const rights = state.rights.find((r) => r.holder === me.id && me.cash - r.shares * r.price >= opts.cushion);
       if (rights) return { type: 'acceptRights', player: me.id, offerId: rights.id };
+      // A CEO with spare cash builds up a whole street, cheapest level first.
+      if (opts.buildReserve !== undefined) {
+        const spot = buildableLots(state, me.id).sort((x, y) => x.cost - y.cost)[0];
+        if (spot && me.cash - spot.cost >= opts.buildReserve) return { type: 'build', player: me.id, lotId: spot.lotId };
+      }
       // Now and then, bet against a company it has no stake in, or cash out a bet.
       if (isOnExchange(BOARD, me.position)) {
         const mine = (state.shorts ?? []).find((s) => s.player === me.id);

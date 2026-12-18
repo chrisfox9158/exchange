@@ -69,6 +69,20 @@ export interface Config {
   ceoFundingShare: number;
 
   ending: { mode: EndingMode; target: number };
+  /** Build-ups on whole streets of company land. */
+  build: {
+    /** Each level costs this fraction of the lot's list price. */
+    costFraction: number;
+    /** Toll multiple by level: bare, 1–4 offices, Tower. */
+    tollMultiplier: number[];
+    /** The bank's fixed supply. */
+    offices: number;
+    towers: number;
+    /** A building adds this multiple of its cost to the company's value. */
+    valueFactor: number;
+  };
+  /** The free money (Exchange stipend, landing rewards) runs full until the first round and is gone by the second. */
+  freeMoneyFade: [number, number];
   /** Earnings season comes every this many rounds, paying for all of them at once. */
   earningsEvery: number;
   /** Rewards for landing where you'd otherwise do nothing. */
@@ -136,6 +150,8 @@ export const DEFAULT_CONFIG: Config = {
   buyoutMultiple: 3,
   ceoFundingShare: 0.5,
   ending: { mode: 'last', target: 5000 },
+  build: { costFraction: 0.5, tollMultiplier: [1, 2, 4, 7, 10, 14], offices: 48, towers: 16, valueFactor: 2 },
+  freeMoneyFade: [10, 18],
   earningsEvery: 3,
   landing: { ownLotRent: 0.5, siteVisit: 1, tradingDesk: 20 },
   shorts: { maxShares: 10, collateral: 0.5 },

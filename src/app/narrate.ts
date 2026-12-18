@@ -241,6 +241,13 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
+    case 'built': {
+      const what = e.level >= 5 ? 'a Tower' : e.level === 1 ? 'an office' : `office ${e.level}`;
+      return [
+        { text: `${who(e.player)} built ${what} on ${sq(e.lotId)} for ${co(e.ticker)}.`, big: true },
+        { text: `You built ${what} on ${sq(e.lotId)} for ${money(e.cost)} and got ${e.shares} new ${co(e.ticker)} shares.`, privateTo: e.player, alert: 'info' },
+      ];
+    }
     case 'round':
       return [{ text: e.earnings ? `Earnings season is over. Round ${e.round} begins.` : `Round ${e.round} begins.` }];
   }

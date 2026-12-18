@@ -823,8 +823,13 @@ select {
   border-radius: 12px;
 }
 
+.players li {
+  background: color-mix(in srgb, var(--table-2) 45%, transparent);
+}
+
 .players li.now {
   background: var(--table-2);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent);
 }
 
 .players li.out {
@@ -2835,4 +2840,93 @@ select {
   margin: -0.4rem 0 0;
   color: var(--mint-dim);
   font-size: 0.9rem;
+}
+
+/* Build-ups on the board */
+.building {
+  stroke: #10241c;
+  stroke-width: 1.2;
+}
+
+.building-windows {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.tower-mast {
+  stroke: #10241c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* The bank's building supply, under the market */
+.supply {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--table-2) 45%, transparent);
+  font-size: 0.95rem;
+}
+
+.supply-title {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+.supply-item {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--mint-text);
+}
+
+.supply-item b {
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.supply-item svg {
+  width: 14px;
+  height: 18px;
+}
+
+.supply-item.low b {
+  color: var(--red, #f08b7a);
+}
+
+/* Phone: the Build card */
+.build-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.45rem 0;
+  border-top: 1px solid #e1e9dd;
+}
+
+.build-lot {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.build-row button {
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+  padding: 0.45rem 0.7rem;
+  min-height: 0;
+  font-size: 0.9rem;
+}
+
+.build-row button small {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.build-why {
+  max-width: 9rem;
+  text-align: right;
 }

@@ -1,6 +1,7 @@
 import { FIXED } from './fixed';
 import { describe, expect, it } from 'vitest';
-import { CARDS } from '../src/engine/cards';
+import { CARDS, freshDeck } from '../src/engine/cards';
+import { DEFAULT_CONFIG } from '../src/engine/config';
 import type { Ticker } from '../src/engine/companies';
 import { apply, createGame, currentPlayer, sharePrice } from '../src/engine/game';
 import type { Action, GameState } from '../src/engine/state';
@@ -33,10 +34,20 @@ function drawSpecific(s: GameState, cardId: string): { state: GameState; events:
 }
 
 describe('cards', () => {
-  it('has 30 Daily Report cards and 18 Newsflash! cards', () => {
+  it('has 33 Daily Report cards and 19 Newsflash! cards', () => {
     const all = [...CARDS.values()];
-    expect(all.filter((c) => c.deck === 'daily')).toHaveLength(30);
-    expect(all.filter((c) => c.deck === 'newsflash')).toHaveLength(18);
+    expect(all.filter((c) => c.deck === 'daily')).toHaveLength(33);
+    expect(all.filter((c) => c.deck === 'newsflash')).toHaveLength(19);
+  });
+
+  it('deals boom cards early and bust cards late', () => {
+    const s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 1, DEFAULT_CONFIG);
+    const early = freshDeck(s, 'daily');
+    expect(early).toContain('inheritance');
+    expect(early).not.toContain('building-inspection');
+    const late = freshDeck({ ...s, round: 20 }, 'daily');
+    expect(late).not.toContain('inheritance');
+    expect(late).toContain('building-inspection');
   });
 
   it('deals a sector move from The Daily Report', () => {

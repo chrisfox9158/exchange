@@ -2,6 +2,7 @@
 
 import { getSquare, lotsInDistrict, lotsOnBlock, type LotSquare } from './board';
 import { COMPANIES, type Company, type Sector, type Ticker } from './companies';
+import { buildingsValue, buildMultiplier } from './buildings';
 import { lotListPrice, type Stage } from './config';
 import { BOARD } from './boardInstance';
 import type { AuctionItem, CompanyState, GameEvent, GameState, PlayerState } from './state';
@@ -78,7 +79,7 @@ export function stake(c: CompanyState, playerId: string): number {
 /** What the whole company is worth before market mood: its base value plus its land. */
 export function companyValue(state: GameState, ticker: Ticker): number {
   const base = state.companies[ticker].baseValue ?? state.config.baseValuation[companyInfo(ticker).tier];
-  return base + companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0);
+  return base + companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0) + buildingsValue(state, ticker);
 }
 
 export function sharePrice(state: GameState, ticker: Ticker): number {
@@ -107,7 +108,8 @@ export function companyToll(state: GameState, ticker: Ticker, lotId: string): nu
   const lot = getSquare(BOARD, lotId) as LotSquare;
   const m = state.config.stageTollMultiplier;
   const mult = c.conglomerate ? m.conglomerate : lotsOnBlock(BOARD, lot.block).length === 6 && ownsBlock(state, ticker, lot.block) ? m.corporation : m.startup;
-  return Math.round(lotToll(state, lotId) * mult * sizeFactor(state, ticker));
+  // Buildings stack on top of size: one office doubles a small company's toll, a Tower makes it ×14.
+  return Math.round(lotToll(state, lotId) * mult * (sizeFactor(state, ticker) + buildMultiplier(state, lotId) - 1));
 }
 
 /** Bigger companies charge more everywhere. */
@@ -254,13 +256,22 @@ export function launchIpo(ctx: Ctx, ticker: Ticker, joined: string[]) {
   } else state.phase = { kind: 'end-turn' };
 }
 
-/** What landing on or passing the Exchange pays this round: more early on, tapering off. */
+/** What landing on or passing the Exchange pays this round: more early on, tapering off, then gone. */
 export function exchangeIncomeFor(state: GameState): number {
   const { exchangeIncome: late, exchangeIncomeEarly: early, exchangeTaper: [a, b] } = state.config;
-  if (early === undefined || state.round <= a) return early ?? late;
-  if (state.round >= b) return late;
-  const t = (state.round - a) / (b - a);
-  return Math.round((early + (late - early) * t) / 5) * 5;
+  let base: number;
+  if (early === undefined || state.round <= a) base = early ?? late;
+  else if (state.round >= b) base = late;
+  else base = early + ((late - early) * (state.round - a)) / (b - a);
+  return Math.round((base * freeMoneyLeft(state)) / 5) * 5;
+}
+
+/** How much of the free money is still flowing: 1 early on, falling to 0 late in the game. */
+export function freeMoneyLeft(state: GameState): number {
+  const [from, to] = state.config.freeMoneyFade ?? [Infinity, Infinity];
+  if (state.round <= from) return 1;
+  if (state.round >= to) return 0;
+  return 1 - (state.round - from) / (to - from);
 }
 
 /** Founder or join shares a lot is worth to a company: its price in shares, at least one. */

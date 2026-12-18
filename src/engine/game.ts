@@ -3,6 +3,7 @@
 // touches the network or the screen, so the host, the tests and the balance bots all run
 // the exact same rules.
 
+import { build } from './buildings';
 import { EXCHANGE_ID, getSquare, isOnExchange } from './board';
 import { BOARD } from './boardInstance';
 import { COMPANIES, type Ticker } from './companies';
@@ -21,6 +22,7 @@ import {
   netWorth,
   newCompanyState,
   exchangeIncomeFor,
+  freeMoneyLeft,
   launchIpo,
   sharesForLot,
   openingBid,
@@ -241,6 +243,14 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (!open) throw new GameError('You have no bet against that company');
       settleShort(ctx, open, false);
       moveSentiment(state, action.ticker, open.shares);
+      break;
+    }
+
+    case 'build': {
+      const player = requirePlayer(state, action.player);
+      if (currentPlayer(state).id !== player.id) throw new GameError('You can only build on your turn');
+      if (state.phase.kind !== 'roll' && state.phase.kind !== 'end-turn') throw new GameError('You can’t build right now');
+      build(ctx, player.id, action.lotId);
       break;
     }
 
@@ -561,7 +571,9 @@ function land(ctx: Ctx, player: PlayerState) {
 }
 
 /** A landing reward from the bank. */
-function bonus(ctx: Ctx, player: PlayerState, amount: number, why: 'own-lot' | 'site-visit' | 'trading-desk', square: string, ticker?: Ticker) {
+function bonus(ctx: Ctx, player: PlayerState, full: number, why: 'own-lot' | 'site-visit' | 'trading-desk', square: string, ticker?: Ticker) {
+  // Landing rewards fade out with the rest of the free money.
+  const amount = Math.round(full * freeMoneyLeft(ctx.state));
   if (amount <= 0) return;
   player.cash += amount;
   ctx.events.push({ kind: 'landing-bonus', player: player.id, amount, why, square, ...(ticker ? { ticker } : {}) });

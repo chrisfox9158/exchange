@@ -35,6 +35,8 @@ export interface LotState {
   company: Ticker | null;
   /** This game's list price (each game varies a little). Older saves fall back to the config. */
   price?: number;
+  /** Build-ups on company land: 1–4 offices, 5 a Tower. */
+  buildings?: number;
 }
 
 export interface CompanyState {
@@ -218,7 +220,9 @@ export type Action =
   | { type: 'cancelDeal'; player: string; dealId: string }
   | { type: 'endTurn'; player: string }
   | { type: 'openShort'; player: string; ticker: Ticker; count: number }
-  | { type: 'closeShort'; player: string; ticker: Ticker };
+  | { type: 'closeShort'; player: string; ticker: Ticker }
+  /** The CEO adds one level (an office, or a Tower in place of four) to a company lot. */
+  | { type: 'build'; player: string; lotId: string };
 
 /** What happened, for the TV to narrate and the phones to react to. */
 export type GameEvent =
@@ -273,6 +277,7 @@ export type GameEvent =
   | { kind: 'short-opened'; player: string; ticker: Ticker; shares: number; price: number }
   | { kind: 'short-closed'; player: string; ticker: Ticker; shares: number; entry: number; price: number; pnl: number; settled: boolean }
   | { kind: 'turn'; player: string }
+  | { kind: 'built'; player: string; ticker: Ticker; lotId: string; level: number; cost: number; shares: number }
   /** Doubles: the same player rolls again (no limit). */
   | { kind: 'doubles'; player: string }
   /** The market moved on its own: each turn a little, at earnings season a bit more. Percent by company. */

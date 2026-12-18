@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { EXCHANGE_ID, getSquare, isOnExchange } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
-import { companyInfo, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
+import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
+import { bankSupply, buildCost, cantBuild, levelOf, setOf } from '../../engine/buildings';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
@@ -91,6 +92,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
           <Rights state={state} me={me} act={act} />
           <DealsInbox state={state} me={me} act={act} />
           <Trade state={state} me={me} act={act} />
+          <BuildCard state={state} me={me} act={act} />
           <TurnTools state={state} me={me} act={act} />
           <DealMaker state={state} me={me} act={act} />
           <Holdings state={state} me={me} />
@@ -522,6 +524,70 @@ function Trade({ state, me, act }: P) {
             </div>
           );
         })}
+      </div>
+    </Card>
+  );
+}
+
+/** For a CEO on their turn: whole streets their companies own, and a button per lot that can go up a level. */
+function BuildCard({ state, me, act }: P) {
+  const myTurn = state.turnOrder[state.current] === me && (state.phase.kind === 'roll' || state.phase.kind === 'end-turn');
+  const p = state.players[me]!;
+  if (!myTurn || p.inHolding) return null;
+  const run = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && state.companies[t].ceo === me);
+  // Every whole street a company I run owns, once each.
+  const streets: { ticker: Ticker; lots: string[] }[] = [];
+  const seen = new Set<string>();
+  for (const t of run)
+    for (const [id, l] of Object.entries(state.lots)) {
+      if (l.company !== t) continue;
+      const set = setOf(id);
+      if (seen.has(set[0]!) || !set.every((x) => state.lots[x]!.company === t)) continue;
+      seen.add(set[0]!);
+      streets.push({ ticker: t, lots: set });
+    }
+  if (streets.length === 0) return null;
+  const bank = bankSupply(state);
+  return (
+    <Card title="Build">
+      <p className="muted">
+        You pay, and get new shares at today's price. The bank has {bank.offices} offices and {bank.towers} Towers left.
+      </p>
+      <div className="board-list">
+        {streets.map(({ ticker, lots }) => (
+          <div key={lots[0]} className="board-co" style={{ borderLeftColor: COLOR[ticker] }}>
+            <div className="board-co-head">
+              <Co t={ticker} on="light" full />
+            </div>
+            {lots.map((id) => {
+              const level = levelOf(state, id);
+              const why = cantBuild(state, ticker, id);
+              const cost = buildCost(state, id);
+              const price = Math.max(1, sharePrice(state, ticker));
+              const next = { ...state, lots: { ...state.lots, [id]: { ...state.lots[id]!, buildings: level + 1 } } };
+              const label = level >= 4 ? 'Build a Tower' : 'Build an office';
+              return (
+                <div key={id} className="build-row">
+                  <div className="build-lot">
+                    <b>{getSquare(BOARD, id).name}</b>
+                    <span className="board-note">
+                      {level === 0 ? 'Bare' : level >= 5 ? 'Tower' : `${level} ${level === 1 ? 'office' : 'offices'}`}, toll {money(companyToll(state, ticker, id))}
+                      {why === null && <> → {money(companyToll(next, ticker, id))}</>}
+                    </span>
+                  </div>
+                  {why === null ? (
+                    <button className="primary" disabled={p.cash < cost} onClick={() => act({ type: 'build', player: me, lotId: id })}>
+                      {label}, {money(cost)}
+                      <small>+{Math.max(1, Math.round(cost / price))} shares</small>
+                    </button>
+                  ) : (
+                    level < 5 && <span className="board-note build-why">{why}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </Card>
   );
