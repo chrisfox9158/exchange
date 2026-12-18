@@ -2849,6 +2849,20 @@ select {
   stroke-linejoin: round;
 }
 
+.street-tag {
+  fill: #fbfaf4;
+  stroke-width: 1.4;
+}
+
+.street-tag-text {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 11px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  letter-spacing: 0.02em;
+}
+
 .street-line {
   stroke-width: 3;
   stroke-linecap: round;

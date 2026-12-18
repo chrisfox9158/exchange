@@ -223,7 +223,23 @@ function StreetLines() {
         const x2 = dx === 0 ? Math.max(...xs) + pad : xs[0]! - dx * off;
         const y1 = dy === 0 ? Math.min(...ys) - pad : ys[0]! - dy * off;
         const y2 = dy === 0 ? Math.max(...ys) + pad : ys[0]! - dy * off;
-        return <line key={lots[0]!.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={COLOR[lots[0]!.district]} className="street-line" />;
+        // A price tag on the line: $ for a cheap street up to $$$$ for the prize one.
+        const v = lots[0]!.streetValue;
+        const tag = v >= 1.5 ? '$$$$' : v >= 1.15 ? '$$$' : v >= 1 ? '$$' : '$';
+        const w = 8 + tag.length * 6.2;
+        // On a side street the tag hangs off the line, away from the lots, so it never covers one.
+        const mx = (x1 + x2) / 2 - (dy === 0 ? dx * (w / 2 - 1.5) : 0);
+        const my = (y1 + y2) / 2;
+        const color = COLOR[lots[0]!.district];
+        return (
+          <g key={lots[0]!.id}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} className="street-line" />
+            <rect x={mx - w / 2} y={my - 7} width={w} height={14} rx={7} stroke={color} className="street-tag" />
+            <text x={mx} y={my} fill={color} className="street-tag-text">
+              {tag}
+            </text>
+          </g>
+        );
       })}
     </g>
   );
