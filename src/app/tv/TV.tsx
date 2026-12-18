@@ -358,9 +358,10 @@ function Ticker({ state }: { state: GameState }) {
           <tr>
             <th />
             <th className="price">Price</th>
+            <th className="value">Value</th>
             <th className="chg">Past round</th>
             <th />
-            <th />
+            <th className="note">Lots</th>
           </tr>
         </thead>
         <tbody>
@@ -374,11 +375,12 @@ function Ticker({ state }: { state: GameState }) {
                   <Co t={c.ticker} on="light" />
                 </td>
                 <td className="price">{money(price)}</td>
+                <td className="value">{money(price * co.totalShares)}</td>
                 <td className={`chg ${dir}`}>{dir === 'flat' ? 'Steady' : `${dir === 'up' ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`}</td>
                 <td>
                   <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
                 </td>
-                <td className="note">{companyLotIds(state, c.ticker).length} {companyLotIds(state, c.ticker).length === 1 ? "lot" : "lots"}</td>
+                <td className="note lots">{companyLotIds(state, c.ticker).length}</td>
               </tr>
             );
           })}

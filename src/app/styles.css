@@ -2510,6 +2510,17 @@ select {
   color: var(--ink);
 }
 
+.market .ticker .lots {
+  text-align: right;
+}
+
+.market .ticker .value {
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .market .ticker .chg {
   color: var(--ink-soft);
 }
@@ -3158,4 +3169,8 @@ details.how[open] summary {
   border-radius: 10px;
   font: inherit;
   font-size: 0.9rem;
+}
+
+.market .spark {
+  width: 64px;
 }
