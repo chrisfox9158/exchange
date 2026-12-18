@@ -334,7 +334,7 @@ function Ticker({ state }: { state: GameState }) {
   if (live.length === 0)
     return (
       <section className="market market-empty">
-        <h2 className="side-title">The Market</h2>
+        <h2 className="market-title">The Market</h2>
         <p>No companies are public yet.</p>
       </section>
     );
@@ -382,12 +382,12 @@ function Ticker({ state }: { state: GameState }) {
 function Supply({ state }: { state: GameState }) {
   const { offices, towers } = bankSupply(state);
   return (
-    <section aria-label="Buildings left in the bank">
-      <h2 className="side-title">The Bank</h2>
+    <section className="bank" aria-label="Buildings left in the bank">
+      <h2 className="market-title">The Bank</h2>
       <div className="supply">
         <span className={offices <= 8 ? 'supply-item low' : 'supply-item'}>
           <svg viewBox="0 0 14 18" aria-hidden="true">
-            <rect x={2} y={2.5} width={10} height={13} rx={1.5} fill="var(--paper)" />
+            <rect x={2} y={2.5} width={10} height={13} rx={1.5} fill="var(--ink-soft)" />
           </svg>
           <b>{Math.max(0, offices)}</b> {offices === 1 ? 'Office' : 'Offices'}
         </span>

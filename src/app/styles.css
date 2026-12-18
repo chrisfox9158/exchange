@@ -2435,7 +2435,7 @@ select {
 
 /* The market panel: a paper ticker board so the company colors read */
 
-.market:not(.market-empty) {
+.market {
   background: var(--paper);
   color: var(--ink);
   border-radius: 14px;
@@ -2496,7 +2496,7 @@ select {
 
 .market-empty p {
   margin: 0;
-  color: var(--mint-text);
+  color: var(--ink-soft);
 }
 
 .co-full .co-ticker {
@@ -2867,31 +2867,30 @@ select {
   stroke-linecap: round;
 }
 
-/* The bank's building supply, under the market */
+/* The bank's building supply, under the market: a paper box like the market's */
+.bank {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 0.7rem 0.9rem 0.65rem;
+}
+
 .supply {
   display: flex;
   gap: 1.4rem;
   align-items: center;
-  padding: 0.45rem 0.7rem;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--table-2) 45%, transparent);
   font-size: 0.95rem;
-}
-
-.supply-title {
-  font-weight: 700;
-  margin-right: auto;
 }
 
 .supply-item {
   display: inline-flex;
   gap: 0.35rem;
   align-items: center;
-  color: var(--mint-text);
+  color: var(--ink-soft);
 }
 
 .supply-item b {
-  color: var(--paper);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2902,7 +2901,7 @@ select {
 }
 
 .supply-item.low b {
-  color: var(--red, #f08b7a);
+  color: #c0392b;
 }
 
 /* Phone: the Build card */
