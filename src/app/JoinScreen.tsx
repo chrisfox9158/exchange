@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HostSnapshot } from './host';
 import { normalizeCode, PhoneNet, type ToPhone } from './net';
-import { PieceBadge, PIECES } from './pieces';
+import { PieceBadge, pieceById, PIECES } from './pieces';
 import { Phone } from './phone/Phone';
 
 const NAME_KEY = 'exchange.name';
@@ -59,7 +59,7 @@ export function JoinScreen({ initialCode, onExit }: { initialCode: string; onExi
 function Connected({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
   const [status, setStatus] = useState<'connecting' | 'connected' | 'lost' | 'no-room'>('connecting');
   const [me, setMe] = useState<string | null>(null);
-  const [lobby, setLobby] = useState<string[] | null>(null);
+  const [lobby, setLobby] = useState<{ id: string; name: string; piece: string }[] | null>(null);
   const [snap, setSnap] = useState<HostSnapshot | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const netRef = useRef<PhoneNet | null>(null);
@@ -69,7 +69,7 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
       onStatus: setStatus,
       onMessage: (m: ToPhone) => {
         if (m.t === 'welcome') setMe(m.playerId);
-        if (m.t === 'lobby') setLobby(m.names);
+        if (m.t === 'lobby') setLobby(m.seats ?? m.names.map((n, i) => ({ id: String(i), name: n, piece: PIECES[i % PIECES.length]!.id })));
         if (m.t === 'snap') setSnap(m.snap);
         if (m.t === 'refused') setRefused(m.reason);
       },
@@ -104,12 +104,35 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
       {banner ? <p className="wait">{banner}</p> : <p className="lead">You're in, {name}.</p>}
       {lobby && (
         <>
+          <section className="pick">
+            <h2 className="pick-title">Pick your piece</h2>
+            <div className="pick-grid">
+              {PIECES.map((p) => {
+                const holder = lobby.find((s) => s.piece === p.id);
+                const mine = holder?.id === me;
+                const taken = !!holder && !mine;
+                return (
+                  <button
+                    key={p.id}
+                    className={mine ? 'pick-piece mine' : taken ? 'pick-piece taken' : 'pick-piece'}
+                    aria-pressed={mine}
+                    disabled={taken}
+                    onClick={() => netRef.current?.pick(p.id)}
+                  >
+                    <PieceBadge piece={p} size={46} />
+                    <span className="pick-name">{p.name}</span>
+                    <small>{mine ? 'Yours' : taken ? holder!.name : 'Free'}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
           <p>Waiting for the host to start. Players so far:</p>
           <ul className="lobby-names">
-            {lobby.map((n, i) => (
-              <li key={n}>
-                <PieceBadge piece={PIECES[i % PIECES.length]!} size={34} />
-                {n} <span className="muted-light">the {PIECES[i % PIECES.length]!.name}</span>
+            {lobby.map((s) => (
+              <li key={s.id}>
+                <PieceBadge piece={pieceById(s.piece)} size={34} />
+                {s.name} <span className="muted-light">the {pieceById(s.piece).name}</span>
               </li>
             ))}
           </ul>

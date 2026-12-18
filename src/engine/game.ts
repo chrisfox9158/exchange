@@ -48,6 +48,7 @@ export { lotPrice, lotToll, sharePrice, companyToll, stake } from './market';
 export interface NewPlayer {
   id: string;
   name: string;
+  piece?: string;
 }
 
 export function createGame(players: NewPlayer[], seed: number, config: Config = DEFAULT_CONFIG): GameState {
@@ -72,6 +73,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
       debts: [],
       inHolding: false,
       out: false,
+      ...(p.piece ? { piece: p.piece } : {}),
     };
   }
 

@@ -24,6 +24,8 @@ export interface PlayerState {
   inHolding: boolean;
   /** Knocked out. */
   out: boolean;
+  /** The piece they picked in the lobby (an id like 'bull'); falls back to seat order. */
+  piece?: string;
 }
 
 export interface LotState {

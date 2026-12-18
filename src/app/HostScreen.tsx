@@ -9,13 +9,15 @@ import type { GameState } from '../engine/state';
 import { Host, noShow, phoneView, tvView, type HostSnapshot, type RoundLog } from './host';
 import type { FeedLine } from './narrate';
 import { HostNet, joinUrl, newRoomCode, type ToPhone } from './net';
-import { PieceBadge, PIECES } from './pieces';
+import { firstFreePiece, PieceBadge, pieceById, PIECES } from './pieces';
 import { TV } from './tv/TV';
 
 interface Seat {
   id: string;
   name: string;
   token: string;
+  /** The piece they picked; unique in the room. */
+  piece?: string;
 }
 
 interface Saved {
@@ -25,6 +27,11 @@ interface Saved {
 }
 
 const KEY = 'exchange.host.v1';
+
+/** What every phone in the lobby sees: who's in and which piece each has. */
+function lobbyMessage(seats: Seat[]): ToPhone {
+  return { t: 'lobby', names: seats.map((s) => s.name), seats: seats.map((s, i) => ({ id: s.id, name: s.name, piece: s.piece ?? PIECES[i]!.id })) };
+}
 
 function loadSaved(): Saved {
   try {
@@ -88,7 +95,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
         const taken = new Set(seatsRef.current.map((s) => s.name.toLowerCase()));
         let unique = clean;
         for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${clean} ${n}`;
-        const seat = { id: `p${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, name: unique, token };
+        const seat = { id: `p${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, name: unique, token, piece: firstFreePiece(seatsRef.current.map((s) => s.piece)) };
         const next = [...seatsRef.current, seat];
         seatsRef.current = next;
         setSeats(next);
@@ -99,7 +106,16 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
       onSeated: (playerId) => {
         const h = hostRef.current;
         if (h) net.sendTo(playerId, { t: 'snap', snap: phoneView(h.current, playerId) });
-        else net.sendTo(playerId, { t: 'lobby', names: seatsRef.current.map((s) => s.name) });
+        else net.sendTo(playerId, lobbyMessage(seatsRef.current));
+      },
+      onPick: (playerId, piece) => {
+        // First come, first served: a piece someone else holds can't be taken.
+        if (hostRef.current || !PIECES.some((p) => p.id === piece)) return;
+        if (seatsRef.current.some((s) => s.id !== playerId && s.piece === piece)) return;
+        const next = seatsRef.current.map((s) => (s.id === playerId ? { ...s, piece } : s));
+        seatsRef.current = next;
+        setSeats(next);
+        persist({ seats: next });
       },
     });
     netRef.current = net;
@@ -135,7 +151,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
   // While in the lobby, keep phones up to date on who's in.
   useEffect(() => {
     if (host) return;
-    netRef.current?.broadcast(() => ({ t: 'lobby', names: seats.map((s) => s.name) }));
+    netRef.current?.broadcast(() => lobbyMessage(seats));
   }, [seats, connected, host]);
 
   const tv = useMemo(() => (snap ? tvView(snap) : null), [snap]);
@@ -194,9 +210,9 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
         <ol className="seats">
           {seats.map((s, i) => (
             <li key={s.id}>
-              <PieceBadge piece={PIECES[i]!} size={40} />
+              <PieceBadge piece={s.piece ? pieceById(s.piece) : PIECES[i]!} size={40} />
               <span className="seat-name">
-                {s.name} <small>the {PIECES[i]!.name}</small>
+                {s.name} <small>the {(s.piece ? pieceById(s.piece) : PIECES[i]!).name}</small>
               </span>
               <span className={connected.has(s.id) ? 'conn-on' : 'conn-off'}>{connected.has(s.id) ? 'Here' : 'Away'}</span>
               <button
@@ -219,7 +235,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
           disabled={seats.length < 3}
           onClick={() => {
             const h = Host.start(
-              seats.map((s) => ({ id: s.id, name: s.name })),
+              seats.map((s) => ({ id: s.id, name: s.name, piece: s.piece })),
               undefined,
               (s) => persist({ game: { state: s.state, feed: s.feed, round: s.round } }),
               ending,

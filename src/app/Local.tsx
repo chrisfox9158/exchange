@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Action, GameState } from '../engine/state';
 import { Host, phoneView, tvView, type HostSnapshot } from './host';
 import { Phone } from './phone/Phone';
-import { PieceBadge, pieceFor } from './pieces';
+import { PieceBadge, pieceById, pieceFor, PIECES } from './pieces';
 import { TV } from './tv/TV';
 
 const KEY = 'exchange.local.v1';
@@ -82,9 +82,9 @@ export function Local({ onExit }: { onExit: () => void }) {
   if (!host || !snap || !tv) {
     return (
       <Setup
-        onStart={(names, ending) => {
+        onStart={(names, ending, pieces) => {
           const h = Host.start(
-            names.map((name, i) => ({ id: `p${i + 1}`, name })),
+            names.map((name, i) => ({ id: `p${i + 1}`, name, piece: pieces[i] })),
             undefined,
             save,
             ending,
@@ -131,8 +131,21 @@ export function Local({ onExit }: { onExit: () => void }) {
   );
 }
 
-function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending) => void; onExit: () => void }) {
+function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending, pieces: string[]) => void; onExit: () => void }) {
   const [names, setNames] = useState(['Chris', 'Josh', 'Sam', 'Ava']);
+  const [pieces, setPieces] = useState(() => PIECES.slice(0, 8).map((p) => p.id));
+  // Tapping a piece moves that seat to the next piece nobody else has.
+  const cycle = (i: number) => {
+    const others = pieces.slice(0, names.length).filter((_, j) => j !== i);
+    const at = PIECES.findIndex((p) => p.id === pieces[i]);
+    for (let k = 1; k <= PIECES.length; k++) {
+      const next = PIECES[(at + k) % PIECES.length]!.id;
+      if (!others.includes(next)) {
+        setPieces(pieces.map((p, j) => (j === i ? next : p)));
+        return;
+      }
+    }
+  };
   const [ending, setEnding] = useState<Ending>(DEFAULT_ENDING);
   const clean = names.map((n) => n.trim()).filter(Boolean);
   return (
@@ -140,14 +153,19 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending)
       <h1 className="wordmark">Exchange</h1>
       <p className="lede">Test mode: play every seat from this screen. The board shows on the left and each player's phone on the right.</p>
       {names.map((n, i) => (
-        <input
-          key={i}
-          value={n}
-          placeholder={`Player ${i + 1}`}
-          aria-label={`Player ${i + 1} name`}
-          onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-        />
+        <div key={i} className="setup-seat">
+          <button className="setup-piece" aria-label={`Change ${n || `player ${i + 1}`}'s piece`} onClick={() => cycle(i)}>
+            <PieceBadge piece={pieceById(pieces[i])} size={40} />
+          </button>
+          <input
+            value={n}
+            placeholder={`Player ${i + 1}`}
+            aria-label={`Player ${i + 1} name`}
+            onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
+          />
+        </div>
       ))}
+      <p className="setup-hint">Tap a piece to change it.</p>
       <div className="row">
         <button disabled={names.length >= 8} onClick={() => setNames([...names, ''])}>
           Add a player
@@ -157,7 +175,17 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending)
         </button>
       </div>
       <EndingPicker value={ending} onChange={setEnding} />
-      <button className="primary huge" disabled={clean.length < 3} onClick={() => onStart(clean, ending)}>
+      <button
+        className="primary huge"
+        disabled={clean.length < 3}
+        onClick={() =>
+          onStart(
+            clean,
+            ending,
+            names.map((n, i) => (n.trim() ? pieces[i]! : null)).filter((x): x is string => x !== null),
+          )
+        }
+      >
         Start a test game with {clean.length} players
       </button>
       <button className="link" onClick={onExit}>

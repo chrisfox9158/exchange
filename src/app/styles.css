@@ -2756,3 +2756,83 @@ select {
 .ending-option.on small {
   color: var(--ink-soft);
 }
+
+/* Lobby: picking a piece */
+.pick {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.pick-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.pick-piece {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  padding: 0.5rem 0.2rem 0.45rem;
+  min-height: 0;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--table-2);
+  color: var(--paper);
+}
+
+.pick-piece .pick-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.pick-piece small {
+  font-size: 0.75rem;
+  color: var(--mint-dim);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick-piece.mine {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--gold);
+}
+
+.pick-piece.mine small {
+  color: var(--ink-soft);
+}
+
+.pick-piece.taken {
+  opacity: 0.45;
+}
+
+.setup-seat {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  width: min(100%, 26rem);
+}
+
+.setup-piece {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.setup-hint {
+  margin: -0.4rem 0 0;
+  color: var(--mint-dim);
+  font-size: 0.9rem;
+}

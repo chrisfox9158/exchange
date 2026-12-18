@@ -143,8 +143,18 @@ export function pair(shape: string): string {
 }
 
 export function pieceFor(state: GameState, playerId: string): Piece {
+  const picked = state.players[playerId]?.piece;
+  const chosen = picked ? PIECES.find((p) => p.id === picked) : undefined;
+  if (chosen) return chosen;
   const seat = Math.max(0, state.turnOrder.indexOf(playerId));
   return PIECES[seat % PIECES.length]!;
+}
+
+export const pieceById = (id: string | undefined): Piece => PIECES.find((p) => p.id === id) ?? PIECES[0]!;
+
+/** The first piece nobody has taken yet. */
+export function firstFreePiece(taken: (string | undefined)[]): string {
+  return (PIECES.find((p) => !taken.includes(p.id)) ?? PIECES[0]!).id;
 }
 
 /** A piece as SVG, drawn inside an existing <svg>: a disc with the icon, centered on (x, y). */

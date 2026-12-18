@@ -8,12 +8,14 @@ import type { HostSnapshot } from './host';
 /** Messages from a phone to the host. */
 export type ToHost =
   | { t: 'hello'; token: string; name: string }
-  | { t: 'action'; id: number; action: Action };
+  | { t: 'action'; id: number; action: Action }
+  /** In the lobby: this player wants that piece. */
+  | { t: 'pick'; piece: string };
 
 /** Messages from the host to a phone. */
 export type ToPhone =
   | { t: 'welcome'; playerId: string; lobby: boolean }
-  | { t: 'lobby'; names: string[] }
+  | { t: 'lobby'; names: string[]; seats?: { id: string; name: string; piece: string }[] }
   | { t: 'snap'; snap: HostSnapshot }
   | { t: 'result'; id: number; error: string | null }
   | { t: 'refused'; reason: string };
@@ -60,6 +62,8 @@ export interface HostNetEvents {
   onStatus: (status: string) => void;
   /** A phone was just seated: send it the current lobby or game. */
   onSeated: (playerId: string) => void;
+  /** A phone in the lobby asked for a piece. */
+  onPick?: (playerId: string, piece: string) => void;
 }
 
 export class HostNet {
@@ -122,6 +126,10 @@ export class HostNet {
         entry.playerId = seat.playerId;
         this.send(conn, { t: 'welcome', playerId: seat.playerId, lobby: false });
         this.events.onSeated(seat.playerId);
+        return;
+      }
+      if (msg.t === 'pick' && entry.playerId) {
+        this.events.onPick?.(entry.playerId, msg.piece);
         return;
       }
       if (msg.t === 'action' && entry.playerId) {
@@ -233,6 +241,11 @@ export class PhoneNet {
       this.retry = null;
       if (!this.conn?.open) this.connect();
     }, 2000);
+  }
+
+  /** Asks for a piece in the lobby. The host says no (silently) if someone else has it. */
+  pick(piece: string) {
+    if (this.conn?.open) this.conn.send({ t: 'pick', piece } satisfies ToHost);
   }
 
   send(action: Action): Promise<string | null> {
