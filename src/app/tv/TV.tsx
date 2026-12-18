@@ -357,7 +357,7 @@ function Ticker({ state }: { state: GameState }) {
                 <td>
                   <Spark values={[...co.history, price]} color={COLOR[c.ticker]} />
                 </td>
-                <td className="note">{companyLotIds(state, c.ticker).length} lots</td>
+                <td className="note">{companyLotIds(state, c.ticker).length} {companyLotIds(state, c.ticker).length === 1 ? "lot" : "lots"}</td>
               </tr>
             );
           })}

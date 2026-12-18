@@ -13,4 +13,6 @@ export const FIXED: Config = {
   earningsPerLot: { startup: 4, corporation: 7, conglomerate: 11 },
   landing: { ownLotRent: 0, siteVisit: 0, tradingDesk: 0 },
   freeMoneyFade: [999, 1000],
+  earningsMultiple: 0,
+  build: { ...DEFAULT_CONFIG.build, valueFactor: 2 },
 };

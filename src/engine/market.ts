@@ -77,9 +77,24 @@ export function stake(c: CompanyState, playerId: string): number {
 }
 
 /** What the whole company is worth before market mood: its base value plus its land. */
+/**
+ * What a company is worth: its base, its land and buildings at cost (its book), plus a few rounds
+ * of what it can be expected to earn. So a build that raises tolls raises the share price with it.
+ */
 export function companyValue(state: GameState, ticker: Ticker): number {
   const base = state.companies[ticker].baseValue ?? state.config.baseValuation[companyInfo(ticker).tier];
-  return base + companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0) + buildingsValue(state, ticker);
+  const book = companyLotIds(state, ticker).reduce((sum, id) => sum + lotPrice(state, id), 0) + buildingsValue(state, ticker);
+  return base + book + (state.config.earningsMultiple ?? 0) * expectedIncome(state, ticker);
+}
+
+/** A round's expected income: earnings season (spread per round) plus the tolls players should pay. */
+export function expectedIncome(state: GameState, ticker: Ticker): number {
+  const lots = companyLotIds(state, ticker);
+  if (lots.length === 0) return 0;
+  const players = state.turnOrder.filter((id) => !state.players[id]!.out).length;
+  const landings = (state.config.landingRate ?? 0) * players;
+  const earnings = state.config.earningsPerLot[companyStage(state, ticker)] * lots.length;
+  return earnings + landings * lots.reduce((sum, id) => sum + companyToll(state, ticker, id), 0);
 }
 
 export function sharePrice(state: GameState, ticker: Ticker): number {
@@ -108,8 +123,8 @@ export function companyToll(state: GameState, ticker: Ticker, lotId: string): nu
   const lot = getSquare(BOARD, lotId) as LotSquare;
   const m = state.config.stageTollMultiplier;
   const mult = c.conglomerate ? m.conglomerate : lotsOnBlock(BOARD, lot.block).length === 6 && ownsBlock(state, ticker, lot.block) ? m.corporation : m.startup;
-  // Buildings stack on top of size: one office doubles a small company's toll, a Tower makes it ×14.
-  return Math.round(lotToll(state, lotId) * mult * (sizeFactor(state, ticker) + buildMultiplier(state, lotId) - 1));
+  // Buildings are what grow a toll: one office doubles it, a Tower makes it ×14. Size adds a little.
+  return Math.round(lotToll(state, lotId) * mult * sizeFactor(state, ticker) * buildMultiplier(state, lotId));
 }
 
 /** Bigger companies charge more everywhere. */

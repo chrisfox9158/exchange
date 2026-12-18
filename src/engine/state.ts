@@ -222,7 +222,9 @@ export type Action =
   | { type: 'openShort'; player: string; ticker: Ticker; count: number }
   | { type: 'closeShort'; player: string; ticker: Ticker }
   /** The CEO adds one level (an office, or a Tower in place of four) to a company lot. */
-  | { type: 'build'; player: string; lotId: string };
+  | { type: 'build'; player: string; lotId: string }
+  /** The CEO buys the one lot that finishes a street for their company. */
+  | { type: 'completeStreet'; player: string; lotId: string };
 
 /** What happened, for the TV to narrate and the phones to react to. */
 export type GameEvent =
@@ -277,6 +279,7 @@ export type GameEvent =
   | { kind: 'short-opened'; player: string; ticker: Ticker; shares: number; price: number }
   | { kind: 'short-closed'; player: string; ticker: Ticker; shares: number; entry: number; price: number; pnl: number; settled: boolean }
   | { kind: 'turn'; player: string }
+  | { kind: 'street-completed'; player: string; ticker: Ticker; lotId: string; cost: number; from: string | null }
   | { kind: 'built'; player: string; ticker: Ticker; lotId: string; level: number; cost: number; shares: number }
   /** Doubles: the same player rolls again (no limit). */
   | { kind: 'doubles'; player: string }

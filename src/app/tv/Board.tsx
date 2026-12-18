@@ -130,6 +130,8 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
 
       <ExchangeMark lit={highlight.includes(EXCHANGE_ID)} />
 
+      <StreetLines />
+
       {lots.map((l) =>
         state.lots[l.id]?.buildings && state.lots[l.id]!.company ? (
           <Buildings key={`b-${l.id}`} lot={l} level={state.lots[l.id]!.buildings!} color={COLOR[state.lots[l.id]!.company!]} />
@@ -186,6 +188,48 @@ const TOWER_W = 16;
 const TOWER_H = 30;
 
 /**
+ * One building's body: filled down into the lot's backing and outlined on three sides only, so it
+ * looks like it grows straight out of its lot.
+ */
+function Block({ x, top, w, ground, color }: { x: number; top: number; w: number; ground: number; color: string }) {
+  return (
+    <>
+      <rect x={x} y={top} width={w} height={ground - top + 1.5} fill={color} />
+      <path d={`M${x} ${ground + 1.5} V${top} H${x + w} V${ground + 1.5}`} className="building" fill="none" />
+    </>
+  );
+}
+
+/**
+ * Each street (its three lots, built up together) gets a line on the side away from its
+ * buildings, the length of the street, in its district's color.
+ */
+function StreetLines() {
+  const streets = new Map<string, LotSquare[]>();
+  for (const sq of BOARD.squares.values()) {
+    if (sq.kind !== 'lot') continue;
+    const key = `${sq.block}|${sq.district}`;
+    streets.set(key, [...(streets.get(key) ?? []), sq]);
+  }
+  return (
+    <g className="street-lines">
+      {[...streets.values()].map((lots) => {
+        const [dx, dy] = buildSide(lots[0]!);
+        const off = TILE / 2 + 9;
+        const xs = lots.map((l) => px(l.x));
+        const ys = lots.map((l) => px(l.y));
+        const pad = TILE / 2 - 2;
+        const x1 = dx === 0 ? Math.min(...xs) - pad : xs[0]! - dx * off;
+        const x2 = dx === 0 ? Math.max(...xs) + pad : xs[0]! - dx * off;
+        const y1 = dy === 0 ? Math.min(...ys) - pad : ys[0]! - dy * off;
+        const y2 = dy === 0 ? Math.max(...ys) + pad : ys[0]! - dy * off;
+        return <line key={lots[0]!.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={COLOR[lots[0]!.district]} className="street-line" />;
+      })}
+    </g>
+  );
+}
+
+/**
  * A lot's build-ups beside the road: one to four offices, or a Tower, in the company's color.
  * Every building stands with its base touching its lot and rises away from the road. Drawn as if
  * for a top street (upright on screen), then turned to face the others.
@@ -202,7 +246,7 @@ function Buildings({ lot, level, color }: { lot: LotSquare; level: number; color
   const content = tower ? (
     <>
       <line x1={cx} y1={ground - TOWER_H - 4} x2={cx} y2={ground - TOWER_H} className="tower-mast" />
-      <rect x={cx - TOWER_W / 2} y={ground - TOWER_H} width={TOWER_W} height={TOWER_H} rx={1.5} fill={color} className="building" />
+      <Block x={cx - TOWER_W / 2} top={ground - TOWER_H} w={TOWER_W} ground={ground} color={color} />
       {[6, 12, 18, 24].map((h) => (
         <line key={h} x1={cx - TOWER_W / 2 + 3.5} y1={ground - TOWER_H + h} x2={cx + TOWER_W / 2 - 3.5} y2={ground - TOWER_H + h} className="building-windows" />
       ))}
@@ -213,7 +257,7 @@ function Buildings({ lot, level, color }: { lot: LotSquare; level: number; color
       const x = cx - (n * OFFICE_W + (n - 1) * OFFICE_GAP) / 2 + i * (OFFICE_W + OFFICE_GAP);
       return (
         <g key={i}>
-          <rect x={x} y={ground - h} width={OFFICE_W} height={h} rx={1.2} fill={color} className="building" />
+          <Block x={x} top={ground - h} w={OFFICE_W} ground={ground} color={color} />
           <line x1={x + 2.5} y1={ground - h + 4} x2={x + OFFICE_W - 2.5} y2={ground - h + 4} className="building-windows" />
         </g>
       );

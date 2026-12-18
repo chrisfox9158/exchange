@@ -6,6 +6,7 @@
 import { getSquare, type LotSquare } from './board';
 import { BOARD } from './boardInstance';
 import type { Ticker } from './companies';
+import { acquireLot } from './expansion';
 import { companyInfo, issueShares, lotPrice, sharePrice, type Ctx } from './market';
 import { DEFAULT_CONFIG } from './config';
 import { GameError, type GameState } from './state';
@@ -68,7 +69,7 @@ export function cantBuild(state: GameState, ticker: Ticker, lotId: string): stri
   const level = levelOf(state, lotId);
   if (level >= TOWER) return 'That lot already has a Tower';
   const lowest = Math.min(...set.map((id) => levelOf(state, id)));
-  if (level > lowest) return 'Build evenly: bring the rest of the street up first';
+  if (level > lowest) return 'Build up the rest of the street first';
   const bank = bankSupply(state);
   if (level === TOWER - 1 ? bank.towers <= 0 : bank.offices <= 0) return level === TOWER - 1 ? 'The bank is out of Towers' : 'The bank is out of offices';
   return null;
@@ -106,4 +107,40 @@ export function build(ctx: Ctx, playerId: string, lotId: string) {
   lot.buildings = levelOf(state, lotId) + 1;
   issueShares(state, ticker, playerId, shares);
   events.push({ kind: 'built', player: playerId, ticker, lotId, level: lot.buildings, cost, shares });
+}
+
+/**
+ * The one lot that would finish a street for a company that owns the other two: it isn't
+ * company land yet. The CEO can buy it outright on their turn: at its price from the bank, or
+ * at a premium from a player who holds it privately (who has to sell).
+ */
+export function streetGaps(state: GameState, playerId: string): { lotId: string; ticker: Ticker; cost: number; owner: string | null }[] {
+  const out: { lotId: string; ticker: Ticker; cost: number; owner: string | null }[] = [];
+  const seen = new Set<string>();
+  for (const [id, l] of Object.entries(state.lots)) {
+    const t = l.company;
+    if (!t || state.companies[t].status !== 'active' || state.companies[t].ceo !== playerId) continue;
+    const set = setOf(id);
+    if (seen.has(set.join())) continue;
+    seen.add(set.join());
+    const missing = set.filter((x) => state.lots[x]!.company !== t);
+    if (missing.length !== 1) continue;
+    const gap = state.lots[missing[0]!]!;
+    if (gap.company) continue; // another company's land: that's a takeover, not a purchase
+    const price = lotPrice(state, missing[0]!);
+    out.push({ lotId: missing[0]!, ticker: t, owner: gap.owner, cost: Math.round(gap.owner ? price * (state.config.streetBuyoutPremium ?? 1.5) : price) });
+  }
+  return out;
+}
+
+/** The CEO finishes a street: the company buys its last lot, funded like any expansion. */
+export function completeStreet(ctx: Ctx, playerId: string, lotId: string) {
+  const gap = streetGaps(ctx.state, playerId).find((g) => g.lotId === lotId);
+  if (!gap) throw new GameError('That lot doesn’t finish a street for a company you run');
+  const ceo = ctx.state.players[playerId]!;
+  const ceoPays = Math.round(gap.cost * (ctx.state.config.ceoFundingShare ?? 1));
+  if (ceo.cash < ceoPays) throw new GameError('Not enough cash to finish the street');
+  if (gap.owner) ctx.state.players[gap.owner]!.cash += gap.cost;
+  ctx.events.push({ kind: 'street-completed', player: playerId, ticker: gap.ticker, lotId, cost: gap.cost, from: gap.owner });
+  acquireLot(ctx, gap.ticker, lotId, gap.cost, 'expand');
 }

@@ -81,6 +81,15 @@ export interface Config {
     /** A building adds this multiple of its cost to the company's value. */
     valueFactor: number;
   };
+  /**
+   * How a company is valued: what it owns (land and buildings, at cost) plus this many rounds of
+   * what it's expected to earn (earnings plus the tolls it should collect). 0 leaves earnings out.
+   */
+  earningsMultiple: number;
+  /** How often one player lands on a given lot in a round, on average (measured from bot games). */
+  landingRate: number;
+  /** Buying out the last private lot of a street costs this multiple of its price, paid to its owner. */
+  streetBuyoutPremium: number;
   /** The free money (Exchange stipend, landing rewards) runs full until the first round and is gone by the second. */
   freeMoneyFade: [number, number];
   /** Earnings season comes every this many rounds, paying for all of them at once. */
@@ -143,15 +152,18 @@ export const DEFAULT_CONFIG: Config = {
   priceImpactPerShare: 0.005,
   immunityStake: 0.2,
   stageTollMultiplier: { startup: 3, corporation: 7, conglomerate: 12 },
-  tollPerExtraLot: 1.5,
+  tollPerExtraLot: 0.1,
   earningsPerLot: { startup: 20, corporation: 35, conglomerate: 55 },
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
   ceoFundingShare: 0.5,
   ending: { mode: 'last', target: 5000 },
-  build: { costFraction: 0.5, tollMultiplier: [1, 2, 4, 7, 10, 14], offices: 48, towers: 16, valueFactor: 2 },
+  build: { costFraction: 0.5, tollMultiplier: [1, 2, 4, 7, 10, 14], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [10, 18],
+  earningsMultiple: 8,
+  landingRate: 0.012,
+  streetBuyoutPremium: 1.5,
   earningsEvery: 3,
   landing: { ownLotRent: 0.5, siteVisit: 1, tradingDesk: 20 },
   shorts: { maxShares: 10, collateral: 0.5 },

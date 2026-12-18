@@ -1,4 +1,4 @@
-// The eight companies and the street names of their districts.
+// The eight companies and the streets and lots of their districts.
 // Positions use a 3×3 grid of intersections: x runs left→right, y runs top→bottom.
 // (1,1) is the Exchange; the other eight intersections are company HQs.
 
@@ -41,29 +41,29 @@ export const COMPANIES: readonly Company[] = [
   { ticker: 'NEON', name: 'Neon', sector: 'media', color: '#D2668F', tier: 'edge', hq: [0, 1] },
 ];
 
-// Street names by district and the direction the street runs out from the HQ.
-// Index 0 is tier 1 (next to the HQ, cheapest); index 2 is tier 3 (farthest, priciest).
-export const STREETS: Readonly<Record<string, readonly [string, string, string]>> = {
-  'MRDN:E': ['Teller Lane', 'Ledger Street', 'Reserve Avenue'],
-  'MRDN:S': ['Coin Alley', 'Vault Street', 'Treasury Boulevard'],
-  'CSCD:W': ['Meter Lane', 'Pylon Street', 'Turbine Avenue'],
-  'CSCD:S': ['Wellspring Lane', 'Aqueduct Street', 'Reservoir Boulevard'],
-  'HVST:N': ['Hayloft Lane', 'Orchard Street', 'Granary Avenue'],
-  'HVST:W': ['Seedling Lane', 'Silo Street', 'Harvest Boulevard'],
-  'ASTN:E': ['Tonic Lane', 'Apothecary Street', 'Physician Avenue'],
-  'ASTN:N': ['Remedy Lane', 'Clinic Street', 'Lifeline Boulevard'],
-  'BKFL:W': ['Wildcat Lane', 'Derrick Street', 'Pipeline Avenue'],
-  'BKFL:E': ['Flare Alley', 'Refinery Row', 'Petroleum Boulevard'],
-  'BKFL:S': ['Crude Way', 'Gusher Street', 'Black Gold Boulevard'],
-  'NVCR:N': ['Circuit Lane', 'Silicon Street', 'Processor Avenue'],
-  'NVCR:S': ['Pixel Alley', 'Byte Row', 'Quantum Boulevard'],
-  'NVCR:W': ['Startup Way', 'Server Street', 'Unicorn Boulevard'],
-  'STCR:E': ['Pickaxe Lane', 'Quarry Street', 'Ironworks Avenue'],
-  'STCR:W': ['Ore Cart Alley', 'Smelter Row', 'Copper Boulevard'],
-  'STCR:N': ['Prospector Way', 'Nugget Street', 'Motherlode Boulevard'],
-  'NEON:S': ['Backlot Lane', 'Studio Street', 'Marquee Boulevard'],
-  'NEON:N': ['Casting Alley', 'Box Office Row', 'Premiere Avenue'],
-  'NEON:E': ['Spotlight Way', 'Headline Street', 'Red Carpet Boulevard'],
+// Streets by district and the direction the street runs out from the HQ: the street's name and
+// its three lots. Index 0 is tier 1 (next to the HQ, cheapest); index 2 is tier 3 (priciest).
+export const STREETS: Readonly<Record<string, { name: string; lots: readonly [string, string, string] }>> = {
+  'MRDN:E': { name: 'Ledger Street', lots: ['Pawn Shop', 'Savings Bank', 'Counting House'] },
+  'MRDN:S': { name: 'Treasury Row', lots: ['Coin Exchange', 'The Mint', 'Federal Vault'] },
+  'CSCD:W': { name: 'Powerline Road', lots: ['Meter House', 'Substation', 'Power Plant'] },
+  'CSCD:S': { name: 'Waterworks Way', lots: ['Pump House', 'Water Tower', 'Reservoir'] },
+  'HVST:N': { name: 'Orchard Road', lots: ['Farm Stand', 'Apple Orchard', 'Grain Mill'] },
+  'HVST:W': { name: 'Prairie Lane', lots: ['Hay Barn', 'Grain Silo', 'Cattle Ranch'] },
+  'ASTN:E': { name: 'Remedy Row', lots: ['Pharmacy', 'Walk-In Clinic', 'Research Lab'] },
+  'ASTN:N': { name: 'Lifeline Avenue', lots: ['Dental Office', 'Medical Center', 'General Hospital'] },
+  'BKFL:W': { name: 'Wildcat Road', lots: ['Gas Station', 'Oil Derrick', 'Pipeline Depot'] },
+  'BKFL:E': { name: 'Refinery Row', lots: ['Fuel Depot', 'Coal Yard', 'Oil Refinery'] },
+  'BKFL:S': { name: 'Gusher Lane', lots: ['Pump Jack', 'Storage Tanks', 'Oil Field'] },
+  'NVCR:N': { name: 'Circuit Avenue', lots: ['Repair Shop', 'Chip Foundry', 'Server Farm'] },
+  'NVCR:S': { name: 'Byte Boulevard', lots: ['Arcade', 'Software House', 'Data Center'] },
+  'NVCR:W': { name: 'Startup Lane', lots: ['Garage Startup', 'Co-Working Loft', 'Tech Campus'] },
+  'STCR:E': { name: 'Quarry Road', lots: ['Gravel Pit', 'Stone Quarry', 'Ironworks'] },
+  'STCR:W': { name: 'Smelter Street', lots: ['Ore Depot', 'Smelter', 'Copper Mine'] },
+  'STCR:N': { name: 'Prospector Trail', lots: ['Assay Office', 'Silver Mine', 'Gold Mine'] },
+  'NEON:S': { name: 'Studio Lane', lots: ['Print Shop', 'Radio Station', 'Film Studio'] },
+  'NEON:N': { name: 'Marquee Avenue', lots: ['Box Office', 'Cinema', 'Concert Hall'] },
+  'NEON:E': { name: 'Spotlight Avenue', lots: ['Newsstand', 'Playhouse', 'Grand Theater'] },
 };
 
 // The two Exchange-zone squares on each inner arm, keyed by the direction of the arm

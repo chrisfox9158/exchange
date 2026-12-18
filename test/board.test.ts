@@ -49,9 +49,9 @@ describe('board layout', () => {
   it('puts tier 1 next to the HQ and tier 3 next to the special square', () => {
     const hq = getSquare(board, 'HQ:MRDN');
     const first = getSquare(board, hq.neighbors.find((n) => n.startsWith('LOT:MRDN-E'))!);
-    expect(first.name).toBe('Teller Lane');
+    expect(first.name).toBe('Pawn Shop');
     const reserve = getSquare(board, 'LOT:MRDN-E-3');
-    expect(reserve.name).toBe('Reserve Avenue');
+    expect(reserve.name).toBe('Counting House');
     expect(reserve.neighbors.some((n) => getSquare(board, n).kind === 'special')).toBe(true);
   });
 
@@ -85,7 +85,7 @@ describe('movement', () => {
     // then turns either east (Flare Alley) or south toward the Exchange (Crude Way).
     const opts = moveOptions(board, 'LOT:MRDN-E-3', 'LOT:MRDN-E-2', 6);
     expect(opts.map((o) => o.to).sort()).toEqual(['LOT:BKFL-E-1', 'LOT:BKFL-S-1']);
-    expect(opts.map((o) => getSquare(board, o.to).name).sort()).toEqual(['Crude Way', 'Flare Alley']);
+    expect(opts.map((o) => getSquare(board, o.to).name).sort()).toEqual(['Fuel Depot', 'Pump Jack']);
     for (const o of opts) expect(o.path).toContain('HQ:BKFL');
   });
 

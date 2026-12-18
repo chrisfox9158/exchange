@@ -2846,6 +2846,13 @@ select {
 .building {
   stroke: #10241c;
   stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.street-line {
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.85;
 }
 
 .building-windows {

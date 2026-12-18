@@ -5,7 +5,7 @@
 import { isOnExchange } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { COMPANIES } from '../engine/companies';
-import { buildableLots } from '../engine/buildings';
+import { buildableLots, streetGaps } from '../engine/buildings';
 import { currentPlayer, minBid } from '../engine/game';
 import { lotPrice, sharePrice } from '../engine/market';
 import type { Action, GameState } from '../engine/state';
@@ -77,6 +77,12 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       // Keep stakes alive when offered.
       const rights = state.rights.find((r) => r.holder === me.id && me.cash - r.shares * r.price >= opts.cushion);
       if (rights) return { type: 'acceptRights', player: me.id, offerId: rights.id };
+      // A CEO finishes a street when one lot is missing, then builds.
+      if (opts.buildReserve !== undefined) {
+        const f = state.config.ceoFundingShare ?? 1;
+        const gap = streetGaps(state, me.id).sort((x, y) => x.cost - y.cost)[0];
+        if (gap && me.cash - gap.cost * f >= opts.cushion) return { type: 'completeStreet', player: me.id, lotId: gap.lotId };
+      }
       // A CEO with spare cash builds up a whole street, cheapest level first.
       if (opts.buildReserve !== undefined) {
         const spot = buildableLots(state, me.id).sort((x, y) => x.cost - y.cost)[0];

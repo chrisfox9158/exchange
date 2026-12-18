@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankSupply, buildableLots, setOf } from '../src/engine/buildings';
+import { bankSupply, buildableLots, setOf, streetGaps } from '../src/engine/buildings';
 import { apply, createGame } from '../src/engine/game';
 import { companyToll, sharePrice } from '../src/engine/market';
 import type { GameState } from '../src/engine/state';
@@ -38,7 +38,7 @@ describe('build-ups', () => {
 
   it('builds evenly across the street', () => {
     let s = build(game(), 'LOT:MRDN-E-1');
-    expect(() => build(s, 'LOT:MRDN-E-1')).toThrow(/evenly/);
+    expect(() => build(s, 'LOT:MRDN-E-1')).toThrow(/rest of the street/);
     s = build(build(s, 'LOT:MRDN-E-2'), 'LOT:MRDN-E-3');
     expect(buildableLots(s, 'a').map((b) => b.lotId).sort()).toEqual(SET);
   });
@@ -80,5 +80,22 @@ describe('build-ups', () => {
     let s = build(game(), 'LOT:MRDN-E-1');
     for (const l of Object.values(s.lots)) if (l.company === 'MRDN') l.company = 'CSCD';
     expect(s.lots['LOT:MRDN-E-1']!.buildings).toBe(1);
+  });
+
+  it('lets the CEO buy the lot that finishes a street, at a premium from a private owner', () => {
+    const s = game();
+    s.lots['LOT:MRDN-E-3'] = { owner: 'c', company: null };
+    expect(streetGaps(s, 'a')).toEqual([{ lotId: 'LOT:MRDN-E-3', ticker: 'MRDN', owner: 'c', cost: 270 }]);
+    const cashC = s.players.c!.cash;
+    const r = apply(s, { type: 'completeStreet', player: 'a', lotId: 'LOT:MRDN-E-3' }).state;
+    expect(r.lots['LOT:MRDN-E-3']).toMatchObject({ owner: null, company: 'MRDN' });
+    expect(r.players.c!.cash).toBe(cashC + 270);
+    expect(buildableLots(r, 'a')).toHaveLength(3);
+  });
+
+  it('won’t buy another company’s lot to finish a street', () => {
+    const s = game();
+    s.lots['LOT:MRDN-E-3'] = { owner: null, company: 'CSCD' };
+    expect(streetGaps(s, 'a')).toEqual([]);
   });
 });
