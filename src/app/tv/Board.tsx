@@ -226,7 +226,7 @@ function StreetLines() {
         // A price tag on the line: $ for a cheap street up to $$$$ for the prize one.
         const v = lots[0]!.streetValue;
         const tag = v >= 1.5 ? '$$$$' : v >= 1.15 ? '$$$' : v >= 1 ? '$$' : '$';
-        const w = 8 + tag.length * 6.2;
+        const w = 10 + tag.length * 5.2;
         const mx = (x1 + x2) / 2;
         const my = (y1 + y2) / 2;
         // The tag runs along its line: turned on side streets, reading outward like a Monopoly board.
@@ -237,7 +237,7 @@ function StreetLines() {
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} className="street-line" />
             <g transform={turn ? `rotate(${turn} ${mx} ${my})` : undefined}>
               <rect x={mx - w / 2} y={my - 7} width={w} height={14} rx={7} stroke={color} className="street-tag" />
-              <text x={mx} y={my} fill={color} className="street-tag-text">
+              <text x={mx} y={my} dy="0.36em" fill={color} className="street-tag-text">
                 {tag}
               </text>
             </g>
