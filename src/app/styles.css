@@ -3052,3 +3052,82 @@ details.how[open] summary {
   color: var(--mint-text);
   opacity: 1;
 }
+
+/* The turn header's dice stack on the right so they never run off the panel */
+.stage-head .dice {
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.stage-head .dice .die {
+  width: 34px;
+  height: 34px;
+}
+
+.stage-head .stage-who {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* CPU seats */
+.cpu-tag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 6px;
+  background: var(--mint-dim);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  vertical-align: 0.15em;
+}
+
+.conn-cpu {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.add-cpu {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+}
+
+.add-cpu-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+
+.add-cpu-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.cpu-option {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  gap: 0.1rem;
+  min-height: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: var(--table-2);
+  color: var(--paper);
+  border: 2px solid transparent;
+}
+
+.cpu-option small {
+  color: var(--mint-text);
+  font-weight: 500;
+}
+
+.setup-kind {
+  flex: none;
+  padding: 0.5rem;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.9rem;
+}

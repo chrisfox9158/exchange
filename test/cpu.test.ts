@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { cpuAction, PERSONAS, type Persona } from '../src/bots/cpu';
+import { DEFAULT_CONFIG } from '../src/engine/config';
+import { apply, createGame } from '../src/engine/game';
+import { GameError, type Action, type GameState } from '../src/engine/state';
+
+/** Plays CPUs against each other the way the host's driver does, without the waiting. */
+function play(seed: number, rounds: number) {
+  const seats = PERSONAS;
+  let s: GameState = createGame(seats.map((p, i) => ({ id: `p${i + 1}`, name: p, cpu: p })), seed, DEFAULT_CONFIG);
+  let r = seed;
+  const rand = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const done = new Set<string>();
+  let refused = 0;
+  while (s.phase.kind !== 'game-over' && s.round <= rounds) {
+    const cur = s.turnOrder[s.current]!;
+    let acted = false;
+    for (const id of [cur, ...s.turnOrder.filter((x) => x !== cur)]) {
+      const a = cpuAction(s, id, s.players[id]!.cpu as Persona, rand);
+      if (!a) continue;
+      try {
+        s = apply(s, a).state;
+        done.add(a.type);
+        acted = true;
+        break;
+      } catch (e) {
+        if (!(e instanceof GameError)) throw e;
+        refused++;
+        if (s.phase.kind === 'end-turn') {
+          s = apply(s, { type: 'endTurn', player: cur }).state;
+          acted = true;
+          break;
+        }
+      }
+    }
+    if (!acted) {
+      const k = s.phase.kind;
+      const close: Action | null = k === 'auction' || k === 'fire-sale' ? { type: 'closeAuction' } : k === 'vote' ? { type: 'closeVote' } : k === 'founders' ? { type: 'closeFounders' } : null;
+      if (!close) throw new Error(`CPUs stuck in ${k}`);
+      s = apply(s, close).state;
+    }
+  }
+  return { s, done, refused };
+}
+
+describe('CPU players', () => {
+  it('play a game among themselves without getting stuck', () => {
+    const { s, done, refused } = play(11, 25);
+    expect(s.round).toBeGreaterThan(20);
+    for (const t of ['roll', 'move', 'buyLot', 'bid', 'endTurn', 'founderChoice', 'build']) expect(done).toContain(t);
+    expect(refused).toBeLessThan(10);
+  });
+
+  it('answers a deal, and turns down one the proposer can’t pay for', () => {
+    const s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B', cpu: 'banker' }, { id: 'c', name: 'C' }], 4, DEFAULT_CONFIG);
+    s.lots['LOT:NEON-E-1'] = { owner: 'b', company: null };
+    s.deals = [{ id: 'd1', from: 'a', to: 'b', give: { cash: 999999, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:NEON-E-1'] } }];
+    expect(cpuAction(s, 'b', 'banker', () => 0.5)).toMatchObject({ type: 'respondDeal', accept: false });
+    s.deals = [{ id: 'd2', from: 'a', to: 'b', give: { cash: 400, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:NEON-E-1'] } }];
+    expect(cpuAction(s, 'b', 'banker', () => 0.5)).toMatchObject({ type: 'respondDeal', accept: true });
+  });
+});

@@ -9,9 +9,10 @@ Players buy land, take companies public, fight for control of them on the board 
 
 1. On the laptop (or iPad) hooked up to the TV, open the game's page and choose **Host on this screen**.
 2. Everyone scans the QR code with their phone camera, types a name, and joins.
-3. Once 3 to 8 players are in, press **Start** on the TV.
+3. Short on people? Add CPU players in the lobby: a Tycoon, a Shark, a Banker or a Wildcard. One or two people plus CPUs is a full game.
+4. Once 3 to 8 seats are filled, press **Start** on the TV.
 
-Test mode (**Test mode** on the home screen) runs every seat in one browser, for trying things out alone.
+Test mode (**Test mode** on the home screen) runs every seat in one browser, for trying things out alone. Any seat can be set to a CPU there too.
 
 ## The game in brief
 
@@ -37,7 +38,7 @@ The full rules, with every number, are in the rules doc.
 | --- | --- |
 | `src/engine/` | The rules engine: pure TypeScript, no UI, no network. `apply(state, action)` returns the next state and what happened. |
 | `src/app/` | The screens: the host (runs the game, timers, saving), the TV, the phone, peer-to-peer networking. |
-| `src/bots/` | A simple bot and balance tools: whole games played bot against bot to tune the numbers in `config.ts`. |
+| `src/bots/` | `cpu.ts`, the CPU players and their four attitudes; a simple bot and balance tools that play whole games bot against bot to tune the numbers in `config.ts`. |
 | `test/` | Tests for the engine (Vitest). |
 
 ## Develop

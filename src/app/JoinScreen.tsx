@@ -60,7 +60,7 @@ export function JoinScreen({ initialCode, onExit }: { initialCode: string; onExi
 function Connected({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
   const [status, setStatus] = useState<'connecting' | 'connected' | 'lost' | 'no-room'>('connecting');
   const [me, setMe] = useState<string | null>(null);
-  const [lobby, setLobby] = useState<{ id: string; name: string; piece: string }[] | null>(null);
+  const [lobby, setLobby] = useState<{ id: string; name: string; piece: string; cpu?: string }[] | null>(null);
   const [snap, setSnap] = useState<HostSnapshot | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const netRef = useRef<PhoneNet | null>(null);
@@ -133,7 +133,7 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
             {lobby.map((s) => (
               <li key={s.id}>
                 <PieceBadge piece={pieceById(s.piece)} size={34} />
-                {s.name} <span className="muted-light">the {pieceById(s.piece).name}</span>
+                {s.name} <span className="muted-light">{s.cpu ? `CPU, ${s.cpu}` : `the ${pieceById(s.piece).name}`}</span>
               </li>
             ))}
           </ul>

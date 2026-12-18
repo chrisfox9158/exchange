@@ -1,4 +1,5 @@
 import { HowToPlay } from './HowToPlay';
+import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
 import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // Test mode: the whole game on one screen. The TV on the left, every player's phone on the
@@ -75,7 +76,8 @@ export function Local({ onExit }: { onExit: () => void }) {
   // Follow the action: show the phone of whoever the game is waiting on.
   const acting = snap ? whoActs(snap.state) : null;
   useEffect(() => {
-    if (acting) setViewing(acting);
+    // CPUs play themselves: keep showing a person's phone while they do.
+    if (acting && !snap?.state.players[acting]?.cpu) setViewing(acting);
   }, [acting, snap?.state.phase.kind]);
 
   const tv = useMemo(() => (snap ? tvView(snap) : null), [snap]);
@@ -83,9 +85,9 @@ export function Local({ onExit }: { onExit: () => void }) {
   if (!host || !snap || !tv) {
     return (
       <Setup
-        onStart={(names, ending, pieces) => {
+        onStart={(names, ending, pieces, cpus) => {
           const h = Host.start(
-            names.map((name, i) => ({ id: `p${i + 1}`, name, piece: pieces[i] })),
+            names.map((name, i) => ({ id: `p${i + 1}`, name, piece: pieces[i], cpu: cpus[i] })),
             undefined,
             save,
             ending,
@@ -109,6 +111,7 @@ export function Local({ onExit }: { onExit: () => void }) {
             <button key={id} className={id === me ? 'on' : ''} onClick={() => setViewing(id)}>
               <PieceBadge piece={pieceFor(snap.state, id)} size={28} />
               {snap.state.players[id]!.name}
+              {snap.state.players[id]!.cpu && <small className="cpu-tag">CPU</small>}
             </button>
           ))}
         </nav>
@@ -132,8 +135,10 @@ export function Local({ onExit }: { onExit: () => void }) {
   );
 }
 
-function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending, pieces: string[]) => void; onExit: () => void }) {
+function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending, pieces: string[], cpus: (Persona | undefined)[]) => void; onExit: () => void }) {
   const [names, setNames] = useState(['Chris', 'Josh', 'Sam', 'Ava']);
+  // Each seat is a person or a CPU with an attitude.
+  const [kinds, setKinds] = useState<(Persona | 'human')[]>(['human', 'human', 'human', 'human']);
   const [pieces, setPieces] = useState(() => PIECES.slice(0, 8).map((p) => p.id));
   // Tapping a piece moves that seat to the next piece nobody else has.
   const cycle = (i: number) => {
@@ -164,12 +169,40 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
             aria-label={`Player ${i + 1} name`}
             onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
           />
+          <select
+            className="setup-kind"
+            aria-label={`Who plays ${n || `seat ${i + 1}`}`}
+            value={kinds[i] ?? 'human'}
+            onChange={(e) => {
+              const k = e.target.value as Persona | 'human';
+              setKinds(names.map((_, j) => (j === i ? k : (kinds[j] ?? 'human'))));
+              // A new CPU takes a name to match, unless the seat already has one typed.
+              if (k !== 'human' && (!n.trim() || ['Chris', 'Josh', 'Sam', 'Ava'].includes(n))) {
+                const used = new Set(names);
+                const pick = ATTITUDES[k].names.find((x) => !used.has(x)) ?? ATTITUDES[k].names[0]!;
+                setNames(names.map((x, j) => (j === i ? pick : x)));
+              }
+            }}
+          >
+            <option value="human">Person</option>
+            {PERSONAS.map((p) => (
+              <option key={p} value={p}>
+                CPU, {ATTITUDES[p].label}
+              </option>
+            ))}
+          </select>
         </div>
       ))}
       <p className="setup-hint">Tap a piece to change it.</p>
       <HowToPlay collapsible />
       <div className="row">
-        <button disabled={names.length >= 8} onClick={() => setNames([...names, ''])}>
+        <button
+          disabled={names.length >= 8}
+          onClick={() => {
+            setNames([...names, '']);
+            setKinds([...names.map((_, j) => kinds[j] ?? 'human'), 'human']);
+          }}
+        >
           Add a player
         </button>
         <button disabled={names.length <= 3} onClick={() => setNames(names.slice(0, -1))}>
@@ -185,6 +218,7 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
             clean,
             ending,
             names.map((n, i) => (n.trim() ? pieces[i]! : null)).filter((x): x is string => x !== null),
+            names.map((n, i) => (n.trim() ? kinds[i] ?? 'human' : null)).filter((x) => x !== null).map((k) => (k === 'human' ? undefined : (k as Persona))),
           )
         }
       >

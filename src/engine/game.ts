@@ -55,6 +55,8 @@ export interface NewPlayer {
   id: string;
   name: string;
   piece?: string;
+  /** A computer seat's attitude. */
+  cpu?: string;
 }
 
 export function createGame(players: NewPlayer[], seed: number, config: Config = DEFAULT_CONFIG): GameState {
@@ -80,6 +82,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
       inHolding: false,
       out: false,
       ...(p.piece ? { piece: p.piece } : {}),
+      ...(p.cpu ? { cpu: p.cpu } : {}),
     };
   }
 

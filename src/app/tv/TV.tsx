@@ -428,7 +428,10 @@ function Players({ state }: { state: GameState }) {
         return (
           <li key={id} className={[p.out ? 'out' : '', i === state.current ? 'now' : ''].join(' ')}>
             <PieceBadge piece={pieceFor(state, id)} size={34} />
-            <span className="pname">{p.name}</span>
+            <span className="pname">
+              {p.name}
+              {p.cpu && <small className="cpu-tag">CPU</small>}
+            </span>
             <span className="pwhere">{p.out ? 'Out' : p.inHolding ? 'Holding square' : getSquare(BOARD, p.position).name}</span>
             <span className="stakes">
               {lots > 0 && (

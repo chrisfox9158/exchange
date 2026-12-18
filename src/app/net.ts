@@ -15,7 +15,7 @@ export type ToHost =
 /** Messages from the host to a phone. */
 export type ToPhone =
   | { t: 'welcome'; playerId: string; lobby: boolean }
-  | { t: 'lobby'; names: string[]; seats?: { id: string; name: string; piece: string }[] }
+  | { t: 'lobby'; names: string[]; seats?: { id: string; name: string; piece: string; cpu?: string }[] }
   | { t: 'snap'; snap: HostSnapshot }
   | { t: 'result'; id: number; error: string | null }
   | { t: 'refused'; reason: string };

@@ -27,6 +27,8 @@ export interface PlayerState {
   out: boolean;
   /** The piece they picked in the lobby (an id like 'bull'); falls back to seat order. */
   piece?: string;
+  /** A computer seat, and its attitude (see bots/cpu.ts). */
+  cpu?: string;
 }
 
 export interface LotState {

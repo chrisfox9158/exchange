@@ -2,6 +2,7 @@
 // countdowns, keeps the TV's running commentary, and saves after every change so a refresh
 // picks up where the game left off. It knows nothing about the network; transports plug in.
 
+import { CpuDriver } from './cpuDriver';
 import { getSquare, type LotSquare } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../engine/companies';
@@ -140,7 +141,11 @@ export class Host {
     this.snapshot = { state: initial, feed, clock: null, show: noShow(), round: freshRound(initial) };
     this.nextLine = (feed.at(-1)?.id ?? 0) + 1;
     this.syncClock(null);
+    // Computer seats play themselves from inside the host (none in an all-human game).
+    this.cpu = new CpuDriver(this);
   }
+
+  private cpu: CpuDriver;
 
   /** Picks a saved game back up, round log and all. */
   static resume(saved: HostSnapshot, save?: (s: HostSnapshot) => void): Host {
@@ -304,6 +309,7 @@ export class Host {
   }
 
   dispose() {
+    this.cpu.dispose();
     if (this.timer) clearTimeout(this.timer);
     this.listeners.clear();
   }

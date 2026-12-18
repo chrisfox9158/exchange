@@ -1,4 +1,5 @@
 import { HowToPlay } from './HowToPlay';
+import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
 import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // The TV device: shows the lobby with a room code and QR code, then hosts the game.
@@ -19,6 +20,8 @@ interface Seat {
   token: string;
   /** The piece they picked; unique in the room. */
   piece?: string;
+  /** A computer seat's attitude. */
+  cpu?: Persona;
 }
 
 interface Saved {
@@ -29,9 +32,16 @@ interface Saved {
 
 const KEY = 'exchange.host.v1';
 
+/** A computer seat: a free name for its attitude and the first free piece. */
+function newCpuSeat(persona: Persona, seats: Seat[]): Seat {
+  const taken = new Set(seats.map((s) => s.name));
+  const name = ATTITUDES[persona].names.find((n) => !taken.has(n)) ?? `${ATTITUDES[persona].label} ${seats.length + 1}`;
+  return { id: `cpu${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, name, token: '', piece: firstFreePiece(seats.map((s) => s.piece)), cpu: persona };
+}
+
 /** What every phone in the lobby sees: who's in and which piece each has. */
 function lobbyMessage(seats: Seat[]): ToPhone {
-  return { t: 'lobby', names: seats.map((s) => s.name), seats: seats.map((s, i) => ({ id: s.id, name: s.name, piece: s.piece ?? PIECES[i]!.id })) };
+  return { t: 'lobby', names: seats.map((s) => s.name), seats: seats.map((s, i) => ({ id: s.id, name: s.name, piece: s.piece ?? PIECES[i]!.id, ...(s.cpu ? { cpu: ATTITUDES[s.cpu].label } : {}) })) };
 }
 
 function loadSaved(): Saved {
@@ -216,7 +226,11 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
               <span className="seat-name">
                 {s.name} <small>the {(s.piece ? pieceById(s.piece) : PIECES[i]!).name}</small>
               </span>
-              <span className={connected.has(s.id) ? 'conn-on' : 'conn-off'}>{connected.has(s.id) ? 'Here' : 'Away'}</span>
+              {s.cpu ? (
+                <span className="conn-cpu">CPU, {ATTITUDES[s.cpu].label}</span>
+              ) : (
+                <span className={connected.has(s.id) ? 'conn-on' : 'conn-off'}>{connected.has(s.id) ? 'Here' : 'Away'}</span>
+              )}
               <button
                 className="link"
                 onClick={() => {
@@ -231,13 +245,35 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
           ))}
           {seats.length === 0 && <li className="empty">Nobody's here yet.</li>}
         </ol>
+        {seats.length < 8 && (
+          <div className="add-cpu">
+            <span className="add-cpu-title">Short on players? Add a CPU</span>
+            <div className="add-cpu-options">
+              {PERSONAS.map((p) => (
+                <button
+                  key={p}
+                  className="cpu-option"
+                  onClick={() => {
+                    const next = [...seatsRef.current, newCpuSeat(p, seatsRef.current)];
+                    seatsRef.current = next;
+                    setSeats(next);
+                    persist({ seats: next });
+                  }}
+                >
+                  <b>{ATTITUDES[p].label}</b>
+                  <small>{ATTITUDES[p].blurb}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <EndingPicker value={ending} onChange={setEnding} />
         <button
           className="primary huge"
           disabled={seats.length < 3}
           onClick={() => {
             const h = Host.start(
-              seats.map((s) => ({ id: s.id, name: s.name, piece: s.piece })),
+              seats.map((s) => ({ id: s.id, name: s.name, piece: s.piece, cpu: s.cpu })),
               undefined,
               (s) => persist({ game: { state: s.state, feed: s.feed, round: s.round } }),
               ending,
