@@ -187,18 +187,17 @@ const TOWER_H = 30;
 
 /**
  * A lot's build-ups beside the road: one to four offices, or a Tower, in the company's color.
- * Every building stands with its base on the far side, toward the edge of the map, and its roof
- * toward the road, like a Monopoly board read from the seat on that side. Drawn as if for the
- * bottom street (upright on screen), then turned to face the others.
+ * Every building stands with its base touching its lot and rises away from the road. Drawn as if
+ * for a top street (upright on screen), then turned to face the others.
  */
 function Buildings({ lot, level, color }: { lot: LotSquare; level: number; color: string }) {
   const cx = px(lot.x);
   const cy = px(lot.y);
   const [dx, dy] = buildSide(lot);
-  const angle = dy === 1 ? 0 : dx === -1 ? 90 : dy === -1 ? 180 : -90;
+  const angle = dy === -1 ? 0 : dx === 1 ? 90 : dy === 1 ? 180 : -90;
   const tower = level >= 5;
-  // The shared ground line, past the lot by the height of what stands on it.
-  const ground = cy + TILE / 2 + 5 + (tower ? TOWER_H : Math.max(...OFFICE_H));
+  // The ground line is the edge of the lot's colored backing.
+  const ground = cy - (TILE / 2 + 5);
   const n = Math.min(4, level);
   const content = tower ? (
     <>
