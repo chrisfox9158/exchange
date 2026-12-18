@@ -13,6 +13,7 @@ function game(): GameState {
   Object.assign(c, { status: 'active', totalShares: 100, float: 30, holdings: { a: 40, b: 10 }, pool: 20, sentiment: 1, ceo: 'a' });
   for (const id of SET) s.lots[id] = { owner: null, company: 'MRDN' };
   s.players.a!.cash = 5000;
+  s.players.a!.position = 'HQ:MRDN';
   s.phase = { kind: 'roll' };
   return s;
 }
@@ -34,6 +35,20 @@ describe('build-ups', () => {
     const later = game();
     later.current = 1;
     expect(() => build(later, 'LOT:MRDN-E-1')).toThrow(/your turn/);
+  });
+
+  it('only builds while the CEO stands in the company’s territory', () => {
+    const away = game();
+    away.players.a!.position = 'LOT:NEON-E-1';
+    expect(() => build(away, 'LOT:MRDN-E-1')).toThrow(/territory/);
+    expect(buildableLots(away, 'a')).toEqual([]);
+    const district = game();
+    district.players.a!.position = 'LOT:MRDN-S-2'; // another street in the district, not owned
+    expect(() => build(district, 'LOT:MRDN-E-1')).not.toThrow();
+    const owned = game();
+    owned.players.a!.position = 'LOT:NEON-E-1';
+    owned.lots['LOT:NEON-E-1'] = { owner: null, company: 'MRDN' }; // company land outside its district
+    expect(() => build(owned, 'LOT:MRDN-E-1')).not.toThrow();
   });
 
   it('builds evenly across the street', () => {

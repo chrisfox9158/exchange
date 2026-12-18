@@ -68,7 +68,8 @@ export interface Config {
    */
   ceoFundingShare: number;
 
-  ending: { mode: EndingMode; target: number };
+  /** `maxRounds`: the closing bell; after that round the richest player still in wins. */
+  ending: { mode: EndingMode; target: number; maxRounds?: number };
   /** Build-ups on whole streets of company land. */
   build: {
     /** Each level costs this fraction of the lot's list price. */
@@ -90,6 +91,12 @@ export interface Config {
   earningsMultiple: number;
   /** How often one player lands on a given lot in a round, on average (measured from bot games). */
   landingRate: number;
+  /** Toll immunity for big shareholders ends once this many players (or fewer) are left. */
+  immunityEndsAt?: number;
+  /** A margin call sells across every holding at once instead of one company a round. */
+  marginCallAll?: boolean;
+  /** Tolls rise by `perRound` (0.05 = 5% of the base) every round after round `from`. */
+  inflation?: { from: number; perRound: number };
   /** The free money (Exchange stipend, landing rewards) runs full until the first round and is gone by the second. */
   freeMoneyFade: [number, number];
   /** Earnings season comes every this many rounds, paying for all of them at once. */
@@ -158,9 +165,12 @@ export const DEFAULT_CONFIG: Config = {
   captureMultiple: 3,
   buyoutMultiple: 3,
   ceoFundingShare: 0.5,
-  ending: { mode: 'last', target: 5000 },
-  build: { costFraction: 0.5, tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
+  ending: { mode: 'last', target: 5000, maxRounds: 60 },
+  build: { costFraction: 0.35, tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [10, 18],
+  marginCallAll: true,
+  immunityEndsAt: 3,
+  inflation: { from: 10, perRound: 0.12 },
   earningsMultiple: 8,
   landingRate: 0.012,
   earningsEvery: 3,

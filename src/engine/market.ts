@@ -35,7 +35,17 @@ export function lotPrice(state: GameState, lotId: string): number {
 
 /** A private lot's toll. */
 export function lotToll(state: GameState, lotId: string): number {
-  return Math.round(lotPrice(state, lotId) * state.config.tollRate);
+  return Math.round(lotPrice(state, lotId) * state.config.tollRate * tollInflation(state));
+}
+
+/**
+ * Late in the game every toll creeps up a little each round, so the board keeps getting more
+ * dangerous and a game can't stall: ×1 until the start round, then so much more per round.
+ */
+export function tollInflation(state: GameState): number {
+  const inf = state.config.inflation;
+  if (!inf || state.round <= inf.from) return 1;
+  return 1 + inf.perRound * (state.round - inf.from);
 }
 
 export function companyLotIds(state: GameState, ticker: Ticker): string[] {
@@ -92,7 +102,8 @@ export function companyValue(state: GameState, ticker: Ticker): number {
 export function baseEarnings(state: GameState, ticker: Ticker): number {
   const per = state.config.earningsPerLot[companyStage(state, ticker)];
   const mult = state.config.build?.earningsMultiplier;
-  return companyLotIds(state, ticker).reduce((sum, id) => sum + per * (mult?.[state.lots[id]!.buildings ?? 0] ?? 1), 0);
+  // Earnings rise with inflation too, so shareholders can keep up with the tolls.
+  return tollInflation(state) * companyLotIds(state, ticker).reduce((sum, id) => sum + per * (mult?.[state.lots[id]!.buildings ?? 0] ?? 1), 0);
 }
 
 /** A round's expected income: earnings season (spread per round) plus the tolls players should pay. */
@@ -167,6 +178,18 @@ export function payShareholders(ctx: Ctx, ticker: Ticker, amount: number): Recor
     }
   }
   return paid;
+}
+
+/**
+ * A big shareholder (20% or more) passes their company's lots free. Once only a few players are
+ * left (`immunityEndsAt`), nobody is immune: otherwise two players who both own a slice of everything never pay
+ * each other and the game can't end.
+ */
+export function isImmune(state: GameState, c: CompanyState, playerId: string): boolean {
+  const left = state.turnOrder.filter((id) => !state.players[id]!.out).length;
+  if (left <= (state.config.immunityEndsAt ?? 2)) return false;
+  const held = c.holdings[playerId] ?? 0;
+  return c.totalShares > 0 && held / c.totalShares >= state.config.immunityStake;
 }
 
 /** Everyone holding the most shares (players still in the game). */
@@ -265,6 +288,13 @@ export function launchIpo(ctx: Ctx, ticker: Ticker, joined: string[]) {
   const { state, events } = ctx;
   const c = state.companies[ticker];
   const cfg = state.config;
+  // A company needs land to go public. If no founder sells in, the IPO is called off: the
+  // company stays private until the next lot bought in its district sets it off again.
+  if (!joined.some((id) => state.lots[id]?.owner)) {
+    events.push({ kind: 'ipo-called-off', ticker });
+    state.phase = { kind: 'end-turn' };
+    return;
+  }
   const founders: Record<string, number> = {};
   for (const lotId of joined) {
     const ls = state.lots[lotId]!;

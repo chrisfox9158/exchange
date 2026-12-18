@@ -99,9 +99,20 @@ describe('cards', () => {
 
   it('opens a dormant company with IPO Frenzy', () => {
     const s = createGame(PLAYERS, 5, FIXED);
+    s.lots['LOT:NEON-E-1'] = { owner: 'b', company: null };
     const { state, events } = drawSpecific(s, 'ipo-frenzy');
-    expect(events.some((e) => e.kind === 'ipo')).toBe(true);
-    expect(state.phase.kind).toBe('auction');
+    expect(events.some((e) => e.kind === 'ipo-founders')).toBe(true);
+    expect(state.phase).toMatchObject({ kind: 'founders', ticker: 'NEON' });
+  });
+
+  it('calls an IPO off when nobody sells land in', () => {
+    const s = createGame(PLAYERS, 5, FIXED);
+    s.lots['LOT:NEON-E-1'] = { owner: 'b', company: null };
+    let { state } = drawSpecific(s, 'ipo-frenzy');
+    const r = apply(state, { type: 'founderChoice', player: 'b', lotId: 'LOT:NEON-E-1', join: false });
+    expect(r.events.some((e) => e.kind === 'ipo-called-off')).toBe(true);
+    expect(r.state.companies.NEON.status).toBe('dormant');
+    expect(r.state.lots['LOT:NEON-E-1']!.owner).toBe('b');
   });
 
   it('shows Insider Tip only as a private event for the drawer', () => {

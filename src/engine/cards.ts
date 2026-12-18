@@ -358,9 +358,12 @@ const NEWSFLASH: Card[] = [
     id: 'ipo-frenzy',
     deck: 'newsflash',
     title: 'IPO Frenzy',
-    text: 'A random dormant company goes public now, straight to auction. If none are dormant, every company rises 10%.',
+    text: 'A private company with land already owned in its district goes public now. If there is none, every company rises 10%.',
     play: (ctx) => {
-      const dormant = COMPANIES.map((c) => c.ticker).filter((t) => ctx.state.companies[t].status === 'dormant');
+      // Only a company with land to found it: an IPO with no land would be an empty shell.
+      const dormant = COMPANIES.map((c) => c.ticker).filter(
+        (t) => ctx.state.companies[t].status === 'dormant' && Object.entries(ctx.state.lots).some(([id, l]) => l.owner && id.startsWith(`LOT:${t}-`)),
+      );
       if (dormant.length === 0) return moveAll(ctx, 10);
       startIpo(ctx, dormant[randomIndex(ctx.state, dormant.length)]!);
     },

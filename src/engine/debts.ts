@@ -46,31 +46,36 @@ export function marginCall(ctx: Ctx, player: PlayerState): boolean {
   const { state, events } = ctx;
   settleDebts(ctx, player);
   if (!player.inHolding) return true;
-
-  let best: Ticker | null = null;
-  let bestValue = 0;
-  for (const { ticker } of COMPANIES) {
-    const c = state.companies[ticker];
-    if (c.status !== 'active') continue;
-    const value = (c.holdings[player.id] ?? 0) * sharePrice(state, ticker);
-    if (value > bestValue) {
-      best = ticker;
-      bestValue = value;
+  // The bank sells from the biggest holding first. With `marginCallAll` it keeps going through
+  // the others until the debt is covered; otherwise it stops after one company a round.
+  const all = state.config.marginCallAll ?? false;
+  let any = false;
+  for (;;) {
+    let best: Ticker | null = null;
+    let bestValue = 0;
+    for (const { ticker } of COMPANIES) {
+      const c = state.companies[ticker];
+      if (c.status !== 'active') continue;
+      const value = (c.holdings[player.id] ?? 0) * sharePrice(state, ticker);
+      if (value > bestValue) {
+        best = ticker;
+        bestValue = value;
+      }
     }
+    if (!best) return any ? !player.inHolding : false;
+    any = true;
+    const owed = totalDebt(player) - player.cash;
+    const c = state.companies[best];
+    let sold = 0;
+    let raised = 0;
+    while (raised < owed && (c.holdings[player.id] ?? 0) > 0) {
+      raised += forceSell(ctx, player, best, 1);
+      sold += 1;
+    }
+    events.push({ kind: 'margin-call', player: player.id, ticker: best, shares: sold, raised });
+    settleDebts(ctx, player);
+    if (!player.inHolding || !all) return !player.inHolding;
   }
-  if (!best) return false;
-
-  const owed = totalDebt(player) - player.cash;
-  const c = state.companies[best];
-  let sold = 0;
-  let raised = 0;
-  while (raised < owed && (c.holdings[player.id] ?? 0) > 0) {
-    raised += forceSell(ctx, player, best, 1);
-    sold += 1;
-  }
-  events.push({ kind: 'margin-call', player: player.id, ticker: best, shares: sold, raised });
-  settleDebts(ctx, player);
-  return !player.inHolding;
 }
 
 export function holdsShares(ctx: Ctx, player: PlayerState): boolean {

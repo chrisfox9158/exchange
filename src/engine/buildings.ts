@@ -74,13 +74,26 @@ export function cantBuild(state: GameState, ticker: Ticker, lotId: string): stri
   return null;
 }
 
+/**
+ * A CEO builds only while standing in the company's own territory: its HQ, any lot in its
+ * district (owned or not), or any lot the company owns elsewhere. Not from across the map.
+ */
+export function inTerritory(state: GameState, playerId: string, ticker: Ticker): boolean {
+  const at = state.players[playerId]?.position;
+  if (!at) return false;
+  if (at === `HQ:${ticker}`) return true;
+  const sq = BOARD.squares.get(at);
+  if (sq?.kind !== 'lot') return false;
+  return sq.district === ticker || state.lots[at]?.company === ticker;
+}
+
 /** Lots this player could build on right now, as CEO, on their turn. */
 export function buildableLots(state: GameState, playerId: string): { lotId: string; ticker: Ticker; cost: number }[] {
   const out: { lotId: string; ticker: Ticker; cost: number }[] = [];
   for (const [id, l] of Object.entries(state.lots)) {
     if (!l.company) continue;
     const c = state.companies[l.company];
-    if (c.status !== 'active' || c.ceo !== playerId) continue;
+    if (c.status !== 'active' || c.ceo !== playerId || !inTerritory(state, playerId, l.company)) continue;
     if (cantBuild(state, l.company, id) === null) out.push({ lotId: id, ticker: l.company, cost: buildCost(state, id) });
   }
   return out;
@@ -94,6 +107,7 @@ export function build(ctx: Ctx, playerId: string, lotId: string) {
   if (!ticker) throw new GameError('Only company land can be built on');
   const c = state.companies[ticker];
   if (c.status !== 'active' || c.ceo !== playerId) throw new GameError(`Only the CEO of ${companyInfo(ticker).name} can build there`);
+  if (!inTerritory(state, playerId, ticker)) throw new GameError(`Stand in ${companyInfo(ticker).name}'s territory to build there`);
   const why = cantBuild(state, ticker, lotId);
   if (why) throw new GameError(why);
   const cost = buildCost(state, lotId);

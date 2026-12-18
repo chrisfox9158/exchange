@@ -156,7 +156,7 @@ export type Phase =
   | { kind: 'join-offer'; ticker: Ticker; lotId: string; owner: string; lander: string; shares: number }
   | { kind: 'vote'; ticker: Ticker; challenger: string; caller: string; votes: Record<string, boolean>; resume: 'roll' | 'end-turn' }
   | { kind: 'end-turn' }
-  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' };
+  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' | 'closing-bell' };
 
 export interface GameState {
   /** Bumped whenever saved games from older builds can't be read. */
@@ -245,6 +245,7 @@ export type GameEvent =
   | { kind: 'join-declined'; ticker: Ticker; lotId: string; owner: string }
   | { kind: 'ceo'; ticker: Ticker; player: string; reason: 'ipo' | 'vote' | 'largest' }
   /** Tied for the most shares: two dice each, again until one is highest. */
+  | { kind: 'ipo-called-off'; ticker: Ticker }
   | { kind: 'ceo-rolloff'; ticker: Ticker; rounds: Record<string, number>[]; winner: string }
   | { kind: 'shares-bought'; player: string; ticker: Ticker; count: number; price: number; discount: boolean }
   | { kind: 'shares-sold'; player: string; ticker: Ticker; count: number; price: number }
@@ -274,7 +275,7 @@ export type GameEvent =
   | { kind: 'deal-proposed'; deal: Deal }
   | { kind: 'deal-done'; deal: Deal }
   | { kind: 'deal-declined'; dealId: string }
-  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' }
+  | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' | 'closing-bell' }
   | { kind: 'landing-bonus'; player: string; amount: number; why: 'own-lot' | 'site-visit' | 'trading-desk'; square: string; ticker?: Ticker }
   | { kind: 'short-opened'; player: string; ticker: Ticker; shares: number; price: number }
   | { kind: 'short-closed'; player: string; ticker: Ticker; shares: number; entry: number; price: number; pnl: number; settled: boolean }

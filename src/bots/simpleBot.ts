@@ -97,6 +97,7 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
         for (const { ticker } of COMPANIES) {
           const c = state.companies[ticker];
           if (c.status !== 'active' || c.pool === 0) continue;
+          if ((state.shorts ?? []).some((x) => x.player === me.id && x.ticker === ticker)) continue;
           if (state.hqOffer && state.hqOffer !== ticker && !isOnExchange(BOARD, me.position)) continue;
           const price = sharePrice(state, ticker);
           if (me.cash - price * 3 >= opts.cushion * 2 && rand() < 0.5) {

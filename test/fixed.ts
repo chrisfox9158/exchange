@@ -14,5 +14,8 @@ export const FIXED: Config = {
   landing: { ownLotRent: 0, siteVisit: 0, tradingDesk: 0 },
   freeMoneyFade: [999, 1000],
   earningsMultiple: 0,
-  build: { ...DEFAULT_CONFIG.build, valueFactor: 2 },
+  build: { ...DEFAULT_CONFIG.build, valueFactor: 2, costFraction: 0.5 },
+  marginCallAll: false,
+  immunityEndsAt: 0,
+  inflation: undefined,
 };

@@ -207,6 +207,8 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
           text:
             e.reason === 'target'
               ? `${who(e.winner)} hit the target and wins Exchange!`
+              : e.reason === 'closing-bell'
+                ? `The closing bell rings. ${who(e.winner)} is the richest player left and wins Exchange!`
               : e.reason === 'showdown'
                 ? `Two left standing, and ${who(e.winner)} is worth more. ${who(e.winner)} wins Exchange!`
                 : `${who(e.winner)} wins Exchange!`,
@@ -241,6 +243,8 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
+    case 'ipo-called-off':
+      return [{ text: `Nobody sold land into ${co(e.ticker)}, so its IPO is called off for now.`, big: true }];
     case 'ceo-rolloff': {
       const line = (r: Record<string, number>) => Object.entries(r).map(([pid, n]) => `${who(pid)} ${n}`).join(', ');
       return [

@@ -23,6 +23,7 @@ import {
   newCompanyState,
   exchangeIncomeFor,
   freeMoneyLeft,
+  isImmune,
   baseEarnings,
   launchIpo,
   sharesForLot,
@@ -164,6 +165,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const player = requirePlayer(state, action.player);
       if (player.out || player.inHolding) throw new GameError('You can’t bid right now');
       if (state.phase.kind === 'fire-sale' && state.phase.player === player.id) throw new GameError('You can’t bid on your own fire sale');
+      if (state.phase.kind === 'auction' && state.phase.item.kind === 'ipo' && isShort(state, player.id, state.phase.item.ticker))
+        throw new GameError('Cash out your bet against it before buying in');
       const min = minBid(state);
       if (!Number.isInteger(action.amount) || action.amount < min) throw new GameError(`Bid at least ${dollars(min)}`);
       if (action.amount > player.cash) throw new GameError('You can’t bid more than your cash');
@@ -191,6 +194,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (!discount && !isOnExchange(BOARD, player.position)) throw new GameError('Shares are bought on the Exchange');
       if (!discount && lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
       requireCount(action.count);
+      if (isShort(state, player.id, action.ticker)) throw new GameError('Cash out your bet against it before buying in');
       if (action.count > c.pool) throw new GameError(`Only ${c.pool} shares are for sale`);
       const unit = sharePrice(state, action.ticker);
       const price = discount ? Math.round(unit * (1 - state.config.hqDiscount)) : unit;
@@ -219,6 +223,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (lapActive(state, 'trading-halt')) throw new GameError('Trading is halted this round');
       const c = state.companies[action.ticker];
       if (!c || c.status !== 'active') throw new GameError('That company isn’t trading');
+      // No betting against a company you own part of.
+      if ((c.holdings[player.id] ?? 0) > 0) throw new GameError('You can’t bet against a company you own shares in');
       requireCount(action.count);
       const shorts = (state.shorts ??= []);
       const open = shorts.find((s) => s.player === player.id && s.ticker === action.ticker);
@@ -600,7 +606,7 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
   state.phase = { kind: 'end-turn' };
   if (lot.company) {
     const c = state.companies[lot.company];
-    if (stake(c, player.id) >= state.config.immunityStake) {
+    if (isImmune(state, c, player.id)) {
       events.push({ kind: 'immune', player: player.id, ticker: lot.company });
       // A site visit: a big shareholder on their own company's land collects a bonus.
       bonus(ctx, player, Math.round(lotToll(state, lotId) * (state.config.landing?.siteVisit ?? 0)), 'site-visit', lotId, lot.company);
@@ -625,6 +631,11 @@ function chargeLotToll(ctx: Ctx, player: PlayerState, lotId: string) {
 function finishFounders(ctx: Ctx, ph: Extract<Phase, { kind: 'founders' }>) {
   const joined = ph.offers.filter((o) => ph.answers[o.lotId] === true && ctx.state.lots[o.lotId]!.owner === o.owner).map((o) => o.lotId);
   launchIpo(ctx, ph.ticker, joined);
+}
+
+/** True when this player has an open bet against the company. */
+export function isShort(state: GameState, playerId: string, ticker: Ticker): boolean {
+  return (state.shorts ?? []).some((s) => s.player === playerId && s.ticker === ticker);
 }
 
 /** The lowest bid the current auction will take right now. */
@@ -742,9 +753,15 @@ export function checkEnding(ctx: Ctx) {
     const reached = live.filter((id) => netWorth(state, id) >= ending.target);
     if (reached.length) winner = [...reached].sort((a, b) => netWorth(state, b) - netWorth(state, a))[0]!;
   }
+  // The closing bell: past the round limit, the richest player still in wins.
+  let reason: 'last' | 'target' | 'showdown' | 'closing-bell' = ending.mode;
+  if (!winner && ending.maxRounds && state.round > ending.maxRounds && live.length > 0) {
+    winner = richest();
+    reason = 'closing-bell';
+  }
   if (!winner) return;
-  state.phase = { kind: 'game-over', winner, reason: ending.mode };
-  events.push({ kind: 'game-over', winner, reason: ending.mode });
+  state.phase = { kind: 'game-over', winner, reason };
+  events.push({ kind: 'game-over', winner, reason });
 }
 
 function advanceTurn(ctx: Ctx) {

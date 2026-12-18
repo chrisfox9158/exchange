@@ -155,13 +155,14 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
 
   return (
     <section className="stage">
+      {/* The round line runs the full width above, so it never wraps beside the dice. */}
+      <div className="stage-round">
+        Round {state.round}
+        {(state.config.earningsEvery ?? 1) > 1 && ` · Earnings after round ${Math.ceil(state.round / state.config.earningsEvery) * state.config.earningsEvery}`}
+      </div>
       <header className="stage-head">
         <PieceBadge piece={piece} size={64} />
         <div className="stage-who">
-          <div className="stage-round">
-            Round {state.round}
-            {(state.config.earningsEvery ?? 1) > 1 && ` · Earnings after round ${Math.ceil(state.round / state.config.earningsEvery) * state.config.earningsEvery}`}
-          </div>
           <div className="stage-name">{ph.kind === 'game-over' ? 'Game over' : `${current.name}'s turn`}</div>
         </div>
         {diceForThisTurn && <Dice dice={diceForThisTurn.dice} rolling={now < diceForThisTurn.at + TIMING.diceMs} key={diceForThisTurn.at} />}

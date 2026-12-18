@@ -92,10 +92,15 @@ export function Alerts({ feed, me, paused }: { feed: FeedLine[]; me: string; pau
   return (
     <div className="toasts">
       {toasts.map((l) => (
-        <button key={l.id} className={`toast toast-${l.alert}`} onClick={() => mark(l.id)}>
-          {l.alert === 'gain' && <span className="toast-kicker">Cha-ching</span>}
-          <Rich text={l.text} on="light" />
-        </button>
+        <div key={l.id} className={`toast toast-${l.alert}`} role="status">
+          <div className="toast-body">
+            {l.alert === 'gain' && <span className="toast-kicker">Cha-ching</span>}
+            <Rich text={l.text} on="light" />
+          </div>
+          <button className="toast-ok" onClick={() => mark(l.id)}>
+            OK
+          </button>
+        </div>
       ))}
     </div>
   );

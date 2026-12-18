@@ -89,6 +89,11 @@ export function Board({ state, show, now, highlight = [], focus = null }: BoardP
       const size = total <= 4 ? 14 : 11;
       return { id, moving, size, compact: true, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 5), y: px(sq.y) + EX_R * 0.62 };
     }
+    if (sq.kind === 'hq') {
+      // On an HQ, sit along the bottom rim so the company's name and price stay readable.
+      const size = total <= 3 ? 11 : 9;
+      return { id, moving, size, compact: true, x: px(sq.x) + (n - (total - 1) / 2) * (size * 2 + 3), y: px(sq.y) + HQ_R - 6 };
+    }
     const spread = total === 1 ? 0 : total === 2 ? 12 : 16;
     const angle = (n * Math.PI * 2) / total - Math.PI / 2 + (total === 2 ? Math.PI / 4 : 0);
     return { id, moving, size: total === 1 ? 17 : total <= 3 ? 13 : 11, compact: false, x: px(sq.x) + Math.cos(angle) * spread, y: px(sq.y) + Math.sin(angle) * spread };

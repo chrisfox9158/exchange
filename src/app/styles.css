@@ -547,6 +547,10 @@ select {
   font-weight: 700;
   font-size: 1.15rem;
   color: var(--mint-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.35rem;
 }
 
 .stage-name {
@@ -1849,11 +1853,28 @@ select {
 
 .toast {
   display: grid;
-  gap: 0.1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem 0.75rem 0.75rem 0.95rem;
   text-align: left;
   font-weight: 600;
+  color: var(--ink);
+  border: 2px solid;
   border-radius: 14px;
   animation: card-in 260ms var(--ease-out) both;
+}
+
+.toast-body {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.toast-ok {
+  min-height: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  font-weight: 800;
 }
 
 .toast-gain {
@@ -2211,6 +2232,10 @@ select {
 
 .stage-name {
   font-size: clamp(1.9rem, 2.4vw, 2.5rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-bottom: 0.08em;
 }
 
 .moves td:last-child {
@@ -2948,4 +2973,14 @@ select {
 .build-why {
   max-width: 9rem;
   text-align: right;
+}
+
+.ending-note {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.build-away {
+  margin: 0.1rem 0 0.3rem;
 }

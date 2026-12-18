@@ -152,6 +152,15 @@ describe('betting against a company', () => {
     expect(() => apply(s, { type: 'openShort', player: 'a', ticker: 'NEON', count: 5 })).toThrow('cover');
   });
 
+  it('won’t let you bet against a company you own, or buy into one you bet against', () => {
+    const owner = onExchange();
+    owner.companies.NEON.holdings.a = 1;
+    expect(() => apply(owner, { type: 'openShort', player: 'a', ticker: 'NEON', count: 5 })).toThrow('own shares');
+    const s = apply(onExchange(), { type: 'openShort', player: 'a', ticker: 'NEON', count: 5 }).state;
+    s.companies.NEON.pool = 10;
+    expect(() => apply(s, { type: 'buyShares', player: 'a', ticker: 'NEON', count: 1 })).toThrow('Cash out');
+  });
+
   it('settles every open bet at earnings season', () => {
     let s = onExchange();
     s.config = { ...s.config, earningsEvery: 1 };

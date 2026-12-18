@@ -5,7 +5,7 @@ import { EXCHANGE_ID, getSquare, isOnExchange, type LotSquare } from '../../engi
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, type Ticker } from '../../engine/companies';
 import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, sharePrice } from '../../engine/market';
-import { bankSupply, buildCost, cantBuild, levelOf, setOf } from '../../engine/buildings';
+import { bankSupply, buildCost, cantBuild, inTerritory, levelOf, setOf } from '../../engine/buildings';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
 import { type HostSnapshot } from '../host';
@@ -502,7 +502,7 @@ function Trade({ state, me, act }: P) {
               </div>
               <div className="row">
                 {[1, 5].map((n) => (
-                  <button key={`b${n}`} disabled={c.pool < n || p.cash < buyPrice * n} onClick={() => act({ type: 'buyShares', player: me, ticker: t, count: n })}>
+                  <button key={`b${n}`} disabled={!!short || c.pool < n || p.cash < buyPrice * n} onClick={() => act({ type: 'buyShares', player: me, ticker: t, count: n })}>
                     Buy {n}
                   </button>
                 ))}
@@ -513,11 +513,14 @@ function Trade({ state, me, act }: P) {
                     </button>
                   ))}
               </div>
-              {onExchange && (
+              {/* No betting against a company you own part of: the bet only shows when you hold none. */}
+              {onExchange && (held === 0 || short) && (
                 <div className="row short-row">
-                  <button disabled={(short?.shares ?? 0) + 5 > maxShort || p.cash < cover(5)} onClick={() => act({ type: 'openShort', player: me, ticker: t, count: 5 })}>
-                    Bet against 5
-                  </button>
+                  {held === 0 && (
+                    <button disabled={(short?.shares ?? 0) + 5 > maxShort || p.cash < cover(5)} onClick={() => act({ type: 'openShort', player: me, ticker: t, count: 5 })}>
+                      Bet against 5
+                    </button>
+                  )}
                   {short && <button onClick={() => act({ type: 'closeShort', player: me, ticker: t })}>Cash out bet</button>}
                 </div>
               )}
@@ -560,9 +563,13 @@ function BuildCard({ state, me, act }: P) {
               <b>{(getSquare(BOARD, lots[0]!) as LotSquare).street}</b>
               <Co t={ticker} on="light" />
             </div>
+            {!inTerritory(state, me, ticker) && (
+              <p className="board-note build-away">Stand on {companyInfo(ticker).name}'s HQ or land to build here.</p>
+            )}
             {lots.map((id) => {
               const level = levelOf(state, id);
-              const why = cantBuild(state, ticker, id);
+              const away = !inTerritory(state, me, ticker);
+              const why = away ? 'away' : cantBuild(state, ticker, id);
               const cost = buildCost(state, id);
               const price = Math.max(1, sharePrice(state, ticker));
               const next = { ...state, lots: { ...state.lots, [id]: { ...state.lots[id]!, buildings: level + 1 } } };
@@ -582,7 +589,7 @@ function BuildCard({ state, me, act }: P) {
                       <small>+{Math.max(1, Math.round(cost / price))} shares</small>
                     </button>
                   ) : (
-                    level < 5 && <span className="board-note build-why">{why}</span>
+                    level < 5 && why !== 'away' && <span className="board-note build-why">{why}</span>
                   )}
                 </div>
               );

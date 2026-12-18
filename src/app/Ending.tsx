@@ -6,12 +6,16 @@ import { money } from './theme';
 
 export type Ending = Config['ending'];
 
-export const DEFAULT_ENDING: Ending = { mode: 'target', target: 5000 };
+/** The closing bell: no game runs past this round; the richest player still in wins. */
+export const CLOSING_BELL = 60;
 
+export const DEFAULT_ENDING: Ending = { mode: 'target', target: 12000, maxRounds: CLOSING_BELL };
+
+// Targets sit high because late-game inflation lifts earnings and share prices along with tolls.
 const TARGETS = [
-  { target: 4000, note: 'Quick, about 1¼ hours' },
-  { target: 5000, note: 'Standard, about 1¾ hours' },
-  { target: 6000, note: 'Long, 2 hours or more' },
+  { target: 8000, note: 'Quick, about 1¼ hours' },
+  { target: 12000, note: 'Standard, about 1½ hours' },
+  { target: 20000, note: 'Long, about 1¾ hours' },
 ];
 
 /** One line saying how this game is won. */
@@ -35,12 +39,13 @@ export function EndingPicker({ value, onChange, tone = 'dark' }: { value: Ending
     <fieldset className={`ending ending-${tone}`}>
       <legend>How does this game end?</legend>
       <div className="ending-group">
-        {TARGETS.map((t) => option({ mode: 'target', target: t.target }, `First to ${money(t.target)}`, t.note))}
+        {TARGETS.map((t) => option({ mode: 'target', target: t.target, maxRounds: CLOSING_BELL }, `First to ${money(t.target)}`, t.note))}
       </div>
       <div className="ending-group">
-        {option({ mode: 'showdown', target: 0 }, 'Showdown', 'When two are left, the richer one wins. About 1¾ hours')}
-        {option({ mode: 'last', target: 0 }, 'Last one standing', 'Play until everyone else is bankrupt. 2 hours or more')}
+        {option({ mode: 'showdown', target: 0, maxRounds: CLOSING_BELL }, 'Showdown', 'When two are left, the richer one wins. About 2 hours')}
+        {option({ mode: 'last', target: 0, maxRounds: CLOSING_BELL }, 'Last one standing', 'Play until everyone else is bankrupt. About 2¼ hours')}
       </div>
+      <p className="ending-note">Whatever you pick, the closing bell rings after round {CLOSING_BELL}: the richest player still in wins.</p>
     </fieldset>
   );
 }

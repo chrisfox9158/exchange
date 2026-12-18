@@ -6,7 +6,7 @@ import { BOARD } from '../engine/boardInstance';
 import type { Ticker } from '../engine/companies';
 import { adjustToll } from '../engine/effects';
 import { hqController } from '../engine/expansion';
-import { companyToll, hqToll, lotToll, stake } from '../engine/market';
+import { companyToll, hqToll, isImmune, lotToll } from '../engine/market';
 import type { GameState } from '../engine/state';
 
 export interface TollInfo {
@@ -40,6 +40,6 @@ export function tollFor(state: GameState, id: string, player: string): TollInfo 
   const c = state.companies[t.to.ticker];
   const sq = getSquare(BOARD, id);
   if (sq.kind === 'hq' && (c.holdings[player] ?? 0) > 0) return null; // shareholders get the HQ discount instead
-  if (sq.kind === 'lot' && stake(c, player) >= state.config.immunityStake) return null;
+  if (sq.kind === 'lot' && isImmune(state, c, player)) return null;
   return t;
 }
