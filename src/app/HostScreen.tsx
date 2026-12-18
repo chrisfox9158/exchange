@@ -1,3 +1,4 @@
+import { HowToPlay } from './HowToPlay';
 import { isReadableSave } from '../engine/state';
 import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // The TV device: shows the lobby with a room code and QR code, then hosts the game.
@@ -204,6 +205,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
         </div>
         <p className="url">{url.replace(/^https?:\/\//, '')}</p>
         <p className="status">{status}</p>
+        <HowToPlay ending={ending} />
       </div>
       <div className="lobby-right">
         <QR url={url} size={300} />

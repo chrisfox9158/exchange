@@ -188,7 +188,7 @@ function IpoBrief({ spot, state }: { spot: Extract<Spotlight, { kind: 'ipo' }>; 
           <ul className="why">
             <li>Every toll paid on <Co t={spot.ticker} on="light" />{'\u00a0'}land is split among its shareholders.</li>
             <li>Earnings are paid out every earnings season, every {state.config.earningsEvery ?? 1} rounds.</li>
-            <li>Hold 20% and you ride its land free.</li>
+            <li>Hold 20% and you ride its land free, or pay half once only three players are left.</li>
           </ul>
         </section>
       </div>

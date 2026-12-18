@@ -13,8 +13,20 @@ Players buy land, take companies public, fight for control of them on the board 
 
 Test mode (**Test mode** on the home screen) runs every seat in one browser, for trying things out alone.
 
+## The game in brief
+
+- **Turns:** roll two dice and move, choosing your way at each crossing; doubles roll again. Buy open lots, pay tolls on everyone else's.
+- **Companies:** eight companies go public as the land around their HQs fills up. Owners can trade land for founder shares; the rest are auctioned. Shareholders split the company's tolls and its earnings (every 3 rounds); the biggest holder is CEO. A tie keeps the sitting CEO, or goes to a dice roll-off.
+- **Shares:** bought and sold on the Exchange in the middle of the board, where you can also bet against a company you don't own and make deals. A share's price follows what the company owns plus what it's expected to earn.
+- **Building:** each street of three lots is tagged $ to $$$$ (Treasury Row is the prize). A company that owns a whole street can build offices, then a Tower; the CEO pays, gets new shares, and must stand on the company's HQ or land. Tolls go up to 40 times.
+- **Late game:** from round 10 tolls and earnings inflate each round; the Exchange's free money is gone by round 18; at three players left, 20% holders pay half instead of riding free. Every one of these shifts is announced on the TV and every phone as it happens.
+- **Endings:** the table picks first to $8m / $12m / $20m, showdown (richest of the last two) or last one standing. The closing bell ends any game after round 60: richest player still in wins.
+
+The full rules, with every number, are in the rules doc.
+
 ## How it runs
 
+- **Pace:** with 5 players, bot games run about 50 rounds to last one standing (never past the closing bell at 60) and about 31 rounds to the $12m target.
 - **No server.** The game is a static site on GitHub Pages. The device driving the TV hosts the game in its browser.
 - **Joining:** the TV shows a room code and a QR code. Phones scan it, enter a name, and connect straight to the host over WebRTC (PeerJS handles the handshake).
 - **Rejoining:** phones that lock or reload reconnect to their seat automatically, and the host saves the game after every move.

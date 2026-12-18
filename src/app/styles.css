@@ -2984,3 +2984,71 @@ select {
 .build-away {
   margin: 0.1rem 0 0.3rem;
 }
+
+/* How to play, in the lobby */
+.how {
+  max-width: 40rem;
+  text-align: left;
+}
+
+.how h2,
+.how summary {
+  margin: 0 0 0.4rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+
+.how summary {
+  cursor: pointer;
+  margin: 0;
+}
+
+.how h3 {
+  margin: 0.8rem 0 0.2rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--mint-dim);
+}
+
+.how ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.how p {
+  margin: 0;
+}
+
+.how-goal {
+  margin-top: 0.2rem;
+}
+
+.how-note {
+  margin-top: 0.8rem !important;
+  opacity: 0.75;
+  font-size: 0.92rem;
+}
+
+details.how {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--table-2) 60%, transparent);
+}
+
+details.how[open] summary {
+  margin-bottom: 0.4rem;
+}
+
+.how-dark {
+  color: var(--paper);
+}
+
+.ending-dark .ending-note {
+  color: var(--mint-text);
+  opacity: 1;
+}

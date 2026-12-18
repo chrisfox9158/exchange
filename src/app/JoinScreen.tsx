@@ -1,5 +1,6 @@
 // A phone joining a room: enter a name, connect to the TV, then play.
 
+import { HowToPlay } from './HowToPlay';
 import { useEffect, useRef, useState } from 'react';
 import type { HostSnapshot } from './host';
 import { normalizeCode, PhoneNet, type ToPhone } from './net';
@@ -136,6 +137,7 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
               </li>
             ))}
           </ul>
+          <HowToPlay collapsible />
         </>
       )}
       <button className="link" onClick={onLeave}>

@@ -1,3 +1,4 @@
+import { HowToPlay } from './HowToPlay';
 import { isReadableSave } from '../engine/state';
 import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
 // Test mode: the whole game on one screen. The TV on the left, every player's phone on the
@@ -166,6 +167,7 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
         </div>
       ))}
       <p className="setup-hint">Tap a piece to change it.</p>
+      <HowToPlay collapsible />
       <div className="row">
         <button disabled={names.length >= 8} onClick={() => setNames([...names, ''])}>
           Add a player
