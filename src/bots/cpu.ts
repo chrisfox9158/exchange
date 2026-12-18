@@ -20,7 +20,7 @@ export interface Attitude {
   label: string;
   /** One line for the lobby. */
   blurb: string;
-  /** Names to pick from, so two CPUs of one kind still read apart. */
+  /** Names to pick from, so two CPUs of one kind still read apart. Six letters at most, to fit the TV. */
   names: string[];
   /** Cash it tries to keep in hand. */
   cushion: number;
@@ -52,7 +52,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
   tycoon: {
     label: 'Tycoon',
     blurb: 'Buys land, finishes streets, builds towers',
-    names: ['Vance', 'Rosalind', 'Hugo'],
+    names: ['Vance', 'Rosa', 'Hugo'],
     cushion: 150,
     landLust: 4,
     tollFear: 1,
@@ -70,7 +70,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
   shark: {
     label: 'Shark',
     blurb: 'Trades shares, bets against rivals, grabs control',
-    names: ['Dex', 'Margo', 'Sterling'],
+    names: ['Dex', 'Margo', 'Rex'],
     cushion: 200,
     landLust: 2,
     tollFear: 1.2,
@@ -88,7 +88,7 @@ export const ATTITUDES: Record<Persona, Attitude> = {
   banker: {
     label: 'Banker',
     blurb: 'Careful with cash, dodges tolls, plays the long game',
-    names: ['Prudence', 'Ellis', 'Marian'],
+    names: ['Penny', 'Ellis', 'Marian'],
     cushion: 450,
     landLust: 2.5,
     tollFear: 2.5,

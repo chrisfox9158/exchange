@@ -35,7 +35,9 @@ const KEY = 'exchange.host.v1';
 /** A computer seat: a free name for its attitude and the first free piece. */
 function newCpuSeat(persona: Persona, seats: Seat[]): Seat {
   const taken = new Set(seats.map((s) => s.name));
-  const name = ATTITUDES[persona].names.find((n) => !taken.has(n)) ?? `${ATTITUDES[persona].label} ${seats.length + 1}`;
+  // Six letters at most, so names fit the TV; a fourth CPU of one kind gets a number.
+  const base = ATTITUDES[persona].names;
+  const name = base.find((n) => !taken.has(n)) ?? [2, 3, 4, 5].map((i) => `${base[0]!.slice(0, 5)}${i}`).find((n) => !taken.has(n)) ?? base[0]!;
   return { id: `cpu${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`, name, token: '', piece: firstFreePiece(seats.map((s) => s.piece)), cpu: persona };
 }
 
