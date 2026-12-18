@@ -3024,7 +3024,7 @@ select {
 }
 
 .how-goal {
-  margin-top: 0.2rem;
+  margin: 0.2rem 0 0.5rem !important;
 }
 
 .how-note {
