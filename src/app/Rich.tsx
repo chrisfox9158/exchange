@@ -2,8 +2,31 @@
 // Rendered, a company is its ticker in the company's color; a place is set in bold.
 
 import { Fragment } from 'react';
+import { getSquare } from '../engine/board';
+import { BOARD } from '../engine/boardInstance';
 import type { Ticker } from '../engine/companies';
-import { ON_DARK, ON_LIGHT, companyName } from './theme';
+import { COLOR, ON_DARK, ON_LIGHT, companyName } from './theme';
+
+/** Which district each lot sits in, by name, so a lot named in a sentence gets its location color. */
+const DISTRICT_OF = new Map<string, Ticker>([...BOARD.squares.values()].flatMap((s) => (s.kind === 'lot' ? [[s.name, s.district] as const] : [])));
+
+/** A lot named in a sentence, as ⟪Name⟫: Rich gives it its district's color swatch. */
+export const lotRef = (id: string) => `⟪${getSquare(BOARD, id).name}⟫`;
+
+/** A lot's name with a swatch in the color of the district it sits in, so players can find it on the board. */
+export function LotName({ id }: { id: string }) {
+  return <Place name={getSquare(BOARD, id).name} />;
+}
+
+function Place({ name }: { name: string }) {
+  const district = DISTRICT_OF.get(name);
+  return (
+    <b className="place">
+      {district && <span className="lot-swatch" style={{ background: COLOR[district] }} title={`${companyName(district)} district`} />}
+      {name}
+    </b>
+  );
+}
 
 /** A company as its colored ticker. `full` spells it out as "Neon (NEON)", for the market view. */
 export function Co({ t, on = 'dark', full = false }: { t: Ticker; on?: 'dark' | 'light'; full?: boolean }) {
@@ -28,7 +51,7 @@ export function Rich({ text, on = 'dark' }: { text: string; on?: 'dark' | 'light
   return (
     <span className="rich">
       {parts.map((p, i) =>
-        p.startsWith('⟦') ? <Co key={i} t={p.slice(1, -1) as Ticker} on={on} /> : p.startsWith('⟪') ? <b key={i} className="place">{p.slice(1, -1)}</b> : <Fragment key={i}>{p}</Fragment>,
+        p.startsWith('⟦') ? <Co key={i} t={p.slice(1, -1) as Ticker} on={on} /> : p.startsWith('⟪') ? <Place key={i} name={p.slice(1, -1)} /> : <Fragment key={i}>{p}</Fragment>,
       )}
     </span>
   );

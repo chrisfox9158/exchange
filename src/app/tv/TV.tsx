@@ -11,7 +11,7 @@ import { companyLotIds, lotPrice, sharePrice } from '../../engine/market';
 import type { GameState } from '../../engine/state';
 import { activeSpotlight, TIMING, type HostSnapshot, type Show } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
-import { Co, Rich } from '../Rich';
+import { Co, LotName, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
 import { useHeld } from '../useHeld';
 import { endingLine } from '../Ending';
@@ -109,7 +109,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       case 'buy-lot':
         doing = (
           <>
-            Deciding: buy <b>{getSquare(BOARD, ph.lotId).name}</b> for {money(ph.price)}?
+            Deciding: buy <LotName id={ph.lotId} /> for {money(ph.price)}?
           </>
         );
         break;
@@ -117,14 +117,14 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
         doing = (
           <>
             <Co t={ph.ticker} />
-            's CEO, <b>{name(ph.ceo)}</b>, is deciding: {ph.move === 'expand' ? 'expand onto' : ph.move === 'capture' ? `capture for ${money(ph.price)}` : 'buy out'} <b>{getSquare(BOARD, ph.lotId).name}</b>?
+            's CEO, <b>{name(ph.ceo)}</b>, is deciding: {ph.move === 'expand' ? 'expand onto' : ph.move === 'capture' ? `capture for ${money(ph.price)}` : 'buy out'} <LotName id={ph.lotId} />?
           </>
         );
         break;
       case 'buyout-offer':
         doing = (
           <>
-            <b>{name(ph.owner)}</b> is weighing {money(ph.amount)} for {getSquare(BOARD, ph.lotId).name}.
+            <b>{name(ph.owner)}</b> is weighing {money(ph.amount)} for <LotName id={ph.lotId} />.
           </>
         );
         break;
@@ -138,7 +138,7 @@ function Stage({ snap, now }: { snap: HostSnapshot; now: number }) {
       case 'join-offer':
         doing = (
           <>
-            <b>{name(ph.owner)}</b> is deciding: sell {getSquare(BOARD, ph.lotId).name} into <Co t={ph.ticker} />{'\u00a0'}for {ph.shares} shares, or keep it?
+            <b>{name(ph.owner)}</b> is deciding: sell <LotName id={ph.lotId} /> into <Co t={ph.ticker} />{'\u00a0'}for {ph.shares} shares, or keep it?
           </>
         );
         break;
@@ -248,9 +248,13 @@ function AuctionPanel({ state, clock, now }: { state: GameState; clock: HostSnap
   const ipo = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item : null;
   const title =
     ph.kind === 'fire-sale' ? (
-      `Fire sale: ${getSquare(BOARD, ph.lots[0]!).name}`
+      <>
+        Fire sale: <LotName id={ph.lots[0]!} />
+      </>
     ) : ph.item.kind === 'lot' ? (
-      `Auction: ${getSquare(BOARD, ph.item.lotId).name}`
+      <>
+        Auction: <LotName id={ph.item.lotId} />
+      </>
     ) : (
       <>
         <Co t={ph.item.ticker} />{'\u00a0'}IPO: {ph.item.shares} shares
@@ -295,7 +299,7 @@ function FoundersPanel({ state, clock, now }: { state: GameState; clock: HostSna
           return (
             <li key={o.lotId}>
               <PieceBadge piece={pieceFor(state, o.owner)} size={26} />
-              <span>{getSquare(BOARD, o.lotId).name}</span>
+              <span><LotName id={o.lotId} /></span>
               <b className={a === undefined ? 'pending' : a ? 'up' : ''}>{a === undefined ? 'Deciding…' : a ? 'Sells in' : 'Keeps it'}</b>
             </li>
           );
