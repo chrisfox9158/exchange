@@ -315,7 +315,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
             const lots = Object.entries(state.lots).filter(([, l]) => l.owner === pid);
             const stakes = COMPANIES.filter((c) => (state.companies[c.ticker].holdings[pid] ?? 0) > 0 && state.companies[c.ticker].status === 'active');
             return (
-              <li key={pid}>
+              <li key={pid} className="who-card">
                 <div className="who-head">
                   <PieceBadge piece={pieceFor(state, pid)} size={28} /> <b>{name(pid)}</b>
                   {state.players[pid]!.out && <span className="muted"> (out)</span>}
@@ -324,7 +324,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                 {stakes.length > 0 && (
                   <div className="who-stakes">
                     {stakes.map((c) => (
-                      <span key={c.ticker} className="who-stake">
+                      <span key={c.ticker} className="who-stake" style={{ borderLeftColor: COLOR[c.ticker] }}>
                         <Co t={c.ticker} on="light" />
                         <span className="who-n">
                           {state.companies[c.ticker].holdings[pid]} {state.companies[c.ticker].holdings[pid] === 1 ? 'share' : 'shares'}
@@ -333,7 +333,15 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                     ))}
                   </div>
                 )}
-                {lots.length > 0 && <div className="who-lots">{lots.map(([id]) => getSquare(BOARD, id).name).join(', ')}</div>}
+                {lots.length > 0 && (
+                  <div className="who-lots">
+                    {lots.map(([id]) => (
+                      <span key={id} className="who-lot" style={{ borderLeftColor: COLOR[(getSquare(BOARD, id) as LotSquare).district] }}>
+                        {getSquare(BOARD, id).name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </li>
             );
           })}
