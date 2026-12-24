@@ -680,13 +680,19 @@ function TurnTools({ state, me, act }: P) {
                 </div>
                 {ceo !== me && (
                   <p className="board-note">
-                    A vote needs more than half of the {voting} player-held shares. You have {held}.
+                    {state.voteCalled
+                      ? 'You’ve called your vote for this turn. You can call another next turn.'
+                      : `A vote needs more than half of the ${voting} player-held shares. You have ${held}.`}
                   </p>
                 )}
                 {canSqueeze && <p className="board-note">You hold over half of all shares, so you can buy everyone else out at market price.</p>}
                 {(ceo !== me || canSqueeze) && (
                   <div className="row">
-                    {ceo !== me && <button onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>Call a vote for me</button>}
+                    {ceo !== me && (
+                      <button disabled={!!state.voteCalled} onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>
+                        Call a vote for me
+                      </button>
+                    )}
                     {canSqueeze && (
                       <button className="primary" onClick={() => act({ type: 'squeezeOut', player: me, ticker: t })}>
                         Buy everyone out

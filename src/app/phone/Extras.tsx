@@ -265,6 +265,15 @@ function nextEarnings(state: GameState, t: Ticker, me: string): number {
 
 // --- Market explorer -----------------------------------------------------------------------
 
+/** Marks the CEO of a company, here and on the TV. */
+function CeoStar() {
+  return (
+    <span className="ceo-star" title="CEO" aria-label="CEO">
+      ★
+    </span>
+  );
+}
+
 export function MarketView({ state, me }: { state: GameState; me: string }) {
   const [open, setOpen] = useState<Ticker | null>(null);
   const name = (id: string) => (id === me ? 'You' : state.players[id]!.name);
@@ -300,6 +309,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                             .map(([pid, n]) => (
                               <li key={pid}>
                                 <PieceBadge piece={pieceFor(state, pid)} size={22} /> {name(pid)}: {n} shares ({Math.round((n / c.totalShares) * 100)}%)
+                                {c.ceo === pid && <CeoStar />}
                               </li>
                             ))}
                           <li className="muted">Public float: {c.float} shares ({Math.round((c.float / c.totalShares) * 100)}%)</li>
@@ -315,6 +325,9 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
       </section>
       <section className="card">
         <h3>Who owns what</h3>
+        <p className="muted who-legend">
+          <CeoStar /> runs the company as CEO.
+        </p>
         <ul className="who-owns">
           {state.turnOrder.map((pid) => {
             const lots = Object.entries(state.lots).filter(([, l]) => l.owner === pid);
@@ -334,6 +347,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
                         <span className="who-n">
                           {state.companies[c.ticker].holdings[pid]} {state.companies[c.ticker].holdings[pid] === 1 ? 'share' : 'shares'}
                         </span>
+                        {state.companies[c.ticker].ceo === pid && <CeoStar />}
                       </span>
                     ))}
                   </div>

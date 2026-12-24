@@ -276,6 +276,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (challenger.out) throw new GameError('That player is out');
       if (c.ceo === challenger.id) throw new GameError('They already run it');
       if ((c.holdings[player.id] ?? 0) === 0) throw new GameError('Only shareholders can call a vote');
+      if (state.voteCalled) throw new GameError('You’ve already called a vote this turn');
+      state.voteCalled = true;
       startVote(ctx, action.ticker, challenger.id, player.id, state.phase.kind);
       break;
     }
@@ -800,6 +802,7 @@ export function checkEnding(ctx: Ctx) {
 
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
+  state.voteCalled = false;
   // Remember the price at each turn start, a round's worth back, for the TV's past-round change.
   const lap = state.turnOrder.filter((id) => !state.players[id]!.out).length + 1;
   for (const c of Object.values(state.companies)) {

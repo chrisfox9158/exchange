@@ -3250,3 +3250,24 @@ details.how[open] summary {
   font-size: 0.85rem;
   color: var(--ink-soft);
 }
+
+/* The CEO's star on phones: gold, so it reads against any company color. */
+.ceo-star {
+  margin-left: 0.3em;
+  color: #c8961e;
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.who-legend {
+  margin: -0.3rem 0 0.6rem;
+  font-size: 0.85rem;
+}
+
+.who-legend .ceo-star {
+  margin: 0 0.15em 0 0;
+}
+
+.who-stake .ceo-star {
+  margin-left: 0;
+}

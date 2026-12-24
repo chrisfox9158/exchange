@@ -188,6 +188,14 @@ describe('the board of shareholders', () => {
     expect(s.companies.BKFL.ceo).toBe('a');
   });
 
+  it('allows one vote call per turn, reset on the next turn', () => {
+    let s = tradingBlackflame();
+    s = run(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' }, { type: 'closeVote' });
+    expect(() => apply(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' })).toThrow(/already called a vote/);
+    s = run(s, { type: 'endTurn', player: 'b' });
+    expect(s.voteCalled).toBe(false);
+  });
+
   it('lets a player with more than half of all shares buy everyone else out', () => {
     let s = tradingBlackflame();
     s.current = 0;

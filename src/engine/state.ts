@@ -194,6 +194,8 @@ export interface GameState {
   doubles?: boolean;
   /** Open bets against companies. They settle at the next earnings season, or when closed early on the Exchange. */
   shorts?: Short[];
+  /** Whether the current player has already called a takeover vote this turn: one per turn. */
+  voteCalled?: boolean;
 }
 
 export type Action =

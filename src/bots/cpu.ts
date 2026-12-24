@@ -385,7 +385,7 @@ function endOfTurn(state: GameState, me: PlayerState, persona: Persona, rand: ()
     const mine = c.holdings[meId] ?? 0;
     // A sure-thing vote: it already holds most of the player-held shares.
     const playerHeld = Object.values(c.holdings).reduce((x, y) => x + y, 0);
-    if (mine > 0 && c.ceo !== meId && mine * 2 > playerHeld) return { type: 'callVote', player: meId, ticker, challenger: meId };
+    if (!state.voteCalled && mine > 0 && c.ceo !== meId && mine * 2 > playerHeld) return { type: 'callVote', player: meId, ticker, challenger: meId };
     // Full holding: buy everyone else out, if it can afford to keep its cushion.
     if (persona !== 'banker' && mine * 2 > c.totalShares && playerHeld > mine) {
       const cost = (playerHeld - mine) * sharePrice(state, ticker);
