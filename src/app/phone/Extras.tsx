@@ -386,7 +386,7 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
 }
 
 /**
- * This quarter's buying and selling with the bank, round by round, newest first: who bought or
+ * This quarter's buying and selling with the bank, round by round, in order: who bought or
  * sold how many of what, for how much. Private deals between players aren't shown.
  */
 function ExchangeActivity({ state, me }: { state: GameState; me: string }) {
@@ -395,18 +395,18 @@ function ExchangeActivity({ state, me }: { state: GameState; me: string }) {
   const last = first + every - 1;
   const trades = (state.trades ?? []).filter((t) => t.round >= first);
   const name = (id: string) => (id === me ? 'You' : state.players[id]!.name);
-  // One line per player, company and side in each round.
+  // In the order they happened. Back-to-back trades by the same player, in the same company and
+  // direction, share a line; anything in between splits them.
   const rounds = [];
-  for (let r = state.round; r >= first; r--) {
-    const lines = new Map<string, { player: string; ticker: Ticker; side: 'buy' | 'sell'; count: number; total: number }>();
+  for (let r = first; r <= state.round; r++) {
+    const list: { player: string; ticker: Ticker; side: 'buy' | 'sell'; count: number; total: number }[] = [];
     for (const t of trades.filter((x) => x.round === r)) {
-      const key = `${t.player}|${t.ticker}|${t.side}`;
-      const line = lines.get(key) ?? { player: t.player, ticker: t.ticker, side: t.side, count: 0, total: 0 };
-      line.count += t.count;
-      line.total += t.total;
-      lines.set(key, line);
+      const prev = list[list.length - 1];
+      if (prev && prev.player === t.player && prev.ticker === t.ticker && prev.side === t.side) {
+        prev.count += t.count;
+        prev.total += t.total;
+      } else list.push({ player: t.player, ticker: t.ticker, side: t.side, count: t.count, total: t.total });
     }
-    const list = [...lines.values()].sort((a, b) => b.total - a.total);
     const bought = list.filter((l) => l.side === 'buy').reduce((s, l) => s + l.total, 0);
     const sold = list.filter((l) => l.side === 'sell').reduce((s, l) => s + l.total, 0);
     rounds.push({ r, list, bought, sold });
@@ -427,8 +427,8 @@ function ExchangeActivity({ state, me }: { state: GameState; me: string }) {
           </div>
           {list.length > 0 && (
             <ul className="activity-list">
-              {list.map((l) => (
-                <li key={`${l.player}${l.ticker}${l.side}`} style={{ borderLeftColor: COLOR[l.ticker] }}>
+              {list.map((l, i) => (
+                <li key={i} style={{ borderLeftColor: COLOR[l.ticker] }}>
                   <PieceBadge piece={pieceFor(state, l.player)} size={20} />
                   <span className="activity-what">
                     {name(l.player)} {l.side === 'buy' ? 'bought' : 'sold'} {l.count} <Co t={l.ticker} on="light" />
