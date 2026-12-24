@@ -290,7 +290,15 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
               <li key={t} className={`co-row ${c.status}`} style={{ borderLeftColor: COLOR[t] }}>
                 <button className="co-row-head" onClick={() => setOpen(isOpen ? null : t)} aria-expanded={isOpen}>
                   <Co t={t} on="light" full />
-                  <span className="co-row-price">{c.status === 'active' ? money(sharePrice(state, t)) : c.status === 'absorbed' ? `Now part of ${c.absorbedInto}` : 'Not public'}</span>
+                  {c.status === 'active' ? (
+                    // The whole company's worth in black, one share's price in green.
+                    <span className="co-row-price">
+                      <span className="co-row-value">{money(sharePrice(state, t) * c.totalShares)}</span>
+                      <span className="co-row-share">{money(sharePrice(state, t))} a share</span>
+                    </span>
+                  ) : (
+                    <span className="co-row-price">{c.status === 'absorbed' ? `Now part of ${c.absorbedInto}` : 'Not public'}</span>
+                  )}
                 </button>
                 {isOpen && (
                   <div className="co-detail">

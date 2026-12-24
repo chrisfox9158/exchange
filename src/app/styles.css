@@ -2001,6 +2001,25 @@ select {
   font-weight: 800;
 }
 
+.co-row.active .co-row-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.co-row-value {
+  color: var(--ink);
+}
+
+.co-row-share {
+  font-family: var(--body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1f8a4c;
+}
+
 .co-row.dormant .co-row-price,
 .co-row.absorbed .co-row-price {
   font-family: var(--body);
