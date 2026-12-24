@@ -100,6 +100,17 @@ describe('holdouts and shareholders in the path', () => {
     expect(s.players.a!.cash).toBeLessThan(before);
   });
 
+  it('offers the CEO the sale when they land on their own frontier lot', () => {
+    let s = game();
+    activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2']);
+    s.lots['LOT:MRDN-E-3']!.owner = 'a';
+    s = landOn(s, 'a', 'LOT:MRDN-E-3');
+    expect(s.phase).toMatchObject({ kind: 'join-offer', owner: 'a', lander: 'a' });
+    s = run(s, { type: 'respondJoin', player: 'a', join: true });
+    expect(s.lots['LOT:MRDN-E-3']).toEqual({ owner: null, company: 'MRDN' });
+    expect(s.companies.MRDN.holdings.a).toBeGreaterThan(30);
+  });
+
   it('runs offer, rejection, and the 3× buyout the holdout can’t refuse', () => {
     let s = game();
     activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2', 'LOT:MRDN-E-3']);

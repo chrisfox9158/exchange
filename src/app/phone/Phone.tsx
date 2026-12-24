@@ -288,7 +288,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
           <h3>Sell <LotName id={ph.lotId} /> into <Co t={ph.ticker} on="light" />?</h3>
           <p>
             It sits on the company's frontier. Sell it in for {ph.shares} new shares (about {money(ph.shares * per)}), and it becomes company land.
-            {ph.lander !== me ? ` Keep it and ${name(ph.lander)} pays you the toll.` : ' Or keep it.'}
+            {ph.lander !== me ? ` Keep it and ${name(ph.lander)} pays you the toll.` : ' Or keep it for now.'}
           </p>
           <div className="row">
             <button className="primary" onClick={() => act({ type: 'respondJoin', player: me, join: true })}>

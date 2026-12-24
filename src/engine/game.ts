@@ -386,6 +386,8 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       }
       events.push({ kind: 'join-declined', ticker: ph.ticker, lotId: ph.lotId, owner: ph.owner });
       if (ph.lander !== ph.owner) chargeLotToll(ctx, state.players[ph.lander]!, ph.lotId);
+      // Kept by the owner who landed on it: the usual rent for checking on your own property.
+      else bonus(ctx, state.players[ph.owner]!, Math.round(lotToll(state, ph.lotId) * (state.config.landing?.ownLotRent ?? 0)), 'own-lot', ph.lotId);
       break;
     }
 
@@ -534,6 +536,14 @@ function land(ctx: Ctx, player: PlayerState) {
   if (square.kind === 'lot') {
     const lot = state.lots[square.id]!;
     if (lot.owner === player.id) {
+      // Your own lot on a company's frontier, and you're a shareholder: you may sell it in.
+      const ticker = frontierCompanyFor(state, square.id, player.id);
+      if (ticker) {
+        const shares = sharesForLot(state, ticker, square.id);
+        state.phase = { kind: 'join-offer', ticker, lotId: square.id, owner: player.id, lander: player.id, shares };
+        ctx.events.push({ kind: 'join-offered', ticker, lotId: square.id, owner: player.id, shares });
+        return;
+      }
       // Checking on your own property: a little rent from the bank.
       bonus(ctx, player, Math.round(lotToll(state, square.id) * (state.config.landing?.ownLotRent ?? 0)), 'own-lot', square.id);
       return;
