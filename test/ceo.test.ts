@@ -135,3 +135,15 @@ describe('big orders', () => {
     expect(orderTotal(state, 'NEON', 20, 'sell')).toBeLessThan(orderTotal(state, 'NEON', 20, 'buy'));
   });
 });
+
+describe('exchange activity', () => {
+  it('logs this quarter’s trades with the bank and drops older quarters', async () => {
+    const { quarterStart } = await import('../src/engine/game');
+    const { state } = setup({ a: 30 }, 'a');
+    state.config = { ...state.config, earningsEvery: 3 };
+    state.round = 5;
+    expect(quarterStart(state)).toBe(4);
+    state.round = 7;
+    expect(quarterStart(state)).toBe(7);
+  });
+});

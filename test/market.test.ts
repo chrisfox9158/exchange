@@ -102,6 +102,14 @@ describe('trading on the Exchange', () => {
     expect(after.companies.BKFL.holdings.b).toBe(12);
   });
 
+  it('logs trades with the bank for the activity readout, keeping only this quarter', () => {
+    const s = tradingBlackflame();
+    s.players.b!.position = 'ZONE:Ticker Tape';
+    s.trades = [{ round: s.round - 3, player: 'a', ticker: 'BKFL', side: 'buy', count: 1, total: 10 }];
+    const after = apply(s, { type: 'buyShares', player: 'b', ticker: 'BKFL', count: 2 }).state;
+    expect(after.trades).toEqual([expect.objectContaining({ round: s.round, player: 'b', ticker: 'BKFL', side: 'buy', count: 2 })]);
+  });
+
   it('pushes the price up on buys and down on sells', () => {
     const s = tradingBlackflame();
     s.players.b!.position = EXCHANGE_ID;

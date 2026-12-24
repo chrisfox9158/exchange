@@ -47,7 +47,7 @@ import { owe, pay, payCompany } from './money';
 import { autoCloseVote, resolveVote, startVote } from './votes';
 import { moveOptions } from './movement';
 import { rollDie } from './rng';
-import { GameError, type Action, type DealSide, type GameEvent, type GameState, type Phase, type PlayerState, type Short, SAVE_VERSION } from './state';
+import { GameError, type Action, type DealSide, type GameEvent, type GameState, type Phase, type PlayerState, type Short, type Trade, SAVE_VERSION } from './state';
 
 export { BOARD } from './boardInstance';
 export { lotPrice, lotToll, sharePrice, companyToll, stake } from './market';
@@ -210,6 +210,7 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       c.holdings[player.id] = (c.holdings[player.id] ?? 0) + action.count;
       moveSentiment(state, action.ticker, action.count);
       events.push({ kind: 'shares-bought', player: player.id, ticker: action.ticker, count: action.count, price, discount });
+      logTrade(state, { round: state.round, player: player.id, ticker: action.ticker, side: 'buy', count: action.count, total: cost });
       refreshCeo(ctx, action.ticker);
       break;
     }
@@ -744,6 +745,7 @@ function sellShares(ctx: Ctx, player: PlayerState, ticker: Ticker, count: number
   c.pool += count;
   moveSentiment(state, ticker, -count);
   events.push({ kind: 'shares-sold', player: player.id, ticker, count, price });
+  logTrade(state, { round: state.round, player: player.id, ticker, side: 'sell', count, total });
   refreshCeo(ctx, ticker);
 }
 
@@ -810,8 +812,20 @@ export function checkEnding(ctx: Ctx) {
   events.push({ kind: 'game-over', winner, reason });
 }
 
+/** The first round of the quarter `round` falls in (a quarter is one earnings period). */
+export function quarterStart(state: GameState, round = state.round): number {
+  const every = Math.max(1, state.config.earningsEvery ?? 3);
+  return Math.floor((round - 1) / every) * every + 1;
+}
+
+function logTrade(state: GameState, t: Trade) {
+  state.trades = [...(state.trades ?? []).filter((x) => x.round >= quarterStart(state)), t];
+}
+
 function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
+  // Only this quarter's trades are kept.
+  if (state.trades?.length) state.trades = state.trades.filter((x) => x.round >= quarterStart(state));
   state.voteCalled = false;
   // Remember the price at each turn start, a round's worth back, for the TV's past-round change.
   const lap = state.turnOrder.filter((id) => !state.players[id]!.out).length + 1;

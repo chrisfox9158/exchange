@@ -380,7 +380,67 @@ export function MarketView({ state, me }: { state: GameState; me: string }) {
         </ul>
         <p className="muted">Cash is private. Everything else is public.</p>
       </section>
+      <ExchangeActivity state={state} me={me} />
     </div>
+  );
+}
+
+/**
+ * This quarter's buying and selling with the bank, round by round, newest first: who bought or
+ * sold how many of what, for how much. Private deals between players aren't shown.
+ */
+function ExchangeActivity({ state, me }: { state: GameState; me: string }) {
+  const every = Math.max(1, state.config.earningsEvery ?? 3);
+  const first = Math.floor((state.round - 1) / every) * every + 1;
+  const last = first + every - 1;
+  const trades = (state.trades ?? []).filter((t) => t.round >= first);
+  const name = (id: string) => (id === me ? 'You' : state.players[id]!.name);
+  // One line per player, company and side in each round.
+  const rounds = [];
+  for (let r = state.round; r >= first; r--) {
+    const lines = new Map<string, { player: string; ticker: Ticker; side: 'buy' | 'sell'; count: number; total: number }>();
+    for (const t of trades.filter((x) => x.round === r)) {
+      const key = `${t.player}|${t.ticker}|${t.side}`;
+      const line = lines.get(key) ?? { player: t.player, ticker: t.ticker, side: t.side, count: 0, total: 0 };
+      line.count += t.count;
+      line.total += t.total;
+      lines.set(key, line);
+    }
+    const list = [...lines.values()].sort((a, b) => b.total - a.total);
+    const bought = list.filter((l) => l.side === 'buy').reduce((s, l) => s + l.total, 0);
+    const sold = list.filter((l) => l.side === 'sell').reduce((s, l) => s + l.total, 0);
+    rounds.push({ r, list, bought, sold });
+  }
+  return (
+    <section className="card exchange-activity">
+      <h3>Exchange activity</h3>
+      <p className="muted">
+        This quarter{every === 3 ? ` (year ${Math.ceil(state.round / 12)}, Q${Math.ceil((((state.round - 1) % 12) + 1) / 3)})` : ''}: rounds {first}–{last}. Shares bought and sold with the bank; private deals aren't shown.
+      </p>
+      {rounds.map(({ r, list, bought, sold }) => (
+        <div key={r} className="activity-round">
+          <div className="activity-head">
+            <b>Round {r}</b>
+            <span className="muted">
+              {list.length === 0 ? (r === state.round ? 'Nothing yet' : 'No trades') : [bought > 0 && `${money(bought)} bought`, sold > 0 && `${money(sold)} sold`].filter(Boolean).join(', ')}
+            </span>
+          </div>
+          {list.length > 0 && (
+            <ul className="activity-list">
+              {list.map((l) => (
+                <li key={`${l.player}${l.ticker}${l.side}`} style={{ borderLeftColor: COLOR[l.ticker] }}>
+                  <PieceBadge piece={pieceFor(state, l.player)} size={20} />
+                  <span className="activity-what">
+                    {name(l.player)} {l.side === 'buy' ? 'bought' : 'sold'} {l.count} <Co t={l.ticker} on="light" />
+                  </span>
+                  <span className={`activity-total ${l.side}`}>{money(l.total)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 

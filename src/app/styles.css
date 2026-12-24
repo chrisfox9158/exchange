@@ -3271,3 +3271,52 @@ details.how[open] summary {
 .who-stake .ceo-star {
   margin-left: 0;
 }
+
+/* Exchange activity: this quarter's trades with the bank, round by round. */
+.activity-round + .activity-round {
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(24, 58, 43, 0.12);
+}
+
+.activity-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.activity-head .muted {
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.activity-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.activity-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 0.5rem;
+  border-left: 4px solid;
+}
+
+.activity-what {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.activity-total {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.activity-total.sell {
+  color: var(--ink-soft);
+}

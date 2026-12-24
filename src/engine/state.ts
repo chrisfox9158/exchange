@@ -164,6 +164,17 @@ export type Phase =
   | { kind: 'end-turn' }
   | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' | 'closing-bell' };
 
+/** One share purchase or sale with the bank. */
+export interface Trade {
+  round: number;
+  player: string;
+  ticker: Ticker;
+  side: 'buy' | 'sell';
+  count: number;
+  /** The whole order's cost or proceeds. */
+  total: number;
+}
+
 export interface GameState {
   /** Bumped whenever saved games from older builds can't be read. */
   version: typeof SAVE_VERSION;
@@ -196,6 +207,8 @@ export interface GameState {
   shorts?: Short[];
   /** Whether the current player has already called a takeover vote this turn: one per turn. */
   voteCalled?: boolean;
+  /** This quarter's share trades on the Exchange (and at HQs), for the phones' activity readout. Private deals aren't in it. */
+  trades?: Trade[];
 }
 
 export type Action =
