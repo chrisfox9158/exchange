@@ -127,14 +127,19 @@ export function box(scene: THREE.Object3D, w: number, h: number, d: number, x: n
 /** Draws a scene small, then enlarges it with 5-bit colour and an ordered dither, as the consoles did. */
 export class Retro {
   private r: THREE.WebGLRenderer;
-  private rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, stencilBuffer: true, type: THREE.HalfFloatType });
+  private rt: THREE.WebGLRenderTarget;
+  /** Twice the size and averaged down, so a thin fence seen from far off doesn't break into dashes. */
+  private soft: THREE.WebGLRenderTarget | null = null;
+  private screen: THREE.ShaderMaterial;
+  private static target = (w: number, h: number, filter: THREE.MagnificationTextureFilter = THREE.NearestFilter) => new THREE.WebGLRenderTarget(w, h, { minFilter: filter, magFilter: filter, stencilBuffer: true, type: THREE.HalfFloatType });
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private post = new THREE.Scene();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, readonly w = W, readonly h = H) {
+    this.rt = Retro.target(w, h);
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, preserveDrawingBuffer: true });
     this.r.setPixelRatio(1);
-    this.r.setSize(W, H, false);
+    this.r.setSize(w, h, false);
     this.r.outputColorSpace = THREE.LinearSRGBColorSpace;
     const fragmentShader = `uniform sampler2D t; varying vec2 v;
       float b2(vec2 a){ a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
@@ -142,11 +147,14 @@ export class Retro {
       void main(){ vec3 c = texture2D(t, v).rgb; c = c / (1. + .18 * c); c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
         c = floor(c * 31. + b4(gl_FragCoord.xy)) / 31.; gl_FragColor = vec4(c, 1.); }`;
     const vertexShader = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-    this.post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: this.rt.texture } }, vertexShader, fragmentShader })));
+    this.screen = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader, fragmentShader });
+    this.post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.screen));
   }
 
-  draw(scene: THREE.Scene, cam: THREE.Camera) {
-    this.r.setRenderTarget(this.rt);
+  draw(scene: THREE.Scene, cam: THREE.Camera, smooth = false) {
+    const rt = smooth ? (this.soft ??= Retro.target(this.w * 2, this.h * 2, THREE.LinearFilter)) : this.rt;
+    this.screen.uniforms.t!.value = rt.texture;
+    this.r.setRenderTarget(rt);
     this.r.clear();
     this.r.render(scene, cam);
     this.r.setRenderTarget(null);
@@ -155,6 +163,7 @@ export class Retro {
 
   dispose() {
     this.rt.dispose();
+    this.soft?.dispose();
     this.r.dispose();
   }
 }

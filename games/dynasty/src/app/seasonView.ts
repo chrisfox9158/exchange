@@ -1,11 +1,12 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
 import { cardsOf, type Moment, type RaceCard, type Slot } from '../engine/calendar';
-import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness } from '../engine/breeding';
+import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
+import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
 import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Ability } from '../engine/horse';
 import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, likes, overall, quirksOf, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
 import { STYLE_NAMES } from '../engine/names';
-import { barred, horsesOf, JOBS, onBye, stableOf, standings, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type Season } from '../engine/season';
+import { barred, horsesOf, JOBS, onBye, stableOf, standings, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type Season } from '../engine/season';
 import type { Weather } from '../engine/weather';
 import type { Hide } from '../tv/looks';
 
@@ -59,6 +60,8 @@ export interface HorseView extends Seen {
   /** Why she can't be bred now, or null when she can. */
   breed: string | null;
   carrying: string | null;
+  /** Where it can be seen on the ranch. */
+  seen: ReturnType<typeof whereabouts>;
   fee: number | null;
   fair: number;
   covers: number;
@@ -77,8 +80,19 @@ export interface StudView {
   name: string;
   owner: string | null;
   fee: number;
-  known: string;
+  about: string;
   hide: Hide;
+  /** His own letters, at the best age of his life. */
+  tier: Tier;
+  tiers: Record<Ability, Tier>;
+  /** "20 starts, 6 wins, 2 of them big ones". */
+  record: string;
+  /** How his grown foals turned out: how many, and how many on each letter from F to S. */
+  foals: number;
+  spread: Record<Ability, number[]>;
+  notes: string[];
+  /** For each of this stable's mares, the letters a foal would likely fall between. */
+  likely: Record<string, Record<Ability, [Tier, Tier]>>;
   /** How closely related he is to each of this stable's mares. */
   kin: Record<string, Closeness>;
 }
@@ -160,7 +174,7 @@ function mine(st: Season, h: GameHorse): HorseView {
   const quirks = quirksOf(g).map((q) => QUIRK_NAMES[q]);
   const mating = st.matings.find((m) => m.mare === h.id);
   return {
-    ...seen(st, h), sex: l.sex, age: l.age, place: h.place, abilities: a, best: span(bestAt(a)), shape: shapeOf(l.condition),
+    ...seen(st, h), sex: l.sex, age: l.age, place: h.place, seen: whereabouts(st, h), abilities: a, best: span(bestAt(a)), shape: shapeOf(l.condition),
     temper: known >= 0.05 ? TEMPER_NAMES[g.temper[0]] : null, mud: known >= 0.12 ? wetName((g.wet[0] + g.wet[1]) / 2) : null, quirks: known >= 0.18 ? quirks.join(', ') || 'None' : null,
     job: h.job, feed: h.feed, favorite, tried: h.tried,
     jobs: Object.fromEntries(JOBS.map((name) => [name, { easy: guess({ name, hard: false }, h.feed), hard: guess({ name, hard: name !== 'rest' }, h.feed) }])) as HorseView['jobs'],
@@ -188,6 +202,29 @@ function reason(st: Season, h: GameHorse, slot: Slot, place: number): string | n
   return overall(h.life) < (field[2] ?? 0) - 3 ? 'Better horses in the race' : place <= 3 ? 'It ran well' : 'Not its day';
 }
 
+const wins = (starts: number, won: number, grand: number) => `${starts} ${starts === 1 ? 'start' : 'starts'}, ${won} ${won === 1 ? 'win' : 'wins'}${grand ? `, ${grand} of them big` : ''}`;
+function studView(st: Season, x: Stud, mares: GameHorse[]): StudView {
+  const h = st.horses[x.id], at = st.sires.findIndex((q) => q.id === x.id), pub = st.sires[at];
+  const foals = foalsOf(st, x.id), n = foals.length, ran = pub && career(pub);
+  const notes: string[] = [];
+  if (n) {
+    const poor = ABILITIES.filter((k) => foals.every((f) => 'FDC'.includes(f.tiers[k]))), rich = ABILITIES.filter((k) => foals.filter((f) => 'SA'.includes(f.tiers[k])).length > n / 2);
+    if (n >= 5 && rich.length) notes.push(`More than half his foals had an A or better for ${WORDS[rich[0]!]}.`);
+    if (n >= 5 && poor.length) notes.push(`No foal of his has done better than a C for ${WORDS[poor[0]!]}.`);
+    const mood = most(foals.map((f) => f.temper))!, wet = foals.filter((f) => f.wet > 0.25).length, dry = foals.filter((f) => f.wet < -0.25).length;
+    if (n >= 5 && mood.of > n * 0.35) notes.push(`${mood.of} of the ${n} are ${TEMPER_NAMES[mood.what].toLowerCase()}.`);
+    if (n >= 5 && Math.max(wet, dry) > n * 0.25) notes.push(wet >= dry ? `${wet} love mud.` : `${dry} hate mud.`);
+  }
+  const coat = coatOf(x.genes);
+  return {
+    id: x.id, name: x.name, owner: stableOf(st, x.owner)?.name ?? null, fee: x.fee, about: `${COATS[coat]} stallion`, hide: { coat, marks: h?.marks ?? at * 37 + 5 }, ...prime(x.genes),
+    record: ran ? wins(ran.starts, ran.wins, ran.grand) : h && h.record.starts ? wins(h.record.starts, h.record.wins, h.record.grand) : 'Never raced',
+    foals: n, spread: Object.fromEntries(ABILITIES.map((k) => [k, spread(foals, k)])) as StudView['spread'], notes,
+    likely: Object.fromEntries(mares.map((m) => { const now = abilitiesNow(m.life); return [m.id, Object.fromEntries(ABILITIES.map((k) => [k, likely(foals, m.life, now, k)]))]; })) as StudView['likely'],
+    kin: Object.fromEntries(mares.map((m) => [m.id, kinship(st, m.id, x.id)])),
+  };
+}
+
 export function seasonView(st: Season, id: string, { left, racing, lot = 0, live = false }: { left: number | null; racing: boolean; lot?: number; live?: boolean }): SeasonView {
   const s = stableOf(st, id)!, order = standings(st), { step } = st.now;
   const own = horsesOf(st, id);
@@ -207,11 +244,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
     family: Object.fromEntries(own.map((h) => [h.id, { sire: branch(st, h.sire), dam: branch(st, h.dam) }])),
     market: !open ? [] : Object.values(st.horses).filter((h) => h.asking !== null && h.owner !== id).map((h) => ({ ...seen(st, h), price: h.asking!, seller: stableOf(st, h.owner)?.name ?? null, cant: cantBuy(st, s, h, h.asking!) })).sort((a, b) => b.price - a.price),
     offered: Object.fromEntries(st.offers.filter((o) => o.from === id).map((o) => [o.horse, o.amount])),
-    studs: step !== 'ranch' ? [] : studs(st, id).map((x) => {
-      const h = st.horses[x.id], pub = st.sires.findIndex((q) => q.id === x.id);
-      const best = pub >= 0 ? st.sires[pub]!.known : [...ABILITIES].sort((a, b) => abilitiesNow(h!.life)[b] - abilitiesNow(h!.life)[a]).slice(0, 2);
-      return { id: x.id, name: x.name, owner: stableOf(st, x.owner)?.name ?? null, fee: x.fee, known: best.map((k) => (k === 'accel' ? 'Accel' : WORDS[k])).join(' and '), hide: { coat: coatOf(x.genes), marks: h?.marks ?? pub * 37 + 5 }, kin: Object.fromEntries(own.filter((m) => m.life.sex === 'filly').map((m) => [m.id, kinship(st, m.id, x.id)])) };
-    }).sort((a, b) => Number(!a.owner) - Number(!b.owner) || b.fee - a.fee),
+    studs: step !== 'ranch' ? [] : studs(st, id).map((x) => studView(st, x, own.filter((m) => m.life.sex === 'filly' && m.life.age > 1))).sort((a, b) => Number(!a.owner) - Number(!b.owner) || b.fee - a.fee),
     sale: step !== 'auction' ? null : {
       at: st.sale.at, lots: st.sale.lots.map((l) => ({ ...seen(st, st.horses[l.horse]!), start: l.start, sold: l.sold ? `${stableOf(st, l.sold.to)!.name}, $${Math.round(l.sold.for / 1000)}k` : null })),
       high: st.sale.high && { name: stableOf(st, st.sale.high.stable)!.name, amount: st.sale.high.amount, mine: st.sale.high.stable === id }, next, steps: [next, next + raise(next), next + raise(next) * 3],

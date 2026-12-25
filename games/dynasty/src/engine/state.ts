@@ -153,6 +153,16 @@ export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' =
 export const isCrown = (h: GameHorse, year: number) => h.record.classics.filter((y) => y === year).length === 3;
 /** On a bye a stable may still run one horse, which then gets no rest. */
 export const onBye = (st: Season, s: Stable) => s.bye === st.now.week;
+/** Where a horse can be seen on the ranch: resting horses and foals are out in the paddock, one of the
+ *  horses in work is on the track, a different one from week to week, and everyone else is in the barn. */
+export function whereabouts(st: Season, h: GameHorse): 'paddock' | 'track' | 'barn' {
+  const s = st.stables.find((x) => x.id === h.owner);
+  if (!s || h.place === 'breeding') return 'barn';
+  const rests = (x: GameHorse) => x.job.name === 'rest' || onBye(st, s) || st.matings.some((m) => m.mare === x.id);
+  if (h.place === 'field' || rests(h)) return 'paddock';
+  const draw = (x: GameHorse) => { let n = st.now.year * 6 + st.now.week; for (const c of x.id) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) >>> 1; return n; };
+  return horsesOf(st, s.id, 'racing').filter((x) => !rests(x)).sort((a, b) => draw(a) - draw(b))[0] === h ? 'track' : 'barn';
+}
 export const inFoal = (st: Season, h: GameHorse) => h.bred === st.now.year;
 
 /** Why this horse can't go in this race, or null when it can. */
