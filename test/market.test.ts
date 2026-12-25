@@ -196,12 +196,20 @@ describe('the board of shareholders', () => {
     expect(s.companies.BKFL.ceo).toBe('a');
   });
 
-  it('allows one vote call per turn, reset on the next turn', () => {
+  it('caps deal offers at three per player per turn', () => {
     let s = tradingBlackflame();
-    s = run(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' }, { type: 'closeVote' });
-    expect(() => apply(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' })).toThrow(/already called a vote/);
+    s.players.b!.position = 'ZONE:Ticker Tape';
+    const offer = { type: 'proposeDeal' as const, player: 'b', to: 'a', give: { cash: 1, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: [] } };
+    for (let i = 0; i < 3; i++) s = run(s, offer);
+    expect(() => apply(s, offer)).toThrow(/made 3 offers/);
+  });
+
+  it('allows three vote calls per turn, reset on the next turn', () => {
+    let s = tradingBlackflame();
+    for (let i = 0; i < 3; i++) s = run(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' }, { type: 'closeVote' });
+    expect(() => apply(s, { type: 'callVote', player: 'b', ticker: 'BKFL', challenger: 'b' })).toThrow(/called 3 votes/);
     s = run(s, { type: 'endTurn', player: 'b' });
-    expect(s.voteCalled).toBe(false);
+    expect(s.votesCalled).toBe(0);
   });
 
   it('lets a player with more than half of all shares buy everyone else out', () => {

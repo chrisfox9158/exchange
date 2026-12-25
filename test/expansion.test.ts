@@ -100,6 +100,21 @@ describe('holdouts and shareholders in the path', () => {
     expect(s.players.a!.cash).toBeLessThan(before);
   });
 
+  it('previews a forced merger before anyone commits, with the split and who could take control', async () => {
+    const { pendingMerger } = await import('../src/engine/preview');
+    let s = game();
+    activate(s, 'MRDN', { a: 30, c: 10 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2', 'LOT:MRDN-E-3']);
+    activate(s, 'NEON', { b: 80 }, ['LOT:NEON-E-2', 'LOT:NEON-E-3']);
+    const before = structuredClone(s);
+    s.phase = { kind: 'company-offer', move: 'expand', ticker: 'MRDN', lotId: 'LOT:NEON-E-1', lander: 'a', ceo: 'a', price: 100 };
+    const m = pendingMerger(s);
+    expect(m).toMatchObject({ acquirer: 'MRDN', targets: ['NEON'], ceo: 'a', ceoBefore: 'a' });
+    expect(m!.holders[0]!.player).toBe('b');
+    expect(m!.majority).toBe('b');
+    expect(s.companies.NEON.status).toBe('active');
+    expect(before.companies.MRDN.holdings).toEqual(s.companies.MRDN.holdings);
+  });
+
   it('offers the CEO the sale when they land on their own frontier lot', () => {
     let s = game();
     activate(s, 'MRDN', { a: 30 }, ['LOT:MRDN-E-1', 'LOT:MRDN-E-2']);

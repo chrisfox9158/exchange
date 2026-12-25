@@ -13,6 +13,7 @@ import { Alerts, MarketView, PaceCard, route } from './Extras';
 import { listOf, sideText } from '../narrate';
 import { sideValue } from '../../engine/deals';
 import { Co, LotName, Rich, lotRef } from '../Rich';
+import { pendingMerger, previewMerger, type MergerPreview } from '../../engine/preview';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
@@ -223,13 +224,15 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
         ph.move === 'expand'
           ? `${name(ph.lander)} landed on your frontier. It costs ${money(ph.price)}.${funding}`
           : `${name(ph.lander)} landed on a rival lot touching your territory. Capturing costs ${money(ph.price)} (3× list), paid to the rival's shareholders.${funding} If you pass, ${name(ph.lander)} pays the rival's toll.`;
+      const merger = pendingMerger(state);
       return (
         <Card title={what}>
           <p>{why}</p>
+          {merger && <MergerWarning state={state} me={me} m={merger} />}
           <div className="row">
-            <button className="primary" disabled={p.cash < yours} onClick={() => act({ type: 'companyDecision', player: me, accept: true })}>
+            <SureButton merger={merger} disabled={p.cash < yours} onClick={() => act({ type: 'companyDecision', player: me, accept: true })}>
               {ph.move === 'expand' ? 'Expand' : 'Capture'}: you pay {money(yours)}
-            </button>
+            </SureButton>
             <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
           </div>
         </Card>
@@ -283,6 +286,7 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       const lot = lotRef(ph.lotId);
       if (ph.owner !== me) return <Waiting text={`${name(ph.owner)} is deciding whether to sell ${lot} into ${co(ph.ticker)}.`} />;
       const per = sharePrice(state, ph.ticker);
+      const merger = pendingMerger(state);
       return (
         <section className="card">
           <h3>Sell <LotName id={ph.lotId} /> into <Co t={ph.ticker} on="light" />?</h3>
@@ -290,10 +294,11 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
             It sits on the company's frontier. Sell it in for {ph.shares} new shares (about {money(ph.shares * per)}), and it becomes company land.
             {ph.lander !== me ? ` Keep it and ${name(ph.lander)} pays you the toll.` : ' Or keep it for now.'}
           </p>
+          {merger && <MergerWarning state={state} me={me} m={merger} />}
           <div className="row">
-            <button className="primary" onClick={() => act({ type: 'respondJoin', player: me, join: true })}>
+            <SureButton merger={merger} onClick={() => act({ type: 'respondJoin', player: me, join: true })}>
               Sell in for {ph.shares} shares
-            </button>
+            </SureButton>
             <button onClick={() => act({ type: 'respondJoin', player: me, join: false })}>Keep it</button>
           </div>
         </section>
@@ -308,10 +313,11 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
             {ph.offer && (ph.offer.lots.length > 0 || Object.keys(ph.offer.shares).length > 0) && <>, worth {money(sideValue(state, ph.offer))} today</>}. The lot is worth{' '}
             {money(lotPrice(state, ph.lotId))}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
           </p>
+          {pendingMerger(state) && <MergerWarning state={state} me={me} m={pendingMerger(state)!} />}
           <div className="row">
-            <button className="primary" onClick={() => act({ type: 'respondBuyout', player: me, accept: true })}>
+            <SureButton merger={pendingMerger(state)} onClick={() => act({ type: 'respondBuyout', player: me, accept: true })}>
               Accept
-            </button>
+            </SureButton>
             <button onClick={() => act({ type: 'respondBuyout', player: me, accept: false })}>Hold out</button>
           </div>
         </Card>
@@ -376,16 +382,19 @@ function BuyoutOffer({ state, me, act, lotId, ticker }: P & { lotId: string; tic
   const [offer, setOffer] = useState<DealSide>({ cash: Math.round(list * 1.5), shares: {}, lots: [] });
   const owner = state.players[state.lots[lotId]!.owner!]!;
   const worth = sideValue(state, offer);
+  // If the owner says yes, does the lot set off a merger? Try it on a copy.
+  const merger = worth > 0 ? previewMerger(state, [{ type: 'companyDecision', player: me, accept: true, package: offer }, { type: 'respondBuyout', player: state.lots[lotId]!.owner!, accept: true }]) : null;
   return (
     <Card title={`Buy out ${lotRef(lotId)}?`}>
       <p>
         {owner.name} owns this lot in <Co t={ticker} on="light" />'s path. Make an offer in cash, shares, your own lots, or a mix. If they say no, you can pay 3× list ({money(list * state.config.buyoutMultiple)}) or walk away.
       </p>
       <SideEditor state={state} owner={me} side={offer} onChange={setOffer} title="Your offer" exclude={lotId} />
+      {merger && <MergerWarning state={state} me={me} m={merger} note="if they accept" />}
       <div className="row">
-        <button className="primary" disabled={worth <= 0} onClick={() => act({ type: 'companyDecision', player: me, accept: true, package: offer })}>
+        <SureButton merger={merger} disabled={worth <= 0} onClick={() => act({ type: 'companyDecision', player: me, accept: true, package: offer })}>
           Offer {money(worth)} worth
-        </button>
+        </SureButton>
         <button onClick={() => act({ type: 'companyDecision', player: me, accept: false })}>Not yet</button>
       </div>
     </Card>
@@ -397,22 +406,24 @@ function ForceBuyout({ state, me, act, amount, owner, lander, lotId }: P & { amo
   const p = state.players[me]!;
   const [mix, setMix] = useState<DealSide | null>(null);
   const worth = mix ? sideValue(state, mix) : 0;
+  const merger = pendingMerger(state);
   return (
     <Card title={`${owner} held out`}>
       <p>
         Pay {money(amount)} (3× list) and the lot is yours, no refusing. You can pay in cash, shares, your own lots, or a mix worth at least that. Or walk away and {lander} pays the toll.
       </p>
       {mix && <SideEditor state={state} owner={me} side={mix} onChange={setMix} title={`Your payment: ${money(worth)} of ${money(amount)}`} exclude={lotId} />}
+      {merger && <MergerWarning state={state} me={me} m={merger} />}
       <div className="row">
         {mix ? (
-          <button className="primary" disabled={worth < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true, with: mix })}>
+          <SureButton merger={merger} disabled={worth < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true, with: mix })}>
             Pay {money(worth)} worth
-          </button>
+          </SureButton>
         ) : (
           <>
-            <button className="primary" disabled={p.cash < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true })}>
+            <SureButton merger={merger} disabled={p.cash < amount} onClick={() => act({ type: 'forceBuyout', player: me, pay: true })}>
               Pay {money(amount)} cash
-            </button>
+            </SureButton>
             <button onClick={() => setMix({ cash: Math.min(Math.floor(p.cash), amount), shares: {}, lots: [] })}>Pay with a mix</button>
           </>
         )}
@@ -680,8 +691,8 @@ function TurnTools({ state, me, act }: P) {
                 </div>
                 {ceo !== me && (
                   <p className="board-note">
-                    {state.voteCalled
-                      ? 'You’ve called your vote for this turn. You can call another next turn.'
+                    {(state.votesCalled ?? 0) >= (state.config.votesPerTurn ?? 3)
+                      ? `You’ve called ${state.config.votesPerTurn ?? 3} votes this turn. You can call more next turn.`
                       : `A vote needs more than half of the ${voting} player-held shares. You have ${held}.`}
                   </p>
                 )}
@@ -689,7 +700,7 @@ function TurnTools({ state, me, act }: P) {
                 {(ceo !== me || canSqueeze) && (
                   <div className="row">
                     {ceo !== me && (
-                      <button disabled={!!state.voteCalled} onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>
+                      <button disabled={(state.votesCalled ?? 0) >= (state.config.votesPerTurn ?? 3)} onClick={() => act({ type: 'callVote', player: me, ticker: t, challenger: me })}>
                         Call a vote for me
                       </button>
                     )}
@@ -722,10 +733,15 @@ function DealMaker({ state, me, act }: P) {
   const [give, setGive] = useState<DealSide>({ cash: 0, shares: {}, lots: [] });
   const [get, setGet] = useState<DealSide>({ cash: 0, shares: {}, lots: [] });
   if (!canPropose || others.length === 0) return null;
+  const maxDeals = state.config.dealsPerTurn ?? 3;
+  const left = maxDeals - (state.dealsProposed?.[me] ?? 0);
   if (!open)
     return (
       <Card title="Make a deal">
-        <button onClick={() => setOpen(true)}>Propose a deal</button>
+        <button disabled={left <= 0} onClick={() => setOpen(true)}>
+          Propose a deal
+        </button>
+        <p className="muted">{left > 0 ? `${left} of ${maxDeals} offers left this turn.` : `You've made ${maxDeals} offers this turn. More next turn.`}</p>
       </Card>
     );
   const submit = () => {
@@ -922,4 +938,82 @@ function useClock(until: number): number {
     return () => clearInterval(t);
   }, [until]);
   return now;
+}
+
+/**
+ * What a merger would do, shown before anyone commits: who absorbs whom, who runs it after, how
+ * the shares would be split, and whether that hands someone else control.
+ */
+function MergerWarning({ state, me, m, note }: { state: GameState; me: string; m: MergerPreview; note?: string }) {
+  const name = (id: string | null) => (id === null ? 'nobody' : id === me ? 'you' : state.players[id]!.name);
+  const Name = (id: string | null) => {
+    const n = name(id);
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  };
+  return (
+    <div className="merger-warning">
+      <h4>This forces a merger{note ? ` ${note}` : ''}</h4>
+      <p>
+        <Co t={m.acquirer} on="light" /> absorbs{' '}
+        {m.targets.map((t, i) => (
+          <span key={t}>
+            {i > 0 && (i === m.targets.length - 1 ? ' and ' : ', ')}
+            <Co t={t} on="light" />
+          </span>
+        ))}{' '}
+        and becomes a conglomerate worth about {money(m.value)}. Every shareholder of the absorbed company gets <Co t={m.acquirer} on="light" /> shares worth their stake.
+      </p>
+      <p>
+        <b>CEO after:</b> {Name(m.ceo)}
+        {m.ceo === m.ceoBefore ? ' (no change)' : ` (taking over from ${name(m.ceoBefore)})`}.
+      </p>
+      <ul className="merger-split">
+        {m.holders.map((h) => (
+          <li key={h.player} className={h.player === m.majority || h.player === m.largest ? 'merger-top' : ''}>
+            <span>
+              {Name(h.player)}
+              {h.player === m.ceo && <span className="ceo-star"> ★</span>}
+            </span>
+            <span>
+              {h.shares} shares, {Math.round(h.pct * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+      {m.majority ? (
+        <p className="merger-alert">
+          {Name(m.majority)} would hold more than half the shares: enough to vote {m.majority === me ? 'yourself' : 'themselves'} CEO of the conglomerate on {m.majority === me ? 'your' : 'their'} turn.
+        </p>
+      ) : m.largest ? (
+        <p className="merger-alert">
+          {Name(m.largest)} would be the biggest holder, a vote away from running it with a little support.
+        </p>
+      ) : null}
+      {m.ceoBefore === me && m.ceo !== me && <p className="merger-alert">You lose the CEO seat.</p>}
+    </div>
+  );
+}
+
+/** A main button that asks "are you sure?" first when pressing it would force a merger. */
+function SureButton({ merger, disabled, onClick, children }: { merger: MergerPreview | null; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+  const [asking, setAsking] = useState(false);
+  if (!merger || !asking)
+    return (
+      <button className="primary" disabled={disabled} onClick={() => (merger ? setAsking(true) : onClick())}>
+        {children}
+      </button>
+    );
+  return (
+    <div className="sure">
+      <p>
+        Are you sure? This merges <Co t={merger.targets[0]!} on="light" /> into <Co t={merger.acquirer} on="light" />, and it can't be undone.
+      </p>
+      <div className="row">
+        <button className="primary danger" onClick={onClick}>
+          Yes, go ahead
+        </button>
+        <button onClick={() => setAsking(false)}>Back</button>
+      </div>
+    </div>
+  );
 }

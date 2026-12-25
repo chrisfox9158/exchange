@@ -6,6 +6,7 @@
 // `cpuAction` answers one question: is there something this CPU should do right now, and what?
 // The host's CPU driver asks it for each CPU seat in turn, with a pause so people can follow.
 
+import { pendingMerger } from '../engine/preview';
 import { isOnExchange } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
 import { buildableLots, setOf } from '../engine/buildings';
@@ -130,6 +131,14 @@ export const ATTITUDES: Record<Persona, Attitude> = {
 };
 
 export const PERSONAS = Object.keys(ATTITUDES) as Persona[];
+
+/** Whether saying yes now would force a merger that leaves another player with a majority (or costs this CPU its CEO seat). */
+function handsOverControl(state: GameState, meId: string): boolean {
+  const m = pendingMerger(state);
+  if (!m) return false;
+  if (m.majority && m.majority !== meId) return true;
+  return m.ceoBefore === meId && m.ceo !== meId;
+}
 
 /**
  * What a bundle of cash, shares and lots is worth to this CPU: market value, bent by its taste,
@@ -318,6 +327,8 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
 
     case 'company-offer': {
       if (ph.ceo !== meId) return null;
+      // Never set off a merger that hands someone else a majority of its company.
+      if (handsOverControl(state, meId)) return { type: 'companyDecision', player: meId, accept: false };
       const f = state.config.ceoFundingShare ?? 1;
       const keen = finishesMyStreet(state, meId, ph.lotId) || persona === 'tycoon' ? a.cushion / 2 : a.cushion;
       if (ph.move !== 'buyout') return { type: 'companyDecision', player: meId, accept: me.cash - ph.price * f >= keen };
@@ -339,6 +350,7 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
 
     case 'buyout-force': {
       if (ph.ceo !== meId) return null;
+      if (handsOverControl(state, meId)) return { type: 'forceBuyout', player: meId, pay: false };
       if (me.cash - ph.amount >= a.cushion) return { type: 'forceBuyout', player: meId, pay: true };
       // Short of cash: pay with a mix, if it can raise one without selling its own control.
       const pay = buildPayment(state, meId, persona, ph.amount, ph.lotId);
@@ -351,7 +363,7 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
     }
 
     case 'join-offer':
-      return ph.owner === meId ? { type: 'respondJoin', player: meId, join: rand() < a.joins } : null;
+      return ph.owner === meId ? { type: 'respondJoin', player: meId, join: !handsOverControl(state, meId) && rand() < a.joins } : null;
 
     case 'vote': {
       const c = state.companies[ph.ticker];
@@ -385,7 +397,7 @@ function endOfTurn(state: GameState, me: PlayerState, persona: Persona, rand: ()
     const mine = c.holdings[meId] ?? 0;
     // A sure-thing vote: it already holds most of the player-held shares.
     const playerHeld = Object.values(c.holdings).reduce((x, y) => x + y, 0);
-    if (!state.voteCalled && mine > 0 && c.ceo !== meId && mine * 2 > playerHeld) return { type: 'callVote', player: meId, ticker, challenger: meId };
+    if ((state.votesCalled ?? 0) < (state.config.votesPerTurn ?? 3) && mine > 0 && c.ceo !== meId && mine * 2 > playerHeld) return { type: 'callVote', player: meId, ticker, challenger: meId };
     // Full holding: buy everyone else out, if it can afford to keep its cushion.
     if (persona !== 'banker' && mine * 2 > c.totalShares && playerHeld > mine) {
       const cost = (playerHeld - mine) * sharePrice(state, ticker);
@@ -414,7 +426,7 @@ function endOfTurn(state: GameState, me: PlayerState, persona: Persona, rand: ()
       if (sell) return { type: 'sellShares', player: meId, ticker: sell, count: Math.min(3, state.companies[sell].holdings[meId]!) };
     }
     // Propose a deal: buy a private lot that would finish one of its streets.
-    if (rand() < a.proposes && !state.deals.some((d) => d.from === meId)) {
+    if (rand() < a.proposes && !state.deals.some((d) => d.from === meId) && (state.dealsProposed?.[meId] ?? 0) < (state.config.dealsPerTurn ?? 3)) {
       for (const [id, l] of Object.entries(state.lots)) {
         if (!l.owner || l.owner === meId || !finishesMyStreet(state, meId, id)) continue;
         // Offer a bundle of what it values least: cash, spare shares, other lots.

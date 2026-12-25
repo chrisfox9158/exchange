@@ -277,8 +277,9 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       if (challenger.out) throw new GameError('That player is out');
       if (c.ceo === challenger.id) throw new GameError('They already run it');
       if ((c.holdings[player.id] ?? 0) === 0) throw new GameError('Only shareholders can call a vote');
-      if (state.voteCalled) throw new GameError('You’ve already called a vote this turn');
-      state.voteCalled = true;
+      const maxVotes = state.config.votesPerTurn ?? 3;
+      if ((state.votesCalled ?? 0) >= maxVotes) throw new GameError(`You’ve called ${maxVotes} votes this turn`);
+      state.votesCalled = (state.votesCalled ?? 0) + 1;
       startVote(ctx, action.ticker, challenger.id, player.id, state.phase.kind);
       break;
     }
@@ -445,7 +446,11 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
 
     case 'proposeDeal': {
+      const maxDeals = state.config.dealsPerTurn ?? 3;
+      const made = state.dealsProposed?.[action.player] ?? 0;
+      if (made >= maxDeals) throw new GameError(`You’ve made ${maxDeals} offers this turn`);
       proposeDeal(ctx, requirePlayer(state, action.player), requirePlayer(state, action.to), action.give, action.get);
+      state.dealsProposed = { ...state.dealsProposed, [action.player]: made + 1 };
       break;
     }
 
@@ -826,7 +831,8 @@ function advanceTurn(ctx: Ctx) {
   const { state, events } = ctx;
   // Only this quarter's trades are kept.
   if (state.trades?.length) state.trades = state.trades.filter((x) => x.round >= quarterStart(state));
-  state.voteCalled = false;
+  state.votesCalled = 0;
+  state.dealsProposed = {};
   // Remember the price at each turn start, a round's worth back, for the TV's past-round change.
   const lap = state.turnOrder.filter((id) => !state.players[id]!.out).length + 1;
   for (const c of Object.values(state.companies)) {

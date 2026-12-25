@@ -99,6 +99,10 @@ export interface Config {
    * bigHolderDiscount), which old saves still use.
    */
   tollBreaks?: { holder: number; ceo: number; both: number };
+  /** CEO votes a player may call on their turn. */
+  votesPerTurn?: number;
+  /** Deals each player may propose per turn. */
+  dealsPerTurn?: number;
   /** The smaller breaks once only `immunityEndsAt` players are left, so the endgame squeezes. */
   tollBreaksLate?: { holder: number; ceo: number; both: number };
   /** Toll immunity for big shareholders ends once this many players (or fewer) are left. */
@@ -186,6 +190,9 @@ export const DEFAULT_CONFIG: Config = {
   build: { costFraction: 0.38, costByLevel: [1, 1.1, 1.25, 1.4, 1.8], tollMultiplier: [1, 3, 7, 15, 25, 40], earningsMultiplier: [1, 1.25, 1.5, 1.75, 2, 2.5], offices: 48, towers: 16, valueFactor: 1 },
   freeMoneyFade: [12, 24],
   marginCallAll: true,
+  // Caps per turn, so nobody can spam the table.
+  votesPerTurn: 3,
+  dealsPerTurn: 3,
   tollBreaks: { holder: 0.75, ceo: 0.5, both: 0.9 },
   tollBreaksLate: { holder: 0.4, ceo: 0.2, both: 0.5 },
   immunityEndsAt: 3,

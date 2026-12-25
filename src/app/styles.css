@@ -3339,3 +3339,128 @@ details.how[open] summary {
 .activity-total.sell {
   color: var(--ink-soft);
 }
+
+/* Merger on the table (TV): who'd own it, who'd run it. */
+.merger-spot .spot-kicker {
+  color: #b23a2a;
+}
+
+.merger-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 0 1.6rem;
+  margin-top: 0.6rem;
+}
+
+.merger-holders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.merger-holders li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 7rem) 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.merger-who {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.merger-bar {
+  height: 0.65rem;
+  border-radius: 99px;
+  background: #e3ebe0;
+  overflow: hidden;
+}
+
+.merger-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+
+.merger-pct {
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.merger-pct small {
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.merger-ceo {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.merger-alert {
+  color: #b23a2a;
+  font-weight: 700;
+}
+
+/* Merger warning (phone): before the buyer commits. */
+.merger-warning {
+  margin: 0.6rem 0;
+  padding: 0.75rem 0.85rem;
+  border: 2px solid #b23a2a;
+  border-radius: 12px;
+  background: #fbefec;
+}
+
+.merger-warning h4 {
+  margin: 0 0 0.35rem;
+  color: #b23a2a;
+}
+
+.merger-warning p {
+  margin: 0.35rem 0;
+}
+
+.merger-split {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+}
+
+.merger-split li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.merger-split li.merger-top {
+  font-weight: 700;
+}
+
+.sure {
+  flex: 1 1 100%;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  background: #fbefec;
+}
+
+.sure p {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+button.danger {
+  background: #b23a2a;
+  border-color: #b23a2a;
+  color: #fff;
+}
+
+.row:has(> .sure) {
+  flex-wrap: wrap;
+}

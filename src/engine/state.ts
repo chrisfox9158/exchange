@@ -205,8 +205,10 @@ export interface GameState {
   doubles?: boolean;
   /** Open bets against companies. They settle at the next earnings season, or when closed early on the Exchange. */
   shorts?: Short[];
-  /** Whether the current player has already called a takeover vote this turn: one per turn. */
-  voteCalled?: boolean;
+  /** How many CEO votes the current player has called this turn (capped by config.votesPerTurn). */
+  votesCalled?: number;
+  /** How many deals each player has proposed this turn (capped by config.dealsPerTurn). */
+  dealsProposed?: Record<string, number>;
   /** This quarter's share trades on the Exchange (and at HQs), for the phones' activity readout. Private deals aren't in it. */
   trades?: Trade[];
 }

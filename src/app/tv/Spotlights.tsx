@@ -1,6 +1,7 @@
 // The TV's pop-ups: card reveals, the IPO briefing and the between-block updates, and earnings
 // season. Each has a countdown and a host button (Skip, Start bidding, Continue).
 
+import type { MergerPreview } from '../../engine/preview';
 import { useEffect } from 'react';
 import { COMPANIES, SECTOR_NAMES } from '../../engine/companies';
 import { companyLotIds, companyValue, sectorsOf, sharePrice } from '../../engine/market';
@@ -9,6 +10,82 @@ import type { Spotlight } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
 import { Co, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
+
+/**
+ * A merger on the table: saying yes to the decision now pending would force one. Stays up on the
+ * TV until it's decided, so the whole room sees what's at stake.
+ */
+export function MergerSpot({ state, m }: { state: GameState; m: MergerPreview }) {
+  const ph = state.phase;
+  const name = (id: string | null) => (id ? (state.players[id]?.name ?? 'nobody') : 'nobody');
+  const decider =
+    ph.kind === 'company-offer' || ph.kind === 'buyout-force' ? ph.ceo : ph.kind === 'buyout-offer' || ph.kind === 'join-offer' ? ph.owner : null;
+  const verb = ph.kind === 'buyout-offer' ? 'accepts' : ph.kind === 'join-offer' ? 'sells in' : ph.kind === 'buyout-force' ? 'pays up' : 'says yes';
+  return (
+    <div className="spot spot-panel merger-spot" style={{ borderTopColor: COLOR[m.acquirer] }}>
+      <div className="spot-kicker">Merger on the table</div>
+      <h2>
+        <Co t={m.acquirer} on="light" /> would absorb{' '}
+        {m.targets.map((t, i) => (
+          <span key={t}>
+            {i > 0 && (i === m.targets.length - 1 ? ' and ' : ', ')}
+            <Co t={t} on="light" />
+          </span>
+        ))}
+      </h2>
+      <p className="muted">
+        If {name(decider)} {verb}, the land joins up and <Co t={m.acquirer} on="light" /> becomes a conglomerate worth about {money(m.value)}, {money(m.price)} a share. Shareholders of the absorbed company get{' '}
+        <Co t={m.acquirer} on="light" /> shares worth their stake.
+      </p>
+      <div className="merger-grid">
+        <section>
+          <h3>Who'd own it</h3>
+          <ul className="merger-holders">
+            {m.holders.map((h) => (
+              <li key={h.player}>
+                <PieceBadge piece={pieceFor(state, h.player)} size={30} />
+                <span className="merger-who">
+                  {name(h.player)}
+                  {h.player === m.ceo && <span className="ceo-star"> ★</span>}
+                </span>
+                <span className="merger-bar">
+                  <span style={{ width: `${Math.round(h.pct * 100)}%`, background: COLOR[m.acquirer] }} />
+                </span>
+                <span className="merger-pct">
+                  {Math.round(h.pct * 100)}%{h.before !== h.shares && <small> (was {h.before})</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>Who'd run it</h3>
+          <p className="merger-ceo">
+            {m.ceo === m.ceoBefore ? (
+              <>{name(m.ceo)} stays CEO.</>
+            ) : (
+              <>
+                {name(m.ceo)} takes over from {name(m.ceoBefore)}.
+              </>
+            )}
+          </p>
+          {m.majority ? (
+            <p className="merger-alert">{name(m.majority)} would hold more than half: enough to vote themselves CEO on their turn.</p>
+          ) : m.largest ? (
+            <p className="merger-alert">{name(m.largest)} would be the biggest holder, a vote away from running it.</p>
+          ) : (
+            <p className="muted">Nobody else would come close to control.</p>
+          )}
+          {m.targets.map((t) => (
+            <p key={t} className="muted">
+              <Co t={t} on="light" />'s CEO, {name(m.targetCeos[t] ?? null)}, loses that seat.
+            </p>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
 
 export function SpotlightView({ spot, state, now, onSkip }: { spot: Spotlight; state: GameState; now: number; onSkip?: () => void }) {
   // Space or Enter on the host's keyboard does the same as the button.

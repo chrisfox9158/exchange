@@ -3,7 +3,7 @@
 // Big moments (cards, IPOs, earnings season) take over the board area for a while.
 
 import { bankSupply } from '../../engine/buildings';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
@@ -16,7 +16,8 @@ import { COLOR, money } from '../theme';
 import { useHeld } from '../useHeld';
 import { endingLine } from '../Ending';
 import { Board, tokenSquare } from './Board';
-import { SpotlightView } from './Spotlights';
+import { MergerSpot, SpotlightView } from './Spotlights';
+import { pendingMerger } from '../../engine/preview';
 
 /** Re-renders every animation frame while something is moving, otherwise a few times a second. */
 function useNow(show: Show): number {
@@ -52,15 +53,23 @@ export function TV({ snap, joinPanel, onSkip }: { snap: HostSnapshot; joinPanel?
   const focus = settled && deciding ? state.players[currentId]!.position : !settled && show.motion && now >= show.motion.at ? tokenSquare(state, show, now, show.motion.player).square : null;
   // The market and the standings keep their old numbers until the move has played out.
   const shownState = useHeld(state, !settled);
+  // A decision that would force a merger: put it up for the whole room.
+  const merger = useMemo(() => (settled ? pendingMerger(state) : null), [state, settled]);
 
   return (
     <div className="tv">
       <div className="tv-board">
         <Board state={state} show={show} now={now} highlight={highlight} focus={focus} />
-        {spot && (
+        {spot ? (
           <div className="spot-layer">
             <SpotlightView spot={spot} state={state} now={now} onSkip={onSkip} />
           </div>
+        ) : (
+          merger && (
+            <div className="spot-layer">
+              <MergerSpot state={state} m={merger} />
+            </div>
+          )
         )}
       </div>
       <aside className="tv-side">
