@@ -6,6 +6,7 @@ import { meeting } from '../engine/circuit';
 import { stableOf, standings, type Season } from '../engine/season';
 import type { Winner } from '../tv/circle';
 import { colors, lookOf } from '../tv/looks';
+import { names } from './SeasonPhone';
 import type { RaceHost } from './host';
 import { Cloth, money, short, Silks } from './pieces';
 import { hideOf } from './seasonView';
@@ -22,7 +23,7 @@ export function castOf(st: Season, slot: Slot): Winner | null {
     // A groom holds the horse when there is no trainer to do it.
     trainer: person('trainer', row.trainer ?? { id: row.horse, name: h.life.name }),
     owner: s ? { role: 'owner', wears, look: s.look } : null,
-    sign: [row.name, card.name], grand: card.prize === 'grand', weather: st.weather,
+    sign: [row.name, card.name], sponsor: s?.deal?.brand, grand: card.prize === 'grand', weather: st.weather,
   };
 }
 
@@ -52,6 +53,7 @@ export function Winners({ host, office }: { host: RaceHost; office: ReactNode })
           ); })}</tbody>
         </table>
         <div className="totals">{standings(st).map((x) => { const w = week(x.id); return <p key={x.id}><Silks color={x.color} /><b>{x.name}<small>{w.kept ? `Earned ${short(w.kept)}` : 'No winnings'}</small></b><em>{x.legend}{w.legend > 0 && <small>+{w.legend}</small>}</em></p>; })}</div>
+        {st.samples.length > 0 && <p className="tests">Sent for drug tests: {names(st.samples.map((x) => x.name))}</p>}
       </section>
       {office}
     </div>

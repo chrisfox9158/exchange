@@ -2,8 +2,10 @@
 import { headStart, visitsOf } from './buildings';
 import { roll } from './dice';
 import { middle, type Sire } from './generator';
+import { ABILITIES } from './horse';
 import { newName } from './horseNames';
 import { breed, promise, type Genes } from './life';
+import { WEAKER } from './shady';
 import { blank, freeStalls, inFoal, namesTaken, pay, stableOf, type GameHorse, type Season, type Stable } from './state';
 
 export const BREEDING_WEEKS = 3;
@@ -81,6 +83,7 @@ export function foaling(st: Season) {
     st.seed = seed;
     const weak = PENALTY[kinship(st, id, stud)];
     genes.tough = [genes.tough[0] - weak, genes.tough[1] - weak];
+    for (const parent of [mare, st.horses[stud]]) if (parent?.juiced) for (const k of ABILITIES) genes.abilities[k] = genes.abilities[k].map((n) => n - WEAKER) as [number, number];
     const word = st.sires.find((s) => s.id === stud)?.word;
     const name = newName(st, namesTaken(st), sex, 'plain', word);
     const ahead = headStart(stableOf(st, mare.owner)!.levels);

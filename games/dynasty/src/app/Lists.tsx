@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { JOB_NAMES, PLAIN_PRICE, STALL_COST } from '../engine/season';
 import type { Ask } from './host';
 import { Offer, OtherHorse, type Page, State } from './HorsePage';
+import { TipOff } from './Office';
 import { money, short, Silks } from './pieces';
 import { Portrait } from './Portrait';
 import type { HorseView, SeasonView, Seen } from './seasonView';
@@ -67,6 +68,7 @@ export function Other({ h, view, tell, onBack }: { h: Seen; view: SeasonView; te
   const market = view.now.step === 'ranch' || (view.now.step === 'auction' && !view.sale?.live);
   return (
     <OtherHorse h={h} view={view} onBack={onBack}>
+      {view.field && h.owner && h.owner !== view.me.id && [...view.field.main, ...view.field.minor].some((r) => r.id === h.id) && <TipOff id={h.id} view={view} tell={tell} />}
       {deal ? <div className="box">{sure ? <div className="pick2"><button className="yes" onClick={() => { tell({ type: 'buy', target: h.id }); onBack(); }}>Pay {money(deal.price)}</button><button onClick={() => setSure(false)}>Not now</button></div> : <button className="wide yes" disabled={!!deal.cant} onClick={() => setSure(true)}>{deal.cant ?? `Buy for ${money(deal.price)}`}</button>}</div>
         : run && price && !run.mine ? <Claim run={run} price={price} view={view} tell={tell} />
         : market && h.owner && !view.sale?.lots.some((l) => l.id === h.id) ? <Offer h={h} view={view} tell={tell} /> : null}
@@ -98,7 +100,7 @@ export function Money({ view }: { view: SeasonView }) {
   return (
     <>
       <h2>Money<em className={cash < 0 ? 'owed' : ''}>{money(cash)}</em></h2>
-      <div className="card">{book.length ? book.slice(0, 12).map((l, i) => <p key={i} className="kv"><span><i>{l.when.replace(/^Year \d+, /, '').replace('week ', 'Wk ').replace('auction', 'Sale')}</i>{l.what}</span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>) : <p className="fine">Nothing spent or won yet.</p>}</div>
+      <div className="card">{book.length ? book.slice(0, 8).map((l, i) => <p key={i} className="kv"><span><i>{l.when.replace(/^Year \d+, /, '').replace('week ', 'Wk ').replace('auction', 'Sale')}</i>{l.what}</span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>) : <p className="fine">Nothing spent or won yet.</p>}</div>
       <p className="fine">Keeping {home} {home === 1 ? 'horse' : 'horses'} costs {money(home * STALL_COST)} a week, plus feed.</p>
     </>
   );

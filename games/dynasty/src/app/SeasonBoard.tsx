@@ -48,6 +48,8 @@ export function SeasonBoard({ host }: { host: RaceHost }) {
 /** Ranch weeks: every stable's place in turn, the paper, and who is still at work. */
 function RanchBoard({ host }: { host: RaceHost }) {
   const st = host.season!, { year, week } = st.now, at = stableOf(st, host.featured), cards = host.cards();
+  const bad = st.report.filter((r) => r.bad), clear = st.report.filter((r) => !r.bad);
+  // The stewards' report comes first, whatever else happened.
   const [lead, ...rest] = st.news.length ? st.news : [week === 1 ? 'A new season opens, and every barn likes its chances' : 'A quiet week round the barns'];
   return (
     <div className="ranchtv">
@@ -61,11 +63,13 @@ function RanchBoard({ host }: { host: RaceHost }) {
           <button className="go" onClick={() => host.moveOn()}>End the week</button>
         </span>
       </header>
-      {at && <div className="peekname"><Silks color={at.color} />{at.name}</div>}
+      {at && <div className="peekname"><Silks color={at.color} />{at.name}{at.deal && <small>with {at.deal.brand}</small>}</div>}
       <section className="paper">
         <h2>The Backstretch</h2>
-        <h3>{lead!.replace(/\.$/, '')}</h3>
-        {rest.slice(0, 2).map((n) => <p key={n}>{n}</p>)}
+        {bad[0] ? <Scandal says={bad[0].says} /> : <h3>{lead!.replace(/\.$/, '')}</h3>}
+        {st.rumor && !bad[0] && <p><i>{st.rumor}</i></p>}
+        {clear.length > 0 && !bad[0] && <p>{clear.length === 1 ? clear[0]!.says : `All ${clear.length} drug tests from last week came back clean.`}</p>}
+        {rest.slice(0, bad[0] ? 0 : Math.max(0, 2 - Number(!!st.rumor) - Number(clear.length > 0))).map((n) => <p key={n}>{n}</p>)}
         <h4>This week’s races</h4>
         {(['main', 'minor'] as Slot[]).map((slot) => { const c = cards[slot]; return <p key={slot} className="race"><b>{c.name}<em>{short(c.purse)}</em></b>{distanceName(c.distance)}{c.turf ? ' on turf' : ''}, {agesName(c.ages)}{c.claiming ? `, claiming for ${short(c.claiming)}` : ''}</p>; })}
       </section>
@@ -77,6 +81,12 @@ function RanchBoard({ host }: { host: RaceHost }) {
       </section>
     </div>
   );
+}
+
+/** A failed test: the headline, then the rest of it. */
+function Scandal({ says }: { says: string }) {
+  const [head, ...more] = says.split('. ');
+  return <><h3 className="scandal">{head}</h3><p>{more.join('. ')}</p></>;
 }
 
 function Legend({ host }: { host: RaceHost }) {
@@ -92,7 +102,7 @@ function Legend({ host }: { host: RaceHost }) {
 /** What matters right now, bottom left. */
 function Bulletin({ host }: { host: RaceHost }) {
   const st = host.season!, { step } = st.now;
-  if (step === 'ceremony') return <section className="panel news"><h2>The awards</h2>{st.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a}><span>{t}</span><b>{w.join(': ')}</b></p>; })}</section>;
+  if (step === 'ceremony') return <section className="panel news">{st.report.filter((r) => r.bad).map((r) => <p key={r.says} className="scandal"><span>Caught cheating</span><b>{r.says.replace(/^.*? caught cheating\. /, '')}</b></p>)}<h2>The awards</h2>{st.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a}><span>{t}</span><b>{w.join(': ')}</b></p>; })}</section>;
   return (
     <section className="panel news">
       <h2>This week{step === 'prep' && <em>{st.rain}% chance of rain</em>}</h2>

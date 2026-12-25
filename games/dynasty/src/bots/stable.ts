@@ -7,7 +7,9 @@ import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
 import { appraise, cantBid, nextBid, round } from '../engine/market';
+import { cantDope, heatOf, priceFrom, TIP_OFF, type Cheat } from '../engine/shady';
 import { badHabit, staffOf, trainerOf, type Role } from '../engine/people';
+import { HOSTS_AT } from '../engine/sponsors';
 import { CREDIT, OFFERS, seats, wants } from '../engine/staff';
 import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
@@ -52,11 +54,23 @@ function offers(st: Season, id: string): SeasonAction[] {
   for (const role of ['jockey', 'trainer'] as Role[]) {
     const most = role === 'jockey' ? Math.max(left * 0.6, CREDIT / 2) : left;
     const fair = (p: (typeof st.people)[number]) => Math.round((wants(p, s) * (1 + (([...`${id}${p.id}${st.now.year}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 25) / 100))) / 1000) * 1000;
-    const picks = st.people.filter((p) => p.role === role && fair(p) <= most).sort((a, b) => b.skill + (b.boss === id ? 3 : 0) - a.skill - (a.boss === id ? 3 : 0)).filter((p, i, all) => i < OFFERS - 1 || i === Math.min(all.length - 1, OFFERS + 3));
+    const picks = st.people.filter((p) => p.role === role && !p.banned && fair(p) <= most).sort((a, b) => b.skill + (b.boss === id ? 3 : 0) - a.skill - (a.boss === id ? 3 : 0)).filter((p, i, all) => i < OFFERS - 1 || i === Math.min(all.length - 1, OFFERS + 3));
     for (const p of picks) out.push({ type: 'sign', stable: id, who: p.id, amount: fair(p) });
     left -= Math.max(0, ...picks.map(fair)) * Math.min(seats(s, role), picks.length);
   }
   return out;
+}
+
+/** One computer stable in three will buy from Ray, and only when a big race is coming and nobody is looking. */
+const crooked = (id: string) => ([...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 11) % 3) === 0;
+function shady(st: Season, id: string, racing: GameHorse[], cash: number): SeasonAction[] {
+  const s = stableOf(st, id)!, call = st.calls[id];
+  if (!call) return [];
+  const no: SeasonAction[] = [{ type: 'sendAway', stable: id }], big = cardsOf(st.now.week).main;
+  if (!crooked(id) || big.prize !== 'grand' || heatOf(s.heat) !== 'Low') return no;
+  const best = racing.filter((h) => h.life.condition > 60 && !barred(st, h, 'main') && ['S', 'A', 'B'].includes(tierOf(overall(h.life), h.life.age))).sort((a, b) => worth(b) - worth(a))[0];
+  const what = best && call.has.find((x: Cheat) => !cantDope(st, best, x) && cash - priceFrom(st, s, x)! > RESERVE);
+  return best && what ? [{ type: 'deal', stable: id, horse: best.id, what }] : no;
 }
 
 /** Everything this stable wants to do in the current step, ending with Ready. */
@@ -98,10 +112,17 @@ export function manage(st: Season, id: string): SeasonAction[] {
   if (st.visits[id] && step === 'ranch') { const v = st.visits[id]!; out.push({ type: 'reply', stable: id, yes: v.kind !== 'rival' || cash > RESERVE * 2 }); }
   if (step === 'ranch') for (const role of ['jockey', 'trainer'] as Role[]) {
     if (staffOf(st, id, role).length || cash < 30_000) continue;
-    const spare = st.people.filter((p) => p.role === role && !p.boss && !p.hurt && wants(p, s) < cash * 0.3).sort((a, b) => b.skill - a.skill)[0];
+    const spare = st.people.filter((p) => p.role === role && !p.boss && !p.hurt && !p.banned && wants(p, s) < cash * 0.3).sort((a, b) => b.skill - a.skill)[0];
     if (spare) out.push({ type: 'hire', stable: id, who: spare.id });
   }
   if (step === 'ranch') {
+    // A stable with a good horse backs itself. The rest take surer money.
+    if (s.pitches.length) {
+      const best = racing.map((h) => tierOf(overall(h.life), h.life.age)).sort((a, b) => 'SABCDF'.indexOf(a) - 'SABCDF'.indexOf(b))[0] ?? 'F';
+      out.push({ type: 'sponsor', stable: id, terms: 'SA'.includes(best) ? 'hard' : cash > 60_000 && !s.pitches.some((d) => d.goal?.what === 'claimers') ? 'fair' : 'plain' });
+    }
+    if (s.levels.office >= HOSTS_AT && !s.hosted && racing.some((h) => !barred(st, h, 'main') && 'SA'.includes(tierOf(overall(h.life), h.life.age)))) out.push({ type: 'host', stable: id });
+    out.push(...shady(st, id, racing, cash));
     // Now and then it asks after somebody else's horse.
     const eye = Object.values(st.horses).find((h) => h.owner && h.owner !== id && !stableOf(st, h.owner)!.cpu && h.place === 'racing' && !inFoal(st, h) && opinion(`${id}${st.now.year}${week}`, h) > 0.95 && freeStalls(st, s) > 0 && cash > appraise(st, h) * 1.15 + RESERVE);
     if (eye) out.push({ type: 'offer', stable: id, target: eye.id, amount: round(appraise(st, eye) * (0.95 + opinion(id, eye) * 0.35)) });
@@ -152,6 +173,9 @@ export function manage(st: Season, id: string): SeasonAction[] {
     }
   }
   if (step === 'gate') {
+    // Once in a while one pays to have the horse to beat tested, more often when its stable has been caught before.
+    const rival = st.field.main.map((x) => st.horses[x]!).filter((h) => h.owner && h.owner !== id).sort((a, b) => worth(b) - worth(a))[0];
+    if (rival && cash > 150_000 + TIP_OFF && opinion(`${id}${st.now.year}${week}`, rival) > (stableOf(st, rival.owner)!.caught ? 0.95 : 0.993)) out.push({ type: 'tipOff', stable: id, target: rival.id });
     const price = cardsOf(week).minor.claiming;
     const steal = price && freeStalls(st, s) > 0 && cash > price + RESERVE && st.field.minor.map((x) => st.horses[x]!).filter((h) => h.owner !== id && fancy(st, id, h) > price * 1.5 && tierOf(overall(h.life), h.life.age) !== 'F').sort((a, b) => fancy(st, id, b) - fancy(st, id, a))[0];
     if (steal) out.push({ type: 'claim', stable: id, target: steal.id });

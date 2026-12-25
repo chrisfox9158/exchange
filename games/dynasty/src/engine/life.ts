@@ -193,10 +193,11 @@ export function geld(l: Life): Life {
 }
 export const canBreed = (l: Life) => l.sex !== 'gelding';
 
-/** The horse that goes to the gate. `ails` is what sore legs take from every ability. */
-export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0, gift?: Gift): Horse {
+/** The horse that goes to the gate. `ails` is what sore legs take from every ability, and `lift` adds what it shouldn't have. */
+export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0, gift?: Gift, lift?: (a: Abilities) => void): Horse {
   const a = abilitiesNow(l), less = tired(l.condition) + ails;
   for (const k of ABILITIES) a[k] = Math.max(5, a[k] - less);
+  lift?.(a);
   return {
     name: l.name,
     owner,

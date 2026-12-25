@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve five of the seven buildings. Horses get sore and hurt, and a vet can help. Scouting, tack, sponsors and events are still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve six of the seven buildings. Horses get sore and hurt, and a vet can help. A sponsor pays you each year, and a man named Ray Poole sells things you shouldn't buy. Scouting, tack and events are still to come.
 
 ## Play the race test
 
@@ -52,7 +52,7 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 
 ### The ranch
 
-The phone's menu is the ranch from above. Tap a building to work there: the training track (work and feed), racing barn (your stalls and the bye), breeding barn, paddock, or front gate (horses for sale and the other stables). Money and your stable's name open from the cash at the top. A red dot marks a building that needs you. Dots go out once you've looked, except for offers, which stay until answered.
+The phone's menu is the ranch from above. Tap a building to work there: the training track (work and feed), racing barn (your stalls and the bye), breeding barn, paddock, front office (sponsor and money), or front gate (horses for sale and the other stables). Money and your stable's name also open from the cash at the top. A red dot marks a building that needs you. Dots go out once you've looked, except for offers, which stay until answered.
 
 Resting horses and foals are out in the paddock. One horse in work, a different one from week to week, is on the track with a rider. The rest are in the barn. The gate wears the stable's racing colors. The TV's camera flies over every stable in turn, beside the news and who is ready.
 
@@ -60,7 +60,7 @@ A new ranch is mostly open grass, with room for all seven buildings.
 
 ### Building
 
-The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic and the bunkhouse cost $40,000 each to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
+The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic, the bunkhouse and the front office cost $40,000 each to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
 
 | | Every level | Big steps |
 | --- | --- | --- |
@@ -69,12 +69,13 @@ The **Build** sign opens the build menu, and each building's own page leads ther
 | Training track | Training counts for 6% more | At 5, a horse works on two abilities at once, each at full value. At 9, horses of 2 and 3 can train up to two points past their natural best, and keep it |
 | Vet clinic | Horses recover condition 5% faster, and easy work lets sore legs mend more often | At 1, vet bills are halved and condition shows as a number. At 3, sore legs show before they get bad. At 7, a season injury heals in three weeks |
 | Bunkhouse | Jockeys and trainers ask 3% less, and warm to you 10% faster | A second jockey at 4. At 7, you hear about the winter's best newcomer first, and they sign with you if you meet their price |
+| Front office | Sponsors pay 15% more | At 3, horses you sell on the spot fetch 70% of a fair price, not 60%. At 6, you can host a main race once a year, which adds half again to its purse |
 
 | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Price | $30k | $50k | $75k | $110k | $150k | $200k | $260k | $330k | $420k |
 
-A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The scouting office and front office are drawn (`ranch.ts`) but can't be built yet. They open with scouting and sponsors.
+A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The scouting office is drawn (`ranch.ts`) but can't be built yet. It opens with scouting.
 
 ### Jockeys and trainers
 
@@ -122,6 +123,54 @@ In your **bye week** the trainer can take on one job: cure a horse of a bad habi
 **If you like,** ask about a horse once a week each (a trainer says where it can still improve; a jockey who has ridden it tells you its temperament, how it takes to mud, or its habits), or buy each of them dinner once a year for $2,000. You never have to.
 
 **Careers** last about six to eight seasons for a newcomer. They get better for three or four, and fade a little over the last two. New people arrive each winter, and someone with four wins in the classics and the Championship retires to the Hall of Fame. That is an honor only; it earns no Legend.
+
+### Sponsors
+
+Every spring three businesses ask to put their name on your stable, and you pick one. All of them are invented.
+
+| | On signing | If you meet the goal | Goals |
+| --- | --- | --- | --- |
+| No strings | $45,000 | | None |
+| Fair | $25,000 | $45,000 and 2 Legend | Win 2 races, finish in the first three 4 times, run 8 times, win at 5-1 or longer, win a claiming race, or finish in the first three in a classic or the Championship |
+| Hard | $10,000 | $120,000 and 4 Legend | Win a classic or the Championship, win 4 races, win $500,000 in purses, win a race for 2-year-olds, or (from year 3) win with a horse you bred |
+
+- You see each goal before you sign. It pays the day you meet it, and missing one costs nothing.
+- If you haven't chosen when the first week's ranch closes, the one with no strings signs by itself.
+- A sponsor whose goal you met comes back the next year and pays 20% more. After a failed drug test your sponsor leaves, and next year's offers are 25% lower.
+- The front office makes every offer 15% bigger per level. An offer is set when it is made, so a new level counts from the next spring.
+- Your sponsor's name is on the TV, under your stable's.
+
+### Shady deals
+
+Ray Poole comes to your barn twice a year, in weeks nobody can guess, with two of his five things. In the first year he comes once, in week 3 or later. Once you have bought something, you can call him any week from the front office and order anything, at half again the price. Sending him away is free, and your jockey and trainer like you a little more for it.
+
+| | Price | Effect | Chance a test finds it |
+| --- | --- | --- | --- |
+| Milkshake | $5,000 | +7 Stamina for one race | 45% |
+| Nerve block | $6,000 | A sore or lame horse runs as if sound for one race, but is much likelier to be hurt | 40% |
+| Stimulant | $8,000 | +8 Acceleration and +4 Speed for one race | 55% |
+| Steroids | $20,000 | +8 Grit and 40% faster recovery for the rest of the year. Its foals are weaker for good | 20% each race |
+| EPO | $30,000 | +6 Stamina for three weeks | 20% each race |
+
+Before you buy, the phone shows the chance of being caught in a race. The odds board never shows that a horse is cheating.
+
+**Suspicion** is private: Low, Medium, High or Severe. Cheating raises it, and so does winning at 8-1 or longer. It falls every clean week, and more after a clean test.
+
+**Tests.** The winner of a classic or the Championship is tested 50% of the time, the winner of another main race 40%, and the winner of a minor race 30%. Other runners are tested 4 to 8% of the time. Low suspicion halves that, High makes it half again as likely, and Severe doubles it. The TV names the horses sent for tests right after the race, and the results come a week later.
+
+**A failed test:**
+
+- The horse loses its place, purse and Legend, and everyone behind it moves up. This can take a crown away, or give one.
+- It is suspended for two weeks, and its record keeps a mark.
+- Your trainer is suspended for three racing weeks, during which nobody helps with training, and thinks less of you.
+- Your sponsor leaves, and suspicion jumps.
+- The TV puts it on the front page.
+
+**Tip-offs.** At the gate you can pay $10,000 to have a rival's runner tested for certain. If it fails, you get the money back. They may hear that someone asked, but not who.
+
+Computer stables cheat too: about one in three will, before big races.
+
+In ten-year games between computer stables, one well-chosen cheat a year came out about even with none (287 Legend against 282, within the noise), and was caught about once in 14. Cheating nearly every week cost over 40% of a stable's Legend. Sponsors cut the number of stables in debt at the end from about 36% to 15% with six stables, and from 49% to 20% with eight.
 
 ### Horses and their families
 
@@ -186,7 +235,7 @@ In ten-year games between computer stables, a stable has a short injury every tw
 
 - **Prices** come only from what anyone can see: tier, age, record and sire. A horse can be better or worse than its price.
 - **The opening auction** sells eight horses, one at a time, plus any that stables sent to it. Bidding starts at 30% of a fair price. The hammer falls 13 seconds after a horse comes in, or 7 after the last bid. **Pass** sits a horse out; when everybody passes, the computers finish quickly.
-- **The sale barn** has four priced horses a week, and plain unproven ones at $20,000. It buys any horse on the spot for 60% of a fair price.
+- **The sale barn** has four priced horses a week, and plain unproven ones at $20,000. It buys any horse on the spot for 60% of a fair price, or 70% with a level 3 front office.
 - **Between stables:** name a price anyone can pay, or make an offer for a rival's horse. Computer stables answer at once.
 - **Claiming races** run in weeks 3 and 5. Any runner can be claimed for $25,000. Claims are secret, a draw settles a tie, and the old owner keeps the purse.
 
@@ -302,16 +351,16 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-The scouting and front offices, tack, scouting, events, shady deals, founding perks and yearly goals. 
+The scouting office, tack, events and founding perks.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `sponsors.ts` (offers, goals and hosting), `shady.ts` (what Ray sells, suspicion, tests and penalties), `placing.ts` (what a finish is worth, and how to undo one), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring, `circle.ts` for the Winner's Circle, and `human.ts` for people, whose portraits come from `faces.ts`. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers), `Office.tsx` (sponsors, money and Ray) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |
 | `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop

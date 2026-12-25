@@ -64,10 +64,21 @@ window.make = () => {
   out['map-spring'] = png(plain.map = still(spring, 'map'));
   out['map-autumn'] = png(still(autumn, 'map'));
   // Each building at each stage by itself, to lay over the empty ranch from the back to the front.
-  for (const b of BUILDINGS) if (b !== 'office') GROWS[b].forEach((level, i) => { spring.build({ ...none, [b]: level }); out['lot-' + b + '-' + (i + 1)] = png(only(plain.map, still(spring, 'map'), 0)); });
+  for (const b of BUILDINGS) GROWS[b].forEach((level, i) => { spring.build({ ...none, [b]: level }); out['lot-' + b + '-' + (i + 1)] = png(only(plain.map, still(spring, 'map'), 0)); });
   // The same stages up close, for each building's own page.
   for (const b of OPEN) [...(START[b] ? [] : [0]), ...GROWS[b]].forEach((level) => { spring.build({ ...START, [b]: level }); out['view-' + b + '-' + stageOf(b, level)] = png(still(spring, b)); });
   const lots = { map: none, gate: START };
+  spring.show(MAIN, TRIM, []);
+  // The front office wears the stable's colors too, on the map and up close.
+  for (const level of [0, ...GROWS.office]) {
+    const n = stageOf('office', level);
+    for (const [v, name, base] of [['map', 'livery-lot-office-', none], ['office', 'livery-view-office-', START]]) {
+      if (!level && v === 'map') continue;
+      const lot = { ...base, office: level };
+      const dressed = (spring.show(MAIN, TRIM, []), spring.build(lot), still(spring, v)), dull = (spring.show('#7e2b22', '#f4f1e8', []), spring.build(lot), still(spring, v));
+      out[name + n] = png(only(dull, dressed, 0));
+    }
+  }
   spring.show(MAIN, TRIM, []);
   for (const v of ['map', 'gate']) { spring.build(lots[v]); out['livery-' + v] = png(only(plain[v], still(spring, v), 0)); }
   return out;

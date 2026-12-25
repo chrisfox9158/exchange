@@ -82,7 +82,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       const place = won ? `${st.now.year} ${st.now.week} ${host.podium}` : 'lobby', cast = won ? place : `${host.greets} ${JSON.stringify(here.map((s) => [s.id, s.look, s.color]))}`;
       if (circle.place !== place) {
         circle.scene?.dispose();
-        circle.scene = new CircleScene(won ? won.weather : 'clear', won ? won.sign : ['Dynasty', 'Thoroughbred racing since 1990']);
+        circle.scene = new CircleScene(won ? won.weather : 'clear', won ? won.sign : ['Dynasty', 'Thoroughbred racing since 1990'], won?.sponsor);
         circle.place = place;
         circle.cast = '';
       }

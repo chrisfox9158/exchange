@@ -6,6 +6,7 @@ import { after, CARDS, OPENING, WEEKS, type Moment, type Step } from '../src/eng
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { overall } from '../src/engine/life';
 import { selling } from '../src/engine/market';
+import { PAYS } from '../src/engine/sponsors';
 import { apply, barred, horsesOf, newSeason, PLAIN_PRICE, stableOf, STALL_COST, START_CASH, TOO_TIRED, whereabouts, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
@@ -73,7 +74,7 @@ describe('a stable', () => {
   });
   it('pays for every filled stall every week', () => {
     const st = to(fresh(), 'prep', 1);
-    expect(stableOf(st, 's0')!.cash).toBe(START_CASH - 2 * STALL_COST);
+    expect(stableOf(st, 's0')!.cash).toBe(START_CASH + PAYS.plain.now - 2 * STALL_COST);
   });
   it('balances: the book adds up to the cash', () => {
     const st = to(fresh(), 'ranch', 3);
@@ -122,6 +123,7 @@ describe('race week', () => {
     for (const week of [2, 3, 4]) {
       st = to(st, 'prep', week);
       st.horses[h]!.life.condition = 100;
+      st.horses[h]!.out = null;
       st = act(st, { type: 'enter', stable: 's0', slot: 'main', horse: h }, { type: 'next' }, { type: 'next' });
       const order = [h, ...st.field.main.filter((x) => x !== h)];
       const before = stableOf(st, 's0')!.cash;

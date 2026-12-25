@@ -15,6 +15,8 @@ export interface Winner {
   owner: Figure | null;
   /** What the board says: the horse, then the race. */
   sign: [string, string];
+  /** Whose name hangs under it. */
+  sponsor?: string | undefined;
   /** The classics and the Championship: roses over the withers, and a cup. */
   grand: boolean;
   weather: Weather;
@@ -58,7 +60,7 @@ export class CircleScene {
   private flash: THREE.Sprite[] = [];
   private rain: THREE.LineSegments | null = null;
 
-  constructor(readonly weather: Weather, sign: [string, string]) {
+  constructor(readonly weather: Weather, sign: [string, string], sponsor?: string) {
     const { scene } = this, k = SKIES[weather];
     scene.fog = new THREE.Fog(k.fog, weather === 'fog' ? 9 : 40, weather === 'fog' ? 60 : 260);
     scene.add(new THREE.HemisphereLight(0xcfe0f2, 0x7a7458, k.ground));
@@ -87,6 +89,21 @@ export class CircleScene {
     scene.add(face);
     box(scene, 5.6, 1.36, 0.12, 0, 3.5, -6.4, white);
     for (const x of [-2.5, 2.5]) box(scene, 0.16, 4.2, 0.16, x, 2.1, -6.44, white);
+    // The winner's sponsor, painted on two cloths under the board.
+    if (sponsor) for (const x of [-1.55, 1.55]) {
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.4), new THREE.MeshLambertMaterial({ map: canvasTex(384, 88, (g, w, h) => {
+        g.fillStyle = '#f1ead6';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#7d2233';
+        g.fillRect(0, 0, w, 7);
+        g.fillRect(0, h - 7, w, 7);
+        g.textAlign = 'center';
+        g.font = '700 50px "Barlow Condensed", sans-serif';
+        g.fillText(sponsor, w / 2, 61, w - 24);
+      }) }));
+      cloth.position.set(x, 2.52, -6.3);
+      scene.add(cloth);
+    }
     if (weather !== 'heavy') for (let i = -2; i <= 2; i++) scene.add(crowd(i * 8.2, 1.35, -9.4 - Math.abs(i) * 0.4));
     for (const y of [0.7, 1.15]) box(scene, 44, 0.09, 0.09, 0, y, -8.6, white);
     for (let x = -21; x <= 21; x += 2.1) box(scene, 0.1, 1.2, 0.1, x, 0.6, -8.6, white);
