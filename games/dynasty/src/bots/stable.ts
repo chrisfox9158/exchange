@@ -2,17 +2,17 @@
 // by what a player could see: the tier, age, record and price.
 import { cardsOf, type Slot } from '../engine/calendar';
 import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
-import { BUILDS, OPEN, PAIRS_AT, priceOf, stallsIn, type Building } from '../engine/buildings';
+import { OPEN, PAIRS_AT, type Building } from '../engine/buildings';
 import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
 import { appraise, cantBid, nextBid, POINTS, round } from '../engine/market';
 import { atOnce, cantScout, freeTrips } from '../engine/scouting';
-import { cantDope, heatOf, priceFrom, TIP_OFF, type Cheat } from '../engine/shady';
+import { cantDope, heatOf, priceFrom, tipCost, type Cheat } from '../engine/shady';
 import { badHabit, staffOf, trainerOf, type Role } from '../engine/people';
 import { HOSTS_AT } from '../engine/sponsors';
 import { CREDIT, OFFERS, seats, wants } from '../engine/staff';
-import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
+import { barred, buildCost, buildsIn, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, stallsOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
 const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition) - ailing(h);
 /** Every stable sees a horse a little differently, and sticks to its opinion: 0 to 1. */
@@ -87,7 +87,7 @@ function offers(st: Season, id: string): SeasonAction[] {
   let left = Math.max(CREDIT, s.cash * 0.4);
   for (const role of ['jockey', 'trainer'] as Role[]) {
     const most = role === 'jockey' ? Math.max(left * 0.6, CREDIT / 2) : left;
-    const fair = (p: (typeof st.people)[number]) => Math.round((wants(p, s) * (1 + (([...`${id}${p.id}${st.now.year}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 25) / 100))) / 1000) * 1000;
+    const fair = (p: (typeof st.people)[number]) => Math.round((wants(st, p, s) * (1 + (([...`${id}${p.id}${st.now.year}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 25) / 100))) / 1000) * 1000;
     const picks = st.people.filter((p) => p.role === role && !p.banned && fair(p) <= most).sort((a, b) => b.skill + (b.boss === id ? 3 : 0) - a.skill - (a.boss === id ? 3 : 0)).filter((p, i, all) => i < OFFERS - 1 || i === Math.min(all.length - 1, OFFERS + 3));
     for (const p of picks) out.push({ type: 'sign', stable: id, who: p.id, amount: fair(p) });
     left -= Math.max(0, ...picks.map(fair)) * Math.min(seats(s, role), picks.length);
@@ -122,7 +122,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     let kept = 0;
     for (const h of best) {
       const old = h.out?.kind === 'career' || h.life.age >= 7 || (h.life.age >= 5 && h.life.sex === 'colt' && h.record.grand >= 2) || (h.life.age >= 5 && h.life.sex === 'filly' && beds > 0);
-      if (!old && kept < stallsIn(s.levels).racing - (cash > 150_000 ? 2 : 1)) { kept++; continue; }
+      if (!old && kept < stallsOf(s).racing - (cash > 150_000 ? 2 : 1)) { kept++; continue; }
       if (h.life.age >= 3 && h.life.sex !== 'gelding' && beds > 0 && (h.life.sex === 'filly' || h.record.grand)) { out.push({ type: 'retire', stable: id, horse: h.id }); beds--; }
       else out.push({ type: 'sell', stable: id, horse: h.id });
     }
@@ -149,7 +149,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
   if (st.visits[id] && step === 'ranch') { const v = st.visits[id]!; out.push({ type: 'reply', stable: id, yes: v.kind !== 'rival' || cash > RESERVE * 2 }); }
   if (step === 'ranch') for (const role of ['jockey', 'trainer'] as Role[]) {
     if (staffOf(st, id, role).length || cash < 30_000) continue;
-    const spare = st.people.filter((p) => p.role === role && !p.boss && !p.hurt && !p.banned && wants(p, s) < cash * 0.3).sort((a, b) => b.skill - a.skill)[0];
+    const spare = st.people.filter((p) => p.role === role && !p.boss && !p.hurt && !p.banned && wants(st, p, s) < cash * 0.3).sort((a, b) => b.skill - a.skill)[0];
     if (spare) out.push({ type: 'hire', stable: id, who: spare.id });
   }
   if (step === 'ranch') {
@@ -199,10 +199,10 @@ export function manage(st: Season, id: string): SeasonAction[] {
   if (step === 'ranch' && st.now.year < st.years) {
     // Each has its own favorite, but a cheaper level can be the better buy. It keeps enough for the year.
     const levels = { ...s.levels };
-    const taste = (b: Building) => priceOf(levels[b])! * (0.6 + 0.8 * (([...id].reduce((n, c) => n + c.charCodeAt(0), 0) * 7 + b.length * 5) % 11) / 10);
-    for (let n = s.built; n < BUILDS; n++) {
-      const what = OPEN.filter((b) => priceOf(levels[b]) !== null).sort((a, b) => taste(a) - taste(b))[0];
-      const price = what && priceOf(levels[what])!;
+    const taste = (b: Building) => buildCost(st, levels[b])! * (0.6 + 0.8 * (([...id].reduce((n, c) => n + c.charCodeAt(0), 0) * 7 + b.length * 5) % 11) / 10);
+    for (let n = s.built; n < buildsIn(st); n++) {
+      const what = OPEN.filter((b) => buildCost(st, levels[b]) !== null).sort((a, b) => taste(a) - taste(b))[0];
+      const price = what && buildCost(st, levels[what])!;
       if (!what || !price || cash - price < NEST) break;
       out.push({ type: 'build', stable: id, what });
       levels[what]++;
@@ -212,7 +212,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
   if (step === 'gate') {
     // Once in a while one pays to have the horse to beat tested, more often when its stable has been caught before.
     const rival = st.field.main.map((x) => st.horses[x]!).filter((h) => h.owner && h.owner !== id).sort((a, b) => worth(b) - worth(a))[0];
-    if (rival && cash > 150_000 + TIP_OFF && opinion(`${id}${st.now.year}${week}`, rival) > (stableOf(st, rival.owner)!.caught ? 0.95 : 0.993)) out.push({ type: 'tipOff', stable: id, target: rival.id });
+    if (rival && cash > 150_000 + tipCost(st) && opinion(`${id}${st.now.year}${week}`, rival) > (stableOf(st, rival.owner)!.caught ? 0.95 : 0.993)) out.push({ type: 'tipOff', stable: id, target: rival.id });
     const price = cardsOf(week).minor.claiming;
     const steal = price && freeStalls(st, s) > 0 && cash > price + RESERVE && st.field.minor.map((x) => st.horses[x]!).filter((h) => h.owner !== id && fancy(st, id, h) > price * 1.5 && tierOf(overall(h.life), h.life.age) !== 'F').sort((a, b) => fancy(st, id, b) - fancy(st, id, a))[0];
     if (steal) out.push({ type: 'claim', stable: id, target: steal.id });

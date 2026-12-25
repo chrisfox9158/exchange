@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { seasonView } from '../src/app/seasonView';
 import { START } from '../src/engine/buildings';
 import { afterRun, ailing, danger, legsOf, mend, settleLegs, type Injury, type Sore } from '../src/engine/health';
@@ -10,7 +11,7 @@ const act = (st: Season, ...as: SeasonAction[]) => as.reduce((s, a) => apply(s, 
 const why = (st: Season, a: SeasonAction) => apply(st, a).events.flatMap((e) => (e.type === 'refused' ? [e.why] : []))[0];
 /** At the ranch in week 1, with the first horse changed for the test. */
 const ranch = (change: Partial<GameHorse> = {}, vet = 0, seed = 11) => {
-  let st = newSeason([0, 1, 2].map((i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu: false })), seed);
+  let st = opened([0, 1, 2].map((i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu: false })), seed);
   while (st.now.step !== 'ranch') st = act(st, { type: selling(st) ? 'hammer' : 'next' });
   st = structuredClone(st);
   const s = stableOf(st, 's0')!, h = horsesOf(st, 's0').find((x) => x.life.age === 4)!;
@@ -43,14 +44,14 @@ describe('getting hurt', () => {
     const { st, id } = ranch(out('week', 2)), h = st.horses[id]!;
     expect(barred(st, h, 'main')).toBe('Injured');
     expect(why(st, { type: 'job', stable: 's0', horse: id, job: { name: 'speed', hard: false } })).toMatch(/rest/);
-    mend(h);
+    mend(st, h);
     expect(h.out?.weeks).toBe(1);
-    mend(h);
+    mend(st, h);
     expect(h.out).toBeNull();
   });
   it('never heals a career injury, and the horse can still breed', () => {
     const { st, id } = ranch(out('career', 99));
-    for (let i = 0; i < 200; i++) mend(st.horses[id]!);
+    for (let i = 0; i < 200; i++) mend(st, st.horses[id]!);
     expect(st.horses[id]!.out).not.toBeNull();
     expect(act(st, { type: 'retire', stable: 's0', horse: id }).horses[id]!.place).toBe('breeding');
   });

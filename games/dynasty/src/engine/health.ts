@@ -3,6 +3,7 @@
 import { healOf, SEASON_HEALS_AT } from './buildings';
 import type { Slot } from './calendar';
 import { pick, roll } from './dice';
+import { year } from './headlines';
 import { toughness, type Life, type Week } from './life';
 import { legCare } from './people';
 import type { GameHorse, Season, Stable } from './state';
@@ -30,8 +31,9 @@ export const CARE: Record<Care, { name: string; does: string; cost: number }> = 
   bute: { name: 'Painkiller', does: 'Races as if sound, but gets hurt more easily', cost: 1_500 },
 };
 export const CHECK = 1_000;
-/** A stable with its own clinic pays half. */
-export const billFor = (s: Stable, full: number) => (s.levels.vet > 0 ? full / 2 : full);
+/** A stable with its own clinic pays half, and in some years everyone does. */
+export const vetShare = (st: Season, s: Stable) => (s.levels.vet > 0 ? 0.5 : 1) * (year(st, 'vets') ? 0.5 : 1);
+export const billFor = (st: Season, s: Stable, full: number) => full * vetShare(st, s);
 
 const frail = (l: Life) => 1.25 - toughness(l.genes) / 200;
 /** Tired legs give way sooner. */
@@ -71,8 +73,10 @@ export function afterRun(st: Season, h: GameHorse, slot: Slot, s: Stable | null)
   return null;
 }
 /** One racing week closer to coming back. */
-export function mend(h: GameHorse) {
-  if (h.out && h.out.kind !== 'career' && --h.out.weeks < 1) h.out = null;
+export function mend(st: Season, h: GameHorse) {
+  if (!h.out || h.out.kind === 'career') return;
+  h.out.weeks -= year(st, 'vets') && h.out.kind !== 'ban' ? 2 : 1;
+  if (h.out.weeks < 1) h.out = null;
 }
 /** For the news, the day it happens. */
 export const misses = ({ kind, weeks }: Injury) => (kind === 'career' ? 'Its racing days are over' : weeks > 6 ? 'It is out for the year' : `It misses ${weeks === 1 ? 'a week' : `${weeks} weeks`}`);

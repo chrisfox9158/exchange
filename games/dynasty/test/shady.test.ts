@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { computers, playStep } from '../src/bots/season';
 import { CROWN } from '../src/engine/calendar';
 import { apply, horsesOf, newSeason, stableOf, standings, type Season } from '../src/engine/season';
@@ -6,7 +7,7 @@ import { heatOf, sampling, testOdds, TIP_OFF, verdicts, WARE, type Sample } from
 import { check, PAYS, pitch } from '../src/engine/sponsors';
 import { seasonView } from '../src/app/seasonView';
 
-const start = (seed = 5) => newSeason(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), owner: id, color: 'green', cpu: id !== 'a' })), seed);
+const start = (seed = 5) => opened(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), owner: id, color: 'green', cpu: id !== 'a' })), seed);
 /** Plays by itself until a step comes round. */
 const until = (st: Season, step: Season['now']['step'], week = st.now.week || 1) => { for (let i = 0; i < 60 && !(st.now.step === step && st.now.week === week); i++) st = playStep(st); return st; };
 const act = (st: Season, a: Parameters<typeof apply>[1]) => { const r = apply(st, a); return { st: r.state, why: r.events.map((e) => ('why' in e ? e.why : '')).join() }; };

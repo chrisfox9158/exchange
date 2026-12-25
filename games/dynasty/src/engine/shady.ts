@@ -2,10 +2,11 @@
 // and each can be found by a drug test. Results take a week, and a failed test undoes the race.
 import type { Slot } from './calendar';
 import { roll } from './dice';
+import { year } from './headlines';
 import { kept } from './staff';
 import { ABILITIES, type Abilities } from './horse';
 import { please, staffOf } from './people';
-import { paySheet, place } from './placing';
+import { bounty, paySheet, place } from './placing';
 import { check, walkOut } from './sponsors';
 import { inFoal, pay, racesOf, stableOf, type GameHorse, type Season, type Stable } from './state';
 
@@ -66,7 +67,7 @@ const warm = (s: Stable, by: number) => { s.heat = Math.min(100, Math.max(0, s.h
 /** Chance that a horse is tested: most winners of big races, few losers. */
 export function testOdds(st: Season, s: Stable, slot: Slot, won: boolean): number {
   const { prize } = racesOf(st)[slot];
-  return Math.min(0.95, (won ? { grand: 0.5, main: 0.4, minor: 0.3 }[prize] : { grand: 0.08, main: 0.06, minor: 0.04 }[prize]) * LOOKS[heatOf(s.heat)]);
+  return Math.min(0.95, (won ? { grand: 0.5, main: 0.4, minor: 0.3 }[prize] : { grand: 0.08, main: 0.06, minor: 0.04 }[prize]) * LOOKS[heatOf(s.heat)] * (year(st, 'tests') ? 2 : 1));
 }
 /** What its owner is told before saying yes: the chance of being caught in one race, if it wins and if it loses. */
 export const risk = (st: Season, s: Stable, what: Cheat): [win: number, lose: number] => [true, false].map((won) => testOdds(st, s, 'main', won) * WARE[what].shows) as [number, number];
@@ -88,6 +89,7 @@ export interface Report {
 }
 /** What it costs to have a rival tested. A positive pays it back. */
 export const TIP_OFF = 10_000;
+export const tipCost = (st: Season) => (year(st, 'tests') ? 0 : TIP_OFF);
 /** Straight after a race: the stewards take their samples, and everything in a horse wears off a little. */
 export function sampling(st: Season) {
   st.samples = [];
@@ -137,6 +139,7 @@ function disqualify(st: Season, s: Stable, x: Sample) {
       place(st, slot, o, ran[q] ?? null, at, 1);
       row.kept = Math.round(row.won * kept(at, !!before.trainer));
     }
+    if (was === 0) bounty(st, slot, owner, q, out ? -1 : at === 0 ? 1 : 0);
     if (owner) pay(st, owner, out ? `Purse returned, ${card.name}` : `Moved up to ${['1st', '2nd', '3rd', '4th', '5th'][at] ?? 'a better place'}, ${card.name}`, row.kept - before.kept);
   });
   h.asterisk++;
@@ -148,7 +151,7 @@ function disqualify(st: Season, s: Stable, x: Sample) {
   const left = walkOut(st, s);
   s.caught++;
   warm(s, 30);
-  if (x.by) { const teller = stableOf(st, x.by); if (teller) pay(st, teller, 'The stewards return your fee', TIP_OFF); }
+  if (x.by) { const teller = stableOf(st, x.by); if (teller) pay(st, teller, 'The stewards return your fee', tipCost(st)); }
   const win = was === 0 ? st.horses[st.finish[slot]![0]!] : null;
   const more = [win ? `${win.life.name} is now the winner.` : '', `${s.name}’s trainer is suspended for three weeks${left ? `, and ${left} has walked away` : ''}.`].filter(Boolean).join(' ');
   st.report.unshift({ stable: s.id, bad: true, says: `${s.name} caught cheating. ${h.life.name} failed a drug test and loses its place in ${card.name}. ${more}` });
@@ -217,14 +220,14 @@ export function sendAway(st: Season, s: Stable): string | null {
 export function tipOff(st: Season, s: Stable, h: GameHorse | undefined): string | null {
   const had = st.tips[s.id];
   if (!h) {
-    if (had) pay(st, s, 'Asked the stewards to forget it', TIP_OFF);
+    if (had) pay(st, s, 'Asked the stewards to forget it', tipCost(st));
     delete st.tips[s.id];
     return null;
   }
   if (!h.owner || h.owner === s.id) return 'Pick a horse from another stable';
   if (![...st.field.main, ...st.field.minor].includes(h.id)) return 'It isn’t racing this week';
-  if (!had && s.cash < TIP_OFF) return 'Not enough cash';
-  if (!had) pay(st, s, 'A word with the stewards', -TIP_OFF);
+  if (!had && s.cash < tipCost(st)) return 'Not enough cash';
+  if (!had) pay(st, s, 'A word with the stewards', -tipCost(st));
   st.tips[s.id] = h.id;
   return null;
 }

@@ -2,6 +2,7 @@
 import { headStart, visitsOf } from './buildings';
 import { roll } from './dice';
 import { middle, type Sire } from './generator';
+import { CRAZE, year } from './headlines';
 import { ABILITIES } from './horse';
 import { newName } from './horseNames';
 import { breed, promise, type Genes } from './life';
@@ -50,7 +51,7 @@ export function studs(st: Season, stable: string): Stud[] {
   const own = Object.values(st.horses).filter((h) => h.owner && h.place === 'breeding' && h.life.sex === 'colt' && (h.owner === stable || (h.fee !== null && h.covers < visitsOf(stableOf(st, h.owner)!.levels))));
   return [
     ...own.map((h) => ({ id: h.id, name: h.life.name, owner: h.owner, fee: h.owner === stable ? 0 : h.fee!, genes: h.life.genes })),
-    ...st.sires.map((s) => ({ id: s.id, name: s.name, owner: null, fee: sireFee(s), genes: s.genes })),
+    ...st.sires.map((s) => ({ id: s.id, name: s.name, owner: null, fee: round(sireFee(s) * (year(st, 'craze') ? CRAZE : 1)), genes: s.genes })),
   ];
 }
 export function cantBreed(st: Season, h: GameHorse): string | null {
@@ -92,6 +93,7 @@ export function foaling(st: Season) {
       life: { name, sex, genes, age: 1, trained: { speed: ahead, accel: ahead, stamina: ahead, agility: ahead, grit: ahead }, seasoning: 0, condition: 100 },
     };
     st.horses[foal.id] = foal;
+    stableOf(st, mare.owner)!.saga.foals++;
     st.tree[foal.id] = { name, sex, sire: stud, dam: id, wins: 0 };
     st.news.push(`${stableOf(st, mare.owner)!.name} has a new foal by ${st.tree[stud]!.name}.`);
   }

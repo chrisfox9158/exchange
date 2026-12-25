@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { seasonView } from '../src/app/seasonView';
 import { answers, meets } from '../src/bots/stable';
 import { playStep } from '../src/bots/season';
@@ -8,7 +9,7 @@ import { CATALOGUE_AT, sharpOf } from '../src/engine/buildings';
 import { FREELANCE, freeTrips, HEARD, SHUT, TRIPS, write } from '../src/engine/scouting';
 import { apply, horsesOf, newSeason, stableOf, type Season } from '../src/engine/season';
 
-const start = (seed = 5) => newSeason(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), owner: id, color: 'green', cpu: id === 'd' })), seed);
+const start = (seed = 5) => opened(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), owner: id, color: 'green', cpu: id === 'd' })), seed);
 /** Moves on without anyone doing anything. Races finish in gate order. */
 function until(st: Season, step: Season['now']['step'], week: number): Season {
   for (let i = 0; i < 200 && !(st.now.step === step && st.now.week === week); i++) {

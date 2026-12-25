@@ -1,7 +1,7 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
 import type { Avatar } from '../engine/avatar';
 import { cardsOf, ENTRY, type Moment, type RaceCard, type Slot } from '../engine/calendar';
-import { healOf, stallsIn, visitsOf, type Levels } from '../engine/buildings';
+import { healOf, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
 import { legsOf, outFor, type Care, type Sore } from '../engine/health';
@@ -9,7 +9,7 @@ import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Abi
 import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, habitsOf, likes, overall, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
 import { STYLE_NAMES } from '../engine/names';
-import { barred, horsesOf, JOBS, onBye, racesOf, stableOf, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type PayRow, type Season, type Stable } from '../engine/season';
+import { barred, horsesOf, JOBS, onBye, racesOf, buildCost, buildsIn, stableOf, stallsOf, upkeep, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type PayRow, type Season, type Stable } from '../engine/season';
 import type { Weather } from '../engine/weather';
 import { badHabit, personOf, riderOf, staffOf } from '../engine/people';
 import type { Project } from '../engine/staff';
@@ -17,6 +17,12 @@ import { cardFor, doorstep, ridesOut, signings, type Door, type PersonView, type
 import { officeView, type OfficeView } from './officeView';
 import { reportOn, scoutsView, sendingTo, type ReportView, type ScoutsView, type Sending } from './scoutView';
 import { JUICE, WARE } from '../engine/shady';
+import { tipCost } from '../engine/shady';
+import { vetShare } from '../engine/health';
+import { storyOf } from '../engine/headlines';
+import { recap, type Recap } from '../engine/saga';
+import { PERK } from '../engine/perks';
+import { BUILDINGS, type Building } from '../engine/buildings';
 import type { Hide } from '../tv/looks';
 
 /** What anyone can see by looking over the fence. */
@@ -193,6 +199,15 @@ export interface SeasonView {
   left: number | null;
   news: string[];
   awards: string[];
+  /** The front page. After the first year, `last` is how the old one ended. */
+  paper: { title: string; lead: string; means: string; last: [string, string][]; stables: { name: string; color: string; owner: string; perk: string | null; mine: boolean }[]; final: boolean } | null;
+  /** This year's rule, for the whole year. Null in the first. */
+  rule: string | null;
+  /** What this kind of year does to prices: the next level of each building, levels a year, a drug test and the vet. */
+  costs: { build: Record<Building, number | null>; builds: number; tip: number; vet: number; upkeep: number };
+  perk: { name: string; does: string } | null;
+  /** The story of ten years, once they are over. */
+  recap: Recap | null;
 }
 
 const COATS = { bay: 'Bay', darkbay: 'Dark bay', black: 'Black', chestnut: 'Chestnut', liver: 'Liver chestnut', grey: 'Gray' };
@@ -292,6 +307,16 @@ function winnerOf(st: Season, slot: Slot): WinnerView | null {
   return { name: row.name, hide: hideOf(h), won: row.won, owner: s ? { name: s.owner, stable: s.name, color: s.color, look: s.look } : null, rider: { id: row.rider.id, name: row.rider.name }, trainer: row.trainer && { id: row.trainer.id, name: row.trainer.name } };
 }
 
+/** The front page, for the TV and for a phone. */
+export function paperView(st: Season, id: string | null): NonNullable<SeasonView['paper']> {
+  const { title, lead, means } = storyOf(st);
+  return {
+    title, lead, means, final: st.now.year === st.years,
+    last: st.now.year === 1 ? [] : [...st.awards.map((a) => { const [t, ...w] = a.split(': '); return [t!, w.join(': ')] as [string, string]; }), ...st.farewells.slice(0, 1).map((f) => ['Gone from the track', f.replace(/\.$/, '')] as [string, string])],
+    stables: st.stables.map((s) => ({ name: s.name, color: s.color, owner: s.owner, perk: s.perk && PERK[s.perk].name, mine: s.id === id })),
+  };
+}
+
 export function seasonView(st: Season, id: string, { left, racing, lot = 0, live = false, shown = 99 }: { left: number | null; racing: boolean; lot?: number; live?: boolean; shown?: number }): SeasonView {
   const s = stableOf(st, id)!, order = standings(st), { step } = st.now;
   const own = horsesOf(st, id);
@@ -302,7 +327,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
     now: st.now, over: st.over, years: st.years, cards: racesOf(st), office: officeView(st, s), sampled: step === 'results' ? st.samples.map((x) => x.name) : [],
     report: ['ranch', 'ceremony'].includes(step) ? [...st.report].map((r) => ({ bad: r.bad, mine: r.stable === id, says: r.says })).sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.bad) - Number(a.bad)) : [],
     me: {
-      id, name: s.name, cash: s.cash, legend: s.legend, place: order.indexOf(s) + 1, stalls: stallsIn(s.levels), visits: visitsOf(s.levels), levels: s.levels, built: s.built, horses: own.map((h) => mine(st, h)), book: [...s.book].reverse().slice(0, 14),
+      id, name: s.name, cash: s.cash, legend: s.legend, place: order.indexOf(s) + 1, stalls: stallsOf(s), visits: visitsOf(s.levels), levels: s.levels, built: s.built, horses: own.map((h) => mine(st, h)), book: [...s.book].reverse().slice(0, 14),
       wants: st.wants[id] ?? { main: null, minor: null }, vote: st.votes[id] ?? true, claim: st.claims[id] ?? null, ready: st.ready.includes(id), bye: s.bye, onBye: onBye(st, s), switched: st.switched.includes(id), project: st.projects[id] ?? null,
     },
     people: st.people.filter((p) => p.boss === id || ['signing', 'auction', 'ranch'].includes(step)).sort((a, b) => b.skill - a.skill).map((p) => cardFor(st, s, p)),
@@ -334,5 +359,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
     })),
     weather: ['gate', 'race', 'results'].includes(step) ? st.weather : null,
     scratched: st.scratched.filter((x) => st.horses[x]?.owner === id).map((x) => st.tree[x]!.name), rain: st.rain, riding: st.riding, racing, left, news: st.news, awards: st.awards,
+    paper: step === 'paper' ? paperView(st, id) : null, rule: st.headline && storyOf(st).means, perk: s.perk && PERK[s.perk], recap: st.over ? recap(st, s) : null,
+    costs: { build: Object.fromEntries(BUILDINGS.map((b) => [b, buildCost(st, s.levels[b])])) as SeasonView['costs']['build'], builds: buildsIn(st), tip: tipCost(st), vet: vetShare(st, s), upkeep: upkeep(s) },
   };
 }

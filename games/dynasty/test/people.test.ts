@@ -63,7 +63,7 @@ describe('Signing Day', () => {
     let st = signing();
     const star = st.people.filter((p) => p.role === 'jockey' && !p.boss).sort((a, b) => b.skill - a.skill)[0]!;
     star.nature = 'easygoing';
-    const ask = wants(star, st.stables[0]!), before = st.stables.map((s) => s.cash);
+    const ask = wants(st, star, st.stables[0]!), before = st.stables.map((s) => s.cash);
     st = act(st, ...st.stables.flatMap((s) => (st.bids[s.id] ?? []).map((b) => ({ type: 'sign', stable: s.id, who: b.who, amount: null }) as SeasonAction)), bid('s0', star, ask), bid('s1', star, ask + 20_000), { type: 'next' });
     expect(st.now.step).toBe('signed');
     expect(st.people.find((p) => p.id === star.id)!.boss).toBe('s1');
@@ -80,7 +80,7 @@ describe('Signing Day', () => {
     let st = signing();
     const free = st.people.filter((p) => p.role === 'jockey' && !p.boss);
     expect(why(st, bid('s0', free[0]!, 1_000))).toMatch(/wants more/);
-    for (const p of free.slice(0, OFFERS - 1)) st = act(st, bid('s0', p, wants(p, st.stables[0]!)));
+    for (const p of free.slice(0, OFFERS - 1)) st = act(st, bid('s0', p, wants(st, p, st.stables[0]!)));
     expect(why(st, bid('s0', free[OFFERS - 1]!, 90_000))).toMatch(/offers to jockeys/);
     st = structuredClone(st);
     st.stables[0]!.cash = 30_000;

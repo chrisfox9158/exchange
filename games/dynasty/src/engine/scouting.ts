@@ -1,5 +1,6 @@
 // Scouting. A scout looks at one horse and writes down what its owner knows, with a guess at how good it can get,
 // or watches a whole stable for a week. Owners sometimes hear about it, and can shut their gates.
+import { COUSIN } from './perks';
 import { CATALOGUE_AT, scoutsIn, sharpOf, SPREAD_AT } from './buildings';
 import { bell, roll, type Dice } from './dice';
 import type { Sore } from './health';
@@ -77,7 +78,8 @@ export function write(st: Season, s: Stable, h: GameHorse): Report {
 // --- Sending them out ---
 
 /** Trips left this year that cost nothing. */
-export const freeTrips = (s: Stable) => Math.max(0, scoutsIn(s.levels) - s.sent);
+const tripsIn = (s: Stable) => scoutsIn(s.levels) + (s.perk === 'eye' ? COUSIN : 0);
+export const freeTrips = (s: Stable) => Math.max(0, tripsIn(s) - s.sent);
 export const tripCost = (s: Stable) => (freeTrips(s) > 0 ? 0 : FREELANCE);
 /** Looking a horse over in public takes minutes: at the sale before it starts, and in the paddock before a race. */
 export const atOnce = (st: Season, h: GameHorse) =>
@@ -118,7 +120,7 @@ export function recall(st: Season, s: Stable, id: string): string | null {
   s.trips.splice(at, 1);
   s.sent--;
   // The trip given back is the last one made, so it was paid for if the free ones had run out before it.
-  if (s.sent >= scoutsIn(s.levels)) pay(st, s, 'Scout called back', FREELANCE);
+  if (s.sent >= tripsIn(s)) pay(st, s, 'Scout called back', FREELANCE);
   return null;
 }
 export function shut(st: Season, s: Stable, on: boolean): string | null {

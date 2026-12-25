@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { seasonView } from '../src/app/seasonView';
 import { computers } from '../src/bots/season';
 import { BUILDS, GROWS, OPEN, priceOf, START, STEPS, stallsIn, TOP, visitsOf } from '../src/engine/buildings';
@@ -7,7 +8,7 @@ import { abilitiesNow, afterRace, afterWeek } from '../src/engine/life';
 import { selling } from '../src/engine/market';
 import { apply, freeStalls, horsesOf, newSeason, stableOf, type Season, type SeasonAction } from '../src/engine/season';
 
-const fresh = (cpu = false) => newSeason([0, 1, 2].map((i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu })), 11);
+const fresh = (cpu = false) => opened([0, 1, 2].map((i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu })), 11);
 const act = (st: Season, ...as: SeasonAction[]) => as.reduce((s, a) => apply(s, a).state, st);
 const why = (st: Season, a: SeasonAction) => apply(st, a).events.flatMap((e) => (e.type === 'refused' ? [e.why] : []))[0];
 /** Moves on to the ranch in a week, finishing races in gate order. */

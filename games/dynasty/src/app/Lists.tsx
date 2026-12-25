@@ -1,6 +1,6 @@
 // The lists every part of a stable shares: its horses, the market, the other stables, its money and its name.
 import { useEffect, useState } from 'react';
-import { JOB_NAMES, PLAIN_PRICE, STALL_COST } from '../engine/season';
+import { JOB_NAMES, PLAIN_PRICE } from '../engine/season';
 import type { Ask } from './host';
 import { Offer, OtherHorse, type Page, State } from './HorsePage';
 import { TipOff } from './Office';
@@ -101,7 +101,9 @@ export function Money({ view }: { view: SeasonView }) {
     <>
       <h2>Money<em className={cash < 0 ? 'owed' : ''}>{money(cash)}</em></h2>
       <div className="card">{book.length ? book.slice(0, 8).map((l, i) => <p key={i} className="kv"><span><i>{l.when.replace(/^Year \d+, /, '').replace('week ', 'Wk ').replace('auction', 'Sale')}</i>{l.what}</span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>) : <p className="fine">Nothing spent or won yet.</p>}</div>
-      <p className="fine">Keeping {home} {home === 1 ? 'horse' : 'horses'} costs {money(home * STALL_COST)} a week, plus feed.</p>
+      {view.rule && <p className="fine"><b>This year:</b> {view.rule}</p>}
+      {view.perk && <p className="fine"><b>{view.perk.name}:</b> {view.perk.does}.</p>}
+      <p className="fine">Keeping {home} {home === 1 ? 'horse' : 'horses'} costs {money(home * view.costs.upkeep)} a week, plus feed.</p>
     </>
   );
 }

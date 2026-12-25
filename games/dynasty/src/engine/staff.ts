@@ -2,6 +2,7 @@
 import { cardsOf, SPLIT, WEEKS, type Slot } from './calendar';
 import { frugal, seatsIn } from './buildings';
 import { pick, roll } from './dice';
+import { EAGER, year } from './headlines';
 import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Ability } from './horse';
 import { abilitiesNow, ageGap, ceiling, habitsOf, overall } from './life';
 import { badHabit, bigRace, enough, FALLS, feels, NATURE, newPerson, personOf, please, riderOf, staffOf, trainerOf, warmth, type Known, type Person, type Role } from './people';
@@ -18,7 +19,7 @@ const round = (n: number) => Math.round(n / 1000) * 1000;
 /** What they would ask of a stranger: $10k for the plainest, up to $80k for a great jockey and $60k for a great trainer. */
 export const askOf = (p: Person) => 10_000 + (p.role === 'jockey' ? 70_000 : 50_000) * Math.min(1, Math.max(0, (p.skill - 65) / 30)) ** 1.6;
 /** The least they would take from this stable. */
-export const wants = (p: Person, s: Stable) => Math.max(7_000, round(askOf(p) * frugal(s.levels) * (p.nature === 'easygoing' ? 0.85 : 1) * { Cold: 1.15, Fair: 1, Warm: 0.95, Loyal: 0.9 }[feels(p, s.id)]));
+export const wants = (st: Season, p: Person, s: Stable) => round(Math.max(7_000, askOf(p) * frugal(s.levels) * (p.nature === 'easygoing' ? 0.85 : 1) * { Cold: 1.15, Fair: 1, Warm: 0.95, Loyal: 0.9 }[feels(p, s.id)]) * (year(st, 'riders') ? EAGER : 1));
 export const seats = (s: Stable, role: Role) => (role === 'jockey' ? seatsIn(s.levels) : 1);
 
 const share = (of: number[], n: number) => { const low = Math.min(...of), high = Math.max(...of); return high > low ? (n - low) / (high - low) : 0; };
@@ -43,7 +44,7 @@ export function offerJob(st: Season, s: Stable, who: string, amount: number | nu
   if (!p) return 'They have moved on';
   const others = (st.bids[s.id] ?? []).filter((b) => b.who !== who), was = st.bids[s.id] ?? [];
   if (amount === null) { st.bids[s.id] = others; return null; }
-  if (amount < wants(p, s)) return `${p.name} wants more than that`;
+  if (amount < wants(st, p, s)) return `${p.name} wants more than that`;
   if (others.filter((b) => personOf(st, b.who)?.role === p.role).length >= OFFERS) return `You can make ${OFFERS} offers to ${p.role}s`;
   st.bids[s.id] = [...others, { who, amount }];
   if (owed(st, s) > Math.max(s.cash, CREDIT)) { st.bids[s.id] = was; return 'Not enough cash for all your offers'; }
@@ -78,7 +79,7 @@ export function openSigning(st: Season) {
   st.signed = [];
   st.bids = {};
   // Everyone already with a stable starts with an offer to stay, at what they ask.
-  for (const p of st.people) { const s = stableOf(st, p.boss); if (s) offerJob(st, s, p.id, wants(p, s)); }
+  for (const p of st.people) { const s = stableOf(st, p.boss); if (s) offerJob(st, s, p.id, wants(st, p, s)); }
 }
 export const FIRST_LOOK = 7;
 
@@ -102,7 +103,7 @@ export function signAll(st: Season) {
   st.bids = {};
 }
 /** Takes on somebody without a job, for what is left of the year. */
-export const lateFee = (st: Season, p: Person, s: Stable) => Math.max(2_000, round((wants(p, s) * (WEEKS + 1 - Math.max(1, st.now.week))) / WEEKS));
+export const lateFee = (st: Season, p: Person, s: Stable) => Math.max(2_000, round((wants(st, p, s) * (WEEKS + 1 - Math.max(1, st.now.week))) / WEEKS));
 export function hire(st: Season, s: Stable, p: Person): string | null {
   if (p.boss) return `${p.name} has a job`;
   if (staffOf(st, s.id, p.role).length >= seats(s, p.role)) return `You already have a ${p.role}`;
@@ -198,7 +199,7 @@ export function knock(st: Season) {
       if (eager.length) { const h = pick(st, eager); asks.push({ kind: 'work', who: trainer.id, horse: h.id, on: mostToCome(h) }); }
     }
     const wanted = [...jockeys, ...(trainer ? [trainer] : [])].filter((p) => p.skill >= 74 && p.left > 1 && warmth(p, s.id) < 75), from = st.stables.filter((x) => x !== s);
-    if (wanted.length && from.length && st.now.week > 2) { const p = pick(st, wanted); asks.push({ kind: 'rival', who: p.id, from: pick(st, from).id, amount: Math.max(3_000, round(wants(p, s) * 0.15)) }); }
+    if (wanted.length && from.length && st.now.week > 2) { const p = pick(st, wanted); asks.push({ kind: 'rival', who: p.id, from: pick(st, from).id, amount: Math.max(3_000, round(wants(st, p, s) * 0.15)) }); }
     if (asks.length) st.visits[s.id] = pick(st, asks);
   }
 }

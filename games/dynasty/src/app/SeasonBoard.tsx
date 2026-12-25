@@ -14,15 +14,20 @@ import { Clock } from './Lists';
 import { seen } from './seasonView';
 import { Face } from './Face';
 import { Winners } from './Winners';
+import { FrontPage } from './Paper';
+import { Finale } from './Recap';
+import { storyOf } from '../engine/headlines';
 import { gradeOf, signings, talentOf } from './staffView';
 import { riderOf } from '../engine/people';
 
-const NEXT: Record<Step, string> = { signing: 'Close the offers', signed: 'To the auction', auction: 'Move on', ranch: 'End the week', prep: 'Close entries', gate: 'Start the races', race: '', results: 'Next week', ceremony: 'Next year' };
-const DOING: Record<Step, string> = { signing: 'Making offers', signed: 'Watching', auction: 'Looking', ranch: 'Working', prep: 'Entering', gate: 'Looking', race: '', results: 'Reading', ceremony: 'Reading' };
+const NEXT: Record<Step, string> = { paper: 'Turn the page', signing: 'Close the offers', signed: 'To the auction', auction: 'Move on', ranch: 'End the week', prep: 'Close entries', gate: 'Start the races', race: '', results: 'Next week', ceremony: 'Next year' };
+const DOING: Record<Step, string> = { paper: 'Reading', signing: 'Making offers', signed: 'Watching', auction: 'Looking', ranch: 'Working', prep: 'Entering', gate: 'Looking', race: '', results: 'Reading', ceremony: 'Reading' };
 
 export function SeasonBoard({ host }: { host: RaceHost }) {
   const st = host.season!, { year, week, step } = st.now;
   const sub = st.over ? 'Final standings' : step === 'ceremony' ? 'Year end' : STEP_NAMES[step];
+  if (st.over) return <Finale host={host} />;
+  if (step === 'paper') return <FrontPage host={host} />;
   if (step === 'ranch' && !st.over) return <RanchBoard host={host} />;
   if (step === 'results' && !st.over) return <Winners host={host} office={<Office host={host} />} />;
   if (['signing', 'signed', 'auction'].includes(step) && !st.over) return <Winter host={host} />;
@@ -70,6 +75,7 @@ function RanchBoard({ host }: { host: RaceHost }) {
         {st.rumor && !bad[0] && <p><i>{st.rumor}</i></p>}
         {clear.length > 0 && !bad[0] && <p>{clear.length === 1 ? clear[0]!.says : `All ${clear.length} drug tests from last week came back clean.`}</p>}
         {rest.slice(0, bad[0] ? 0 : Math.max(0, 2 - Number(!!st.rumor) - Number(clear.length > 0))).map((n) => <p key={n}>{n}</p>)}
+        {week === 1 && st.headline && !bad[0] && <p><b>This year:</b> {storyOf(st).means}</p>}
         <h4>This week’s races</h4>
         {(['main', 'minor'] as Slot[]).map((slot) => { const c = cards[slot]; return <p key={slot} className="race"><b>{c.name}<em>{short(c.purse)}</em></b>{distanceName(c.distance)}{c.turf ? ' on turf' : ''}, {agesName(c.ages)}{c.claiming ? `, claiming for ${short(c.claiming)}` : ''}</p>; })}
       </section>

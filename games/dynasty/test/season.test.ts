@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { playStep } from '../src/bots/season';
 import { seasonView } from '../src/app/seasonView';
 import { OPEN, stallsIn } from '../src/engine/buildings';
@@ -10,7 +11,7 @@ import { PAYS } from '../src/engine/sponsors';
 import { apply, barred, horsesOf, newSeason, PLAIN_PRICE, stableOf, STALL_COST, START_CASH, TOO_TIRED, whereabouts, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
-const fresh = (n = 3) => newSeason(people(n), 11);
+const fresh = (n = 3) => opened(people(n), 11);
 const act = (st: Season, ...as: SeasonAction[]) => as.reduce((s, a) => apply(s, a).state, st);
 const why = (st: Season, a: SeasonAction) => apply(st, a).events.flatMap((e) => (e.type === 'refused' ? [e.why] : []))[0];
 /** Moves on, finishing races in gate order. */
@@ -28,8 +29,8 @@ describe('the calendar', () => {
     const seen: string[] = [];
     let m: Moment = OPENING;
     while (m.year === 1) { seen.push(m.step); m = after(m); }
-    expect(seen).toEqual(['auction', ...Array.from({ length: WEEKS }, () => ['ranch', 'prep', 'gate', 'race', 'results']).flat(), 'ceremony']);
-    expect(m).toEqual({ year: 2, week: 0, step: 'signing' });
+    expect(seen).toEqual(['paper', 'auction', ...Array.from({ length: WEEKS }, () => ['ranch', 'prep', 'gate', 'race', 'results']).flat(), 'ceremony']);
+    expect(m).toEqual({ year: 2, week: 0, step: 'paper' });
   });
   it('sends the main races to the same tracks and distances as the race screen', () => {
     for (const c of CARDS) expect(layoutOf(c.main.track).distance).toBeCloseTo(c.main.distance, 0);
@@ -174,7 +175,7 @@ it('plays ten years with full fields, then plays on', async () => {
     st = playStep(st);
   }
   expect(st.now).toEqual({ year: 10, week: 6, step: 'ceremony' });
-  expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'signing' });
+  expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'paper' });
 }, 180_000);
 
 it('survives anything a table of players might press, for three years', () => {

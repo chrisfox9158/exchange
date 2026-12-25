@@ -150,7 +150,7 @@ export function Feeding({ h, tell, ranch }: { h: HorseView; tell: Tell; ranch: b
 
 /** What the vet sees, and what can be done about it this week. */
 function Vet({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell }) {
-  const { me, now } = view, half = me.levels.vet > 0 ? 0.5 : 1;
+  const { me, now } = view, half = view.costs.vet;
   if (h.out?.startsWith('Suspended')) return <><Rows rows={[['Drug test', 'Failed'], ['Ban', h.out]]} /><p className="fine">It can’t race or train until the ban is over.</p></>;
   if (h.out) return <><Rows rows={[['Injury', h.hurt![0]!.toUpperCase() + h.hurt!.slice(1)], ['Back', h.out]]} /><p className="fine">{h.out === 'Racing days are over' ? h.sex === 'gelding' ? 'You can sell it under Options, to a quiet home.' : 'It can still have foals. Retire it to your breeding barn under Options.' : 'It rests until it heals. Only time helps now.'}</p></>;
   const ranch = now.step === 'ranch', known = h.legs !== null, done = !!h.care;

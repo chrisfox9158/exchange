@@ -11,17 +11,20 @@ import { LONGEST } from './horseNames';
 import { afterRun, ailing, billFor, CARE, CHECK, mend, misses, scratchOdds, settleLegs, type Care } from './health';
 import type { Ability, Horse } from './horse';
 import { overall, afterRace, afterWeek, birthday, FEED, geld, raceDay, tired, type Feed, type Week } from './life';
+import { print, WETTER, year } from './headlines';
 import { appraise, buy, buyPlain, cantBid, cantBuy, cantTrade, hammer, openingSale, quickSell, selling, settleClaims, stockBarn, trade } from './market';
 import { coach, badHabit, firstPeople, mount, personOf, riderOf, seatRiders, staffOf, trainerOf } from './people';
-import { paySheet, place } from './placing';
+import { bounty, paySheet, place } from './placing';
+import { inherit, type Perk } from './perks';
 import { predict } from './predict';
+import { closeYear, meetings } from './saga';
 import { deal, JUICE, lifted, rounds, sampling, sendAway, tipOff, turnUp, verdicts, whispers, type Cheat } from './shady';
 import { comeBack, newTrips, preview, recall, scout, shut as shutGates } from './scouting';
 import { check, host, noTally, pitch, signDeal, type Terms } from './sponsors';
 import { answerVisit, dinner, hire, knock, letGo, offerJob, openSigning, opinion, plan, settlePeople, settlePride, signAll, type Project } from './staff';
 import {
-  barred, clean, fillPool, first, freeStalls, GATES, horsesOf, nextSire, nobody, onBye, pay, PLAIN_PRICE, pruneTree, publicSires, racesOf,
-  STALL_COST, stableOf, START_CASH, type GameHorse, type Job, type Season, type Stable,
+  barred, buildCost, buildsIn, clean, fillPool, first, freeStalls, GATES, horsesOf, nextSire, nobody, onBye, pay, PLAIN_PRICE, pruneTree, publicSires, racesOf,
+  stableOf, upkeep, START_CASH, type GameHorse, type Job, type Season, type Stable,
 } from './state';
 import { layoutFor } from './track';
 import type { Weather } from './weather';
@@ -103,6 +106,7 @@ export interface Founder {
   color: string;
   look?: Avatar;
   cpu: boolean;
+  perk?: Perk | null;
 }
 /** An owner nobody dressed still looks like somebody. */
 export const ownerLook = (s: { id: string; owner: string }) => born(s.id + s.owner, s.owner.split(' ')[0]!, 'owner');
@@ -113,13 +117,14 @@ export function newSeason(founders: Founder[], seed: number): Season {
   };
   publicSires(st);
   for (const f of founders) {
-    st.stables.push({ ...f, look: f.look ?? ownerLook(f), cash: START_CASH, legend: 0, before: 0, levels: { ...START }, built: 0, bye: null, book: [], ...clean() });
+    st.stables.push({ ...f, look: f.look ?? ownerLook(f), cash: START_CASH, legend: 0, before: 0, levels: { ...START }, built: 0, bye: null, book: [], ...clean(), perk: f.perk ?? null });
     // Everyone starts level: a colt for the classics and an older filly.
     first(st, f.id, 3, 'colt');
     first(st, f.id, 4, 'filly');
   }
   spring(st);
   firstPeople(st);
+  for (const s of st.stables) inherit(st, s);
   fillPool(st);
   openingSale(st);
   stockBarn(st);
@@ -142,6 +147,7 @@ export const HALL_LEGEND = 10;
 function hallOfFame(st: Season, s: Stable, h: GameHorse) {
   if (h.hall || h.record.grand < HALL_WINS) return;
   h.hall = true;
+  if (s.saga.stars[h.id]) s.saga.stars[h.id]!.hall = true;
   s.legend += HALL_LEGEND;
   st.news.unshift(`${h.life.name} of ${s.name} enters the Hall of Fame.`);
 }
@@ -393,7 +399,7 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       break;
     }
     case 'vet': {
-      const care = action.care, check = care === 'check', bill = billFor(s, check ? CHECK : CARE[care].cost);
+      const care = action.care, check = care === 'check', bill = billFor(st, s, check ? CHECK : CARE[care].cost);
       if (step !== 'ranch') return no('The vet comes to the ranch');
       if (mine!.place !== 'racing') return no('The vet sees horses in racing stalls');
       if (mine!.out) return no('It only needs rest now');
@@ -407,11 +413,11 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       break;
     }
     case 'build': {
-      const level = s.levels[action.what], price = priceOf(level);
+      const level = s.levels[action.what], price = buildCost(st, level);
       if (step !== 'ranch') return no('Building waits until you’re back at the ranch');
       if (!OPEN.includes(action.what)) return no('That building isn’t open yet');
       if (price === null) return no('It can’t get any better');
-      if (s.built >= BUILDS) return no(`You can add ${BUILDS} levels a year`);
+      if (s.built >= buildsIn(st)) return no(`You can add ${buildsIn(st)} levels a year`);
       if (s.cash < price) return no('Not enough cash');
       s.levels[action.what]++;
       s.built++;
@@ -511,7 +517,7 @@ function leave(st: Season) {
   if (step === 'ranch') {
     for (const s of st.stables) {
       const home = horsesOf(st, s.id).filter((h) => h.life.age > 1);
-      pay(st, s, `Upkeep, ${home.length} ${home.length === 1 ? 'horse' : 'horses'}`, -STALL_COST * home.length);
+      pay(st, s, `Upkeep, ${home.length} ${home.length === 1 ? 'horse' : 'horses'}`, -upkeep(s) * home.length);
       pay(st, s, 'Feed', -home.reduce((n, h) => n + FEED[h.feed].cost, 0));
       for (const h of home) {
         const job: Job = onBye(st, s) || h.place !== 'racing' || h.out ? { name: 'rest', hard: false } : h.job;
@@ -535,7 +541,7 @@ function leave(st: Season) {
   if (step === 'auction') st.offers = [];
   if (step === 'race') {
     st.news = [];
-    for (const h of Object.values(st.horses)) mend(h);
+    for (const h of Object.values(st.horses)) mend(st, h);
     for (const p of st.people) { if (p.hurt) p.hurt--; if (p.banned) p.banned--; }
     const hurt = (['minor', 'main'] as Slot[]).flatMap((slot) => settle(st, slot));
     st.news.splice(2, 0, ...hurt, ...settlePride(st));
@@ -545,6 +551,8 @@ function leave(st: Season) {
     if (price) settleClaims(st, price);
     st.news = st.news.slice(0, 8);
   }
+  if (step === 'paper') st.awards = [];
+  if (step === 'ceremony') closeYear(st);
   if (step === 'ceremony' && st.now.year >= st.years) st.over = true;
 }
 
@@ -567,9 +575,9 @@ function byeWork(st: Season) {
 function arrive(st: Season) {
   st.ready = [];
   const { step, week } = st.now;
-  if (step === 'signing') {
+  if (step === 'paper') {
+    print(st);
     st.news = [];
-    st.awards = [];
     for (const h of Object.values(st.horses)) {
       h.life = birthday(h.life);
       Object.assign(h, { sore: 0, pushed: 0, care: null, checked: false, out: h.out?.kind === 'career' || h.out?.kind === 'ban' ? h.out : null });
@@ -589,7 +597,8 @@ function arrive(st: Season) {
     openSigning(st);
     spring(st);
   }
-  if (step === 'auction') {
+  // The first auction is set up with the game itself.
+  if (step === 'auction' && st.now.year > 1) {
     nextSire(st);
     fillPool(st);
     openingSale(st);
@@ -618,6 +627,8 @@ function arrive(st: Season) {
   }
   if (step === 'prep') {
     st.rain = Math.round(roll(st) * 14) * 5;
+    if (year(st, 'wet')) st.rain = Math.min(95, st.rain + WETTER);
+    if (year(st, 'dry')) st.rain = 0;
     st.finish = { main: null, minor: null };
     st.paid = { main: [], minor: [] };
   }
@@ -709,8 +720,10 @@ function settle(st: Season, slot: Slot): string[] {
     if (at === 0) st.news.unshift(`${h.life.name} won ${card.name}${s ? ` for ${s.name}` : ''}.`);
     const more = place(st, slot, h, h.owner, at);
     st.news[more[0]?.includes('crown') ? 'unshift' : 'push'](...more);
+    if (at === 0) bounty(st, slot, s, id, 1);
     if (s) pay(st, s, `${h.life.name}, ${['1st', '2nd', '3rd', '4th', '5th'][at]} in ${card.name}`, st.paid[slot][at]!.kept);
   });
+  meetings(st, slot);
   return [...hurt, ...settlePeople(st, slot)];
 }
 
