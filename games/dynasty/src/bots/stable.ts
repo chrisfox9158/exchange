@@ -4,7 +4,7 @@ import { cardsOf, type Slot } from '../engine/calendar';
 import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
 import { ABILITIES } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
-import { appraise, cantBid, nextBid } from '../engine/market';
+import { appraise, cantBid, nextBid, round } from '../engine/market';
 import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
 const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition);
@@ -73,6 +73,9 @@ export function manage(st: Season, id: string): SeasonAction[] {
   // In the red, it lets the least useful horse go.
   if (step === 'ranch' && cash < 20_000 && racing.length > 2) out.push({ type: 'sell', stable: id, horse: [...racing].filter((h) => !st.matings.some((m) => m.mare === h.id)).sort((a, b) => worth(a) - worth(b))[0]?.id ?? '' });
   if (step === 'ranch') {
+    // Now and then it asks after somebody else's horse.
+    const eye = Object.values(st.horses).find((h) => h.owner && h.owner !== id && !stableOf(st, h.owner)!.cpu && h.place === 'racing' && !inFoal(st, h) && opinion(`${id}${st.now.year}${week}`, h) > 0.95 && freeStalls(st, s) > 0 && cash > appraise(st, h) * 1.15 + RESERVE);
+    if (eye) out.push({ type: 'offer', stable: id, target: eye.id, amount: round(appraise(st, eye) * (0.95 + opinion(id, eye) * 0.35)) });
     if (week <= BREEDING_WEEKS) for (const mare of horsesOf(st, id)) {
       if (cantBreed(st, mare) || (mare.place === 'racing' && (mare.life.age < 5 || racing.length < 3))) continue;
       const choice = studs(st, id).filter((x) => x.fee <= Math.max(6_000, cash * 0.1) && kinship(st, mare.id, x.id) !== 'close').sort((a, b) => (b.owner === id ? 20_000 : b.fee) - (a.owner === id ? 20_000 : a.fee))[0];

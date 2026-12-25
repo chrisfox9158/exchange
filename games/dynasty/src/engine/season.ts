@@ -245,6 +245,7 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       const why = cantBid(st, s, action.amount);
       if (why) return no(why);
       st.sale.high = { stable: s.id, amount: action.amount };
+      st.ready = st.ready.filter((id) => id !== s.id); // Ready during a lot means passing on it
       break;
     }
 
@@ -320,6 +321,7 @@ function leave(st: Season) {
   }
   if (step === 'auction') st.offers = [];
   if (step === 'race') {
+    st.news = [];
     for (const slot of ['minor', 'main'] as Slot[]) settle(st, slot);
     const price = cardsOf(st.now.week).minor.claiming;
     if (price) settleClaims(st, price);

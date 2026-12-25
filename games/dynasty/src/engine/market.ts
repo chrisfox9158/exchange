@@ -95,7 +95,7 @@ export function openingSale(st: Season) {
     st.sale.lots.push({ horse: h.id, start: 0, seller: null, sold: null });
   }
   for (const h of Object.values(st.horses)) if (h.owner && h.consigned) st.sale.lots.push({ horse: h.id, start: 0, seller: h.owner, sold: null });
-  for (const l of st.sale.lots) l.start = round(appraise(st, st.horses[l.horse]!) * 0.4);
+  for (const l of st.sale.lots) l.start = round(appraise(st, st.horses[l.horse]!) * 0.3);
   // The best comes near the end, as at a real sale.
   st.sale.lots.sort((a, b) => a.start - b.start);
   const top = st.sale.lots.pop()!;
@@ -131,6 +131,7 @@ export function hammer(st: Season) {
   }
   sale.high = null;
   sale.at++;
+  st.ready = [];
 }
 
 // --- Claims ---

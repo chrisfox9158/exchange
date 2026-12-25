@@ -55,7 +55,7 @@ export function newGenes(d: Dice, mid = 75, lean: Partial<Record<Ability, number
     style: two(() => pick(d, STYLES)),
     quirks: two(() => (roll(d) < 0.25 ? pick(d, QUIRKS) : null)),
     feed: two(() => pick(d, FEEDS)),
-    coat: { black: two(chance(0.62)), bay: two(chance(0.8)), grey: two(chance(0.04)), dark: two(chance(0.45)) },
+    coat: { black: two(chance(0.5)), bay: two(chance(0.8)), grey: two(chance(0.04)), dark: two(chance(0.45)) },
   };
 }
 
