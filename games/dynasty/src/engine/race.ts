@@ -1,0 +1,405 @@
+// One race, as pure rules: apply(state, action) → { state, events }. The clock moves only through
+// 'tick' actions, so a race replays exactly from its seed and its inputs.
+//
+// Shape of a ride. Every horse starts with a full tank that empties exactly at the wire if it holds
+// its own even pace. Speed costs steeply (the fourth power), so a small saving early buys a move
+// late, but a horse has a top speed and anything saved beyond that is wasted. Reins save, cover
+// behind another horse saves more, the rail is shorter, and the whip spends.
+
+import { nextRandom } from '@shared/rng';
+import { ground, wide, type Layout } from './track';
+
+export const TICK = 1 / 30;
+export const LENGTH = 2.45; // a horse, nose to tail, in metres
+export const WHIPS = 6;
+export const GATES = 8;
+const BODY = 1.15; // side to side, with a little daylight
+const RAIL = 0.95; // closest a horse can run to the rail
+const POWER = 4;
+const STING = 1.15; // metres a second, at the crack of a first whip
+const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
+
+export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
+
+export interface Horse {
+  name: string;
+  /** Null for a computer rider. */
+  owner: string | null;
+  style: Style;
+  /** 0 to 100. */
+  speed: number;
+  accel: number;
+  stamina: number;
+  strength: number;
+  heart: number;
+  jockey: number;
+}
+
+export interface Runner extends Horse {
+  /** Metres run from the gate along the measured path, and metres off the rail. */
+  s: number;
+  lane: number;
+  v: number;
+  side: number;
+  tank: number;
+  whips: number;
+  /** What is left of the last whip's burst, 0 to 1, and how strong it was. */
+  burst: number;
+  sting: number;
+  steer: -1 | 0 | 1;
+  reins: boolean;
+  /** Seconds since this player last touched the pad; the jockey steers until they first do. */
+  steered: boolean;
+  /** Pace for the day: this horse's even speed over this distance, in m/s. */
+  even: number;
+  top: number;
+  leaves: number;
+  broke: 'clean' | 'fair' | 'slow' | null;
+  boxed: number;
+  covered: boolean;
+  finish: number | null;
+  place: number | null;
+}
+
+export interface RaceState {
+  layout: Layout;
+  seed: number;
+  /** Seconds since the gate opened; negative while loading. */
+  t: number;
+  runners: Runner[];
+  finished: number;
+}
+
+export type RaceAction =
+  | { type: 'tick' }
+  | { type: 'ride'; gate: number; steer: -1 | 0 | 1; reins: boolean }
+  | { type: 'whip'; gate: number };
+
+export type RaceEvent =
+  | { type: 'open' }
+  | { type: 'break'; gate: number; how: 'clean' | 'fair' | 'slow' }
+  | { type: 'whip'; gate: number }
+  | { type: 'finish'; gate: number; place: number };
+
+/** Good dry-track times in seconds, by distance in miles. */
+const PAR: [number, number][] = [
+  [0.625, 57.5],
+  [0.75, 70],
+  [1, 96],
+  [1.125, 109],
+  [1.1875, 115.5],
+  [1.25, 122],
+  [1.5, 148.5],
+];
+
+export function parTime(metres: number): number {
+  const d = metres / 1609.344;
+  let i = 0;
+  while (i < PAR.length - 2 && d > PAR[i + 1]![0]) i++;
+  const [a, ta] = PAR[i]!;
+  const [b, tb] = PAR[i + 1]!;
+  return ta + ((d - a) / (b - a)) * (tb - ta);
+}
+
+/** How each style spreads its effort, as a share of its even speed. */
+const PLAN: Record<Style, { early: number; middle: number }> = {
+  front: { early: 1.02, middle: 1.002 },
+  stalker: { early: 1.01, middle: 1.0 },
+  midpack: { early: 1.0, middle: 0.996 },
+  closer: { early: 0.984, middle: 0.99 },
+};
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+function draw(st: { seed: number }): number {
+  const r = nextRandom(st.seed);
+  st.seed = r.seed;
+  return r.value;
+}
+const bell = (st: { seed: number }) => (draw(st) + draw(st) + draw(st) - 1.5) / 0.5; // about -3 to 3, spread 1
+
+export function startRace(layout: Layout, field: Horse[], seed: number): RaceState {
+  if (field.length !== GATES) throw new Error(`A race has ${GATES} runners`);
+  const st = { seed };
+  const miles = layout.distance / 1609.344;
+  const long = clamp((miles - 0.75) / 0.75, 0, 1); // 0 for a sprint, 1 for a mile and a half
+  const base = layout.distance / (parTime(layout.distance) - 1.1); // 1.1 s goes on getting up to speed
+  const runners = field.map((h, i): Runner => {
+    const fit = (1 - long * 0.6) * (h.speed - 75) + (0.15 + long * 0.6) * (h.stamina - 75);
+    const even = base * (1 + fit * 0.0007 + (h.jockey - 75) * 0.00016 + bell(st) * 0.0022);
+    return {
+      ...h,
+      s: 0,
+      lane: gateLane(layout, i),
+      v: 0,
+      side: 0,
+      tank: 1,
+      whips: WHIPS,
+      burst: 0,
+      sting: 0,
+      steer: 0,
+      reins: false,
+      steered: false,
+      even,
+      top: even * (1.068 + (h.speed - 75) * 0.0005 + (h.accel - 75) * 0.0004),
+      leaves: 0.16 + (100 - h.accel) * 0.004 + draw(st) * 0.16,
+      broke: null,
+      boxed: 0,
+      covered: false,
+      finish: null,
+      place: null,
+    };
+  });
+  const wait = 2.4 + draw(st) * 2.2;
+  return { layout, seed: st.seed, t: -wait, runners, finished: 0 };
+}
+
+/** Gates stand clear of the rail, one path apart. */
+export function gateLane(l: Layout, gate: number): number {
+  const gap = Math.min(1.55, (l.shape.width - 5) / GATES);
+  return 2.2 + gate * gap;
+}
+
+export function apply(prev: RaceState, action: RaceAction): { state: RaceState; events: RaceEvent[] } {
+  const state: RaceState = { ...prev, runners: prev.runners.map((r) => ({ ...r })) };
+  const events: RaceEvent[] = [];
+  if (action.type === 'tick') tick(state, events);
+  else {
+    const r = state.runners[action.gate];
+    if (!r || r.finish !== null) return { state: prev, events };
+    if (action.type === 'ride') {
+      r.steer = action.steer;
+      r.reins = action.reins;
+      if (action.steer) r.steered = true;
+    } else whip(state, r, action.gate, events);
+  }
+  return { state, events };
+}
+
+function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[]) {
+  // At the gate a tap is a cue to jump, not a use of the whip.
+  if (st.t < r.leaves && r.broke === null) {
+    if (st.t < -0.12) r.leaves = Math.max(r.leaves, 0.55); // too soon: the horse is still settling back
+    else {
+      r.leaves = Math.min(r.leaves, Math.max(st.t, 0.05));
+      r.broke = 'clean';
+    }
+    return;
+  }
+  if (st.t < 1.2 || r.whips <= 0 || r.burst > 0.75) return;
+  const used = WHIPS - r.whips;
+  r.whips--;
+  r.burst = 1;
+  r.sting = (1 + (r.heart - 75) * 0.006) * 0.86 ** used;
+  // A horse asked for more in the last quarter-mile or so finds some it wasn't giving. Asked too
+  // soon, it only spends what it needed for the end.
+  const early = clamp((togo(st, r) - 430) / 300, 0, 1);
+  r.tank = Math.max(0, r.tank - 0.0009 - early * 0.007);
+  events.push({ type: 'whip', gate });
+}
+
+/** Metres left to run. */
+export const togo = (st: RaceState, r: Runner) => st.layout.distance - r.s;
+
+function tick(st: RaceState, events: RaceEvent[]) {
+  const before = st.t;
+  st.t += TICK;
+  if (before < 0 && st.t >= 0) events.push({ type: 'open' });
+  if (st.t < 0) return;
+  const { layout, runners } = st;
+  const old = runners.map((r) => ({ s: r.s, lane: r.lane, v: r.v }));
+
+  runners.forEach((r, i) => {
+    if (st.t < r.leaves) return;
+    if (r.v === 0) {
+      r.broke = r.broke ?? (r.leaves > 0.42 ? 'slow' : 'fair');
+      events.push({ type: 'break', gate: i, how: r.broke });
+    }
+    const left = layout.distance - r.s;
+    const curve = ground(layout, -left, r.lane).curve;
+
+    // Who is in the way: ahead in this path, and alongside.
+    let ahead = Infinity;
+    let aheadV = 0;
+    let inside = false;
+    let outside = false;
+    let cover = false;
+    old.forEach((o, j) => {
+      if (j === i) return;
+      const ds = o.s - r.s;
+      const dl = o.lane - r.lane;
+      if (ds > 0.2 && Math.abs(dl) < BODY * 0.86 && ds - LENGTH < ahead) {
+        ahead = ds - LENGTH;
+        aheadV = o.v;
+      }
+      if (ds > LENGTH && ds < LENGTH * 4.2 && Math.abs(dl) < BODY * 1.1) cover = true;
+      if (Math.abs(ds) < LENGTH * 1.08) {
+        if (dl < 0 && dl > -BODY * 1.12) inside = true;
+        if (dl > 0 && dl < BODY * 1.12) outside = true;
+      }
+    });
+    r.covered = cover && r.finish === null;
+
+    // The pace the jockey asks for.
+    let want: number;
+    const plan = PLAN[r.style];
+    const done = r.s / layout.distance;
+    if (r.finish !== null) want = Math.max(9, r.even * (1 - (r.s - layout.distance) / 700));
+    else {
+      const early = clamp(1 - done / 0.32, 0, 1);
+      const pace = r.even * (plan.middle + (plan.early - plan.middle) * Math.min(1, early * 1.6));
+      // What the tank will bear from here to the wire.
+      const spend = r.even * ((Math.max(0, r.tank) * layout.distance) / Math.max(left, 6)) ** (1 / (POWER - 1));
+      const drive = clamp((DRIVE_FROM - left) / 160, 0, 1);
+      want = pace + (Math.min(spend, r.top) - pace) * drive;
+      want = Math.min(want, r.tank > 0.002 ? spend * 1.09 : r.even * 0.93);
+      // A brave horse finds a little when it is looked in the eye.
+      if (left < 400 && (inside || outside)) want *= 1 + (r.heart - 60) * 0.00012;
+      if (r.reins) want *= 0.962;
+      if (r.burst > 0) want = Math.min(want, r.top) + r.burst * r.sting * STING;
+    }
+    if (r.burst > 0) r.burst = Math.max(0, r.burst - TICK / 2.4);
+
+    // Never run up on the heels of the horse in front.
+    const stuck = ahead < 1.1 && aheadV < want;
+    if (ahead < 4) want = Math.min(want, aheadV + Math.max(0, ahead - 0.35) * 0.9);
+    r.boxed = stuck ? r.boxed + TICK : Math.max(0, r.boxed - TICK * 3);
+
+    // Getting up to speed is quick at first and slow at the top.
+    const push = (5.4 + (r.accel - 75) * 0.02 + (r.broke === 'clean' ? 0.35 : 0)) * (1 - r.v / (r.even * 1.16));
+    const dv = want - r.v;
+    r.v = Math.max(0, r.v + clamp(dv, -2.6 * TICK, Math.max(push, 0.55) * TICK));
+
+    if (r.finish === null) {
+      const own = r.v - r.burst * r.sting * STING; // the whip's burst was paid for when it landed
+      const rate = (Math.max(0, own) / r.even) ** POWER / (layout.distance / r.even);
+      r.tank = Math.max(0, r.tank - TICK * rate * (r.covered ? 0.965 : 1) * (r.reins ? 0.97 : 1));
+    }
+
+    // Steering. A player who has touched the pad keeps their line; otherwise the jockey picks one.
+    const pick = r.steered && r.finish === null ? r.steer : r.finish !== null ? 0 : jockeyLine(st, old, i, curve);
+    const speed = pick * 1.55 * clamp(r.v / 10, 0, 1);
+    r.side += clamp(speed - r.side, -4 * TICK, 4 * TICK);
+    if ((r.side < 0 && inside) || (r.side > 0 && outside)) {
+      // Leaning on a neighbor: a stronger horse gains ground slowly.
+      r.side = Math.sign(r.side) * (r.steered && r.steer ? clamp((r.strength - 55) * 0.006, 0, 0.25) : 0);
+    }
+    r.lane = clamp(r.lane + r.side * TICK, RAIL, layout.shape.width - 1.5);
+    r.s += (r.v / wide(curve, r.lane)) * TICK;
+  });
+
+  // Keep bodies apart: a horse pushed into gives way outward.
+  for (let i = 0; i < runners.length; i++)
+    for (let j = i + 1; j < runners.length; j++) {
+      const a = runners[i]!;
+      const b = runners[j]!;
+      if (Math.abs(a.s - b.s) > LENGTH * 0.96) continue;
+      const gap = Math.abs(a.lane - b.lane);
+      if (gap >= BODY * 0.92) continue;
+      const [inner, outer] = a.lane < b.lane || (a.lane === b.lane && i < j) ? [a, b] : [b, a];
+      const move = Math.min((BODY * 0.92 - gap) / 2, 0.9 * TICK);
+      inner.lane = Math.max(RAIL, inner.lane - move);
+      outer.lane = Math.min(layout.shape.width - 1.5, outer.lane + move);
+    }
+
+  // Order at the wire, split to the fraction of a tick.
+  const home = runners
+    .map((r, i) => ({ r, i, t: (layout.distance - old[i]!.s) / Math.max(0.01, r.s - old[i]!.s) }))
+    .filter((e) => e.r.finish === null && e.r.s >= layout.distance)
+    .sort((a, b) => a.t - b.t);
+  for (const e of home) {
+    st.finished++;
+    e.r.finish = before + e.t * TICK;
+    e.r.place = st.finished;
+    events.push({ type: 'finish', gate: e.i, place: st.finished });
+  }
+}
+
+/** Where the jockey steers when left alone: save ground when it's free, go around when it isn't. */
+function jockeyLine(st: RaceState, all: { s: number; lane: number; v: number }[], i: number, curve: number): -1 | 0 | 1 {
+  const me = all[i]!;
+  const r = st.runners[i]!;
+  if (me.s < 40) return 0;
+  const free = (lane: number, reach: number) =>
+    lane >= RAIL - 0.01 && lane < st.layout.shape.width - 2 && !all.some((o, j) => j !== i && Math.abs(o.lane - lane) < BODY && o.s - me.s > -LENGTH * 1.15 && o.s - me.s < reach);
+  if (r.boxed > 0.35) {
+    if (free(me.lane + BODY, LENGTH * 1.6) || free(me.lane + BODY * 2, LENGTH * 2)) return 1;
+    if (free(me.lane - BODY, LENGTH * 2.5)) return -1;
+    return free(me.lane + 0.4, LENGTH * 0.4) ? 1 : 0;
+  }
+  const left = st.layout.distance - me.s;
+  const roomy = left < 700 && left > 120 ? LENGTH * 7 : LENGTH * 2.2; // late on, look for a clear run, not just the rail
+  if (me.lane > RAIL + 0.15 && free(me.lane - (curve || left > 700 ? 0.7 : 0.9), roomy)) return -1;
+  return 0;
+}
+
+// --- Reading a race -------------------------------------------------------------------
+
+/** Gates in running order, first to last. */
+export function order(st: RaceState): number[] {
+  return st.runners
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => (a.r.place ?? 99) - (b.r.place ?? 99) || b.r.s - a.r.s)
+    .map((e) => e.i);
+}
+
+/** Lengths behind the leader, by the ground between them or, once home, by the clock. */
+export function behind(st: RaceState, gate: number): number {
+  const o = order(st);
+  const lead = st.runners[o[0]!]!;
+  const r = st.runners[gate]!;
+  if (r.finish !== null && lead.finish !== null) return ((r.finish - lead.finish) * 16.2) / LENGTH;
+  if (lead.finish !== null) return (st.layout.distance - r.s + (st.t - lead.finish) * 16.2) / LENGTH;
+  return (lead.s - r.s) / LENGTH;
+}
+
+/** Margins the way charts print them. */
+export function margin(lengths: number): string {
+  if (lengths < 0.07) return 'Nose';
+  if (lengths < 0.2) return 'Head';
+  if (lengths < 0.38) return 'Neck';
+  const q = Math.round(lengths * (lengths < 5 ? 4 : lengths < 12 ? 2 : 1)) / (lengths < 5 ? 4 : lengths < 12 ? 2 : 1);
+  const whole = Math.floor(q);
+  const part = { 0: '', 0.25: '1/4', 0.5: '1/2', 0.75: '3/4' }[q - whole] ?? '';
+  return [whole || '', part].filter(Boolean).join(' ');
+}
+
+export function clock(seconds: number): string {
+  const tenths = Math.floor(seconds * 100) / 100;
+  const m = Math.floor(tenths / 60);
+  const s = tenths - m * 60;
+  return m ? `${m}:${s.toFixed(2).padStart(5, '0')}` : s.toFixed(2);
+}
+
+/** Which path a horse is in, counting from the rail. */
+export const path = (r: Runner) => 1 + Math.max(0, Math.round((r.lane - RAIL) / 1.25));
+
+/** What a phone may know about the race: the public running order, and its own horse's insides. */
+export interface RideView {
+  t: number;
+  togo: number;
+  order: { gate: number; name: string; gap: string; owner: string | null }[];
+  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
+}
+
+export function rideView(st: RaceState, gate: number): RideView {
+  const o = order(st);
+  const r = st.runners[gate]!;
+  return {
+    t: st.t,
+    togo: Math.max(0, togo(st, r)),
+    order: o.map((g, i) => ({ gate: g, name: st.runners[g]!.name, owner: st.runners[g]!.owner, gap: i ? margin(behind(st, g)) : st.runners[g]!.place ? 'Won' : 'Leads' })),
+    me: {
+      gate,
+      stamina: Math.round(r.tank * 100),
+      mph: Math.round(r.v * 2.23694),
+      whips: r.whips,
+      path: path(r),
+      place: o.indexOf(gate) + 1,
+      boxed: r.boxed > 0.6 && r.finish === null,
+      covered: r.covered,
+      broke: r.broke,
+      finish: r.finish === null ? null : clock(r.finish),
+    },
+  };
+}

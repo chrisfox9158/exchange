@@ -4,4 +4,6 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/big-shoulders-display/900';
 import '@fontsource/old-standard-tt/400-italic';
+import '@fontsource/barlow-condensed/600';
+import '@fontsource/barlow-condensed/800';
 import './style.css';

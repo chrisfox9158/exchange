@@ -10,6 +10,7 @@ Party board games for one room. The board runs on a TV, and every player plays f
 | Game | Players | What it is |
 | --- | --- | --- |
 | [Exchange](games/exchange/README.md) | 3 to 8, CPUs fill seats | A stock-market board game: buy land, take companies public, fight for control. |
+| [Dynasty](games/dynasty/README.md) | 2 to 8 (race test: 1 to 8) | A Thoroughbred stable game, being built. The races can be ridden now; the rest is still to come. |
 
 ## Starting a game
 
@@ -23,7 +24,7 @@ Party board games for one room. The board runs on a TV, and every player plays f
 | --- | --- |
 | `launcher/` | The landing page at the site's root: one box lid per game. |
 | `games/<name>/` | One folder per game: its rules engine, screens, CPUs, tests, page and README. |
-| `shared/` | Code any game can use (sound for now). |
+| `shared/` | Code any game can use (sound, phone connections, seeded randomness). |
 | `.github/workflows/pages.yml` | Tests, builds and publishes the whole site on every push to `main`. |
 
 How the pieces fit, how to add a game, and the rules every game follows are in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -34,6 +35,7 @@ How the pieces fit, how to add a game, and the rules every game follows are in [
 npm install
 npm run dev               # the landing page
 npm run dev:exchange      # Exchange
+npm run dev:dynasty       # Dynasty
 npm test                  # every game's tests
 npm run typecheck         # the whole repo
 npm run build             # the full site into dist/

@@ -1,0 +1,285 @@
+// The TV: lobby over a live view of the track, then the race, then the result.
+import QRCode from 'qrcode';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { joinUrl, newRoomCode } from '@shared/net';
+import { CIRCUIT, layoutOf, meeting } from '../engine/circuit';
+import { behind, clock, margin, order, togo } from '../engine/race';
+import { ground, miles, MILE, type Layout } from '../engine/track';
+import { Retro } from '../tv/kit';
+import { CLOTHS, colors, lookOf } from '../tv/looks';
+import { RaceScene } from '../tv/raceScene';
+import { RaceHost } from './host';
+import { Arrow, Cloth, describe, Silks } from './pieces';
+
+const CODE_KEY = 'dynasty.room';
+
+export function TV({ onExit }: { onExit: () => void }) {
+  const [host] = useState(() => {
+    const code = sessionStorage.getItem(CODE_KEY) ?? newRoomCode();
+    sessionStorage.setItem(CODE_KEY, code);
+    return new RaceHost(code);
+  });
+  useSyncExternalStore(host.subscribe, () => host.version);
+  useEffect(() => () => host.close(), [host]);
+
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const arrows = useRef<HTMLDivElement>(null);
+  const world = useRef<{ retro: Retro; scene: RaceScene | null; track: string; field: unknown } | null>(null);
+  const [, beat] = useState(0);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const fit = () => setScale(Math.min(innerWidth / 1920, innerHeight / 1080));
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, []);
+
+  // The picture: one loop drives the rules and the scene together.
+  useEffect(() => {
+    const w = (world.current = { retro: new Retro(canvas.current!), scene: null as RaceScene | null, track: '', field: null as unknown });
+    let raf = 0;
+    let last = performance.now();
+    let hud = 0;
+    let clockwork = 0;
+    const draw = (seconds: number) => {
+      clockwork += seconds;
+      if (w.track !== host.track) {
+        w.scene?.dispose();
+        w.scene = new RaceScene(meeting(host.track), layoutOf(host.track));
+        w.track = host.track;
+        w.field = null;
+      }
+      const scene = w.scene!;
+      const dt = host.advance(seconds);
+      if (host.phase === 'lobby' || !host.now || !host.prev) {
+        if (w.field) {
+          w.track = ''; // rebuild without horses
+          return;
+        }
+        scene.tour(w.retro, clockwork);
+        return;
+      }
+      const names = host.now.runners.map((r) => r.name).join();
+      const seat = (g: number) => host.seats.find((s) => s.gate === g);
+      if (w.field !== names) {
+        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : null)));
+        w.field = names;
+      }
+      scene.frame(w.retro, host.prev, host.now, host.between, dt, host.seats.flatMap((s) => (s.gate === null ? [] : [s.gate])));
+      for (const el of Array.from(arrows.current?.children ?? []) as HTMLElement[]) {
+        const p = host.phase === 'race' ? scene.arrow(Number(el.dataset.gate)) : null;
+        el.style.display = p ? 'block' : 'none';
+        if (p) el.style.transform = `translate(${(p.x * 1920).toFixed(1)}px, ${(p.y * 1080).toFixed(1)}px) translate(-50%, -100%)`;
+      }
+    };
+    const loop = (ts: number) => {
+      raf = requestAnimationFrame(loop);
+      const seconds = Math.min(0.1, (ts - last) / 1000);
+      last = ts;
+      draw(seconds);
+      if (ts - hud > 250) {
+        hud = ts;
+        if (host.phase === 'race') beat((n) => n + 1);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    // For checking pictures without waiting: stop the loop and step it by hand.
+    (window as unknown as { dynasty: unknown }).dynasty = { host, stop: () => cancelAnimationFrame(raf), step: (s: number) => { draw(s); beat((n) => n + 1); }, world: w };
+    return () => {
+      cancelAnimationFrame(raf);
+      w.scene?.dispose();
+      w.retro.dispose();
+    };
+  }, [host]);
+
+  // Arrows and two keys, for riding from the TV's keyboard.
+  const keys = host.seats.some((s) => s.token === 'keyboard');
+  useEffect(() => {
+    if (!keys) return;
+    const down = new Set<string>();
+    const tell = () => host.hearKeyboard({ k: 'ride', steer: down.has('arrowup') === down.has('arrowdown') ? 0 : down.has('arrowup') ? -1 : 1, reins: down.has('b') });
+    const on = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (!['arrowup', 'arrowdown', 'a', 'b'].includes(k)) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.type === 'keydown') {
+        down.add(k);
+        if (k === 'a') host.hearKeyboard({ k: 'whip' });
+      } else down.delete(k);
+      tell();
+    };
+    addEventListener('keydown', on);
+    addEventListener('keyup', on);
+    return () => {
+      removeEventListener('keydown', on);
+      removeEventListener('keyup', on);
+    };
+  }, [keys, host]);
+
+  return (
+    <div className="tv-frame">
+      <div className="tv" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
+        <canvas ref={canvas} />
+        <div className="arrows" ref={arrows}>
+          {host.phase !== 'lobby' && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
+        </div>
+        {host.phase === 'lobby' && <Lobby host={host} onExit={onExit} />}
+        {host.phase === 'race' && host.now && <RaceHud host={host} />}
+        {host.phase === 'result' && <Result host={host} />}
+      </div>
+    </div>
+  );
+}
+
+function Lobby({ host, onExit }: { host: RaceHost; onExit: () => void }) {
+  const [qr, setQr] = useState('');
+  useEffect(() => {
+    void QRCode.toString(joinUrl(host.code), { type: 'svg', margin: 1, color: { dark: '#0a1120', light: '#f4f1e8' } }).then(setQr);
+  }, [host.code]);
+  const keyboard = host.seats.some((s) => s.token === 'keyboard');
+  return (
+    <div className="lobby">
+      <header className="panel title">
+        <b>Dynasty</b>
+        <span>Race test</span>
+      </header>
+      <section className="panel join-box">
+        <h2>Ride from your phone</h2>
+        <div className="join-in">
+          <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
+          <div>
+            <small>Room</small>
+            <strong>{host.code}</strong>
+            {host.status !== 'ready' && <p className="status">{host.status}</p>}
+          </div>
+        </div>
+        <ul className="riders">
+          {host.seats.filter((s) => s.here).map((s) => (
+            <li key={s.id}><Silks color={s.color} /><span>{s.name}</span></li>
+          ))}
+          {!host.seats.some((s) => s.here) && <li className="dim">Computers fill every open gate.</li>}
+        </ul>
+        <button className="plain" onClick={() => host.keyboard(!keyboard)}>{keyboard ? 'Stop using the keyboard' : 'Ride with this keyboard'}</button>
+        {keyboard && <p className="keys">Up and Down steer, A is the whip, hold B for the reins.</p>}
+      </section>
+      <section className="panel tracks">
+        <h2>Pick a race</h2>
+        {CIRCUIT.map((m) => (
+          <button key={m.id} className={m.id === host.track ? 'track on' : 'track'} aria-pressed={m.id === host.track} onClick={() => host.choose(m.id)}>
+            <b>{m.track}</b>
+            <span>{describe({ race: m.race, track: m.track, distance: m.distance, turns: layoutOf(m.id).turns, turf: !!m.turf })}</span>
+          </button>
+        ))}
+        <button className="go" onClick={() => host.start()}>To the gate</button>
+        <button className="plain" onClick={onExit}>Leave</button>
+      </section>
+    </div>
+  );
+}
+
+const TOGO = (m: number) => (m > MILE / 32 ? miles(m) : 'The wire');
+
+function RaceHud({ host }: { host: RaceHost }) {
+  const st = host.now!;
+  const o = order(st);
+  const lead = st.runners[o[0]!]!;
+  const left = Math.max(0, togo(st, lead));
+  const card = host.card();
+  const won = st.finished > 0;
+  const seat = (g: number) => host.seats.find((s) => s.gate === g);
+  return (
+    <>
+      <header className="panel title">
+        <b>{card.race}</b>
+        <span>{card.track}, {describe(card)}</span>
+      </header>
+      <div className="panel togo">
+        <b>{st.t < 0 ? 'At the gate' : won ? clock(lead.finish!) : TOGO(left)}</b>
+        <span>{st.t < 0 ? describe(card) : won ? 'Winning time' : left > MILE / 32 ? 'to go' : behind(st, o[1]!) < 0.6 ? 'Photo finish' : 'Coming home'}</span>
+      </div>
+      <section className="panel running">
+        <h2>Running order</h2>
+        <div className="rows">
+          {st.runners.map((r, g) => {
+            const i = o.indexOf(g);
+            const s = seat(g);
+            return (
+              <div key={g} className={s ? 'row own' : 'row'} style={{ top: i * 52 }}>
+                <i>{i + 1}</i>
+                <Cloth gate={g} />
+                <b>{r.name}</b>
+                <em>{st.t < 0.5 ? '' : i ? margin(behind(st, g)) : r.place ? 'Won' : 'Leads'}</em>
+                {s && <u style={{ background: colors(s.color).main, color: ink(colors(s.color).main), borderColor: colors(s.color).trim }}>{s.name}</u>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <TrackMap host={host} layout={st.layout} />
+    </>
+  );
+}
+
+const ink = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 140 ? '#10151e' : '#fff';
+};
+
+/** The course from above, with every runner on it. */
+function TrackMap({ host, layout }: { host: RaceHost; layout: Layout }) {
+  const { path, chute, box, stroke } = useMemo(() => {
+    const at = (u: number) => { const p = ground(layout, u, layout.shape.width / 2); return `${p.x.toFixed(1)} ${p.z.toFixed(1)}`; };
+    const line = (a: number, b: number) => { const pts: string[] = []; for (let u = a; u < b; u += 12) pts.push(at(u)); pts.push(at(b)); return `M${pts.join('L')}`; };
+    const w = layout.shape.width;
+    const ends = [ground(layout, -layout.distance, 0).x, layout.shape.past + layout.radius + w, -layout.shape.home - layout.radius - w];
+    const x0 = Math.min(...ends) - 12, x1 = Math.max(...ends) + 12;
+    const z0 = -2 * layout.radius - w - 12, z1 = w + 24;
+    return { path: line(-layout.shape.home, layout.shape.lap - layout.shape.home), chute: layout.chuteJoins === null ? '' : line(-layout.distance, -layout.chuteJoins), box: `${x0} ${z0} ${x1 - x0} ${z1 - z0}`, stroke: w };
+  }, [layout]);
+  const st = host.now!;
+  const k = layout.shape.lap / 1609;
+  return (
+    <div className="panel map">
+      <svg viewBox={box}>
+        <path d={path} stroke="#3a5580" strokeWidth={stroke} fill="none" />
+        {chute && <path d={chute} stroke="#3a5580" strokeWidth={stroke} fill="none" />}
+        <path d={`M0 -6V${stroke + 8}`} stroke="#e8c25a" strokeWidth={6 * k} />
+        {[...order(st)].reverse().map((g) => {
+          const r = st.runners[g]!;
+          const p = ground(layout, Math.min(r.s - layout.distance, 60), layout.shape.width / 2);
+          const s = host.seats.find((x) => x.gate === g);
+          return <circle key={g} cx={p.x} cy={p.z} r={(s ? 17 : 11) * k} fill={s ? colors(s.color).main : CLOTHS[g]![0]} stroke={s ? colors(s.color).trim : '#05080f'} strokeWidth={(s ? 5 : 3) * k} />;
+        })}
+      </svg>
+    </div>
+  );
+}
+
+function Result({ host }: { host: RaceHost }) {
+  const card = host.card();
+  return (
+    <section className="panel result">
+      <h2>{card.race}</h2>
+      <p>{card.track}, {describe(card)}</p>
+      {host.rows().map((r, i) => {
+        const s = host.seats.find((x) => x.gate === r.gate);
+        return (
+          <div key={r.gate} className={s ? 'line own' : 'line'}>
+            <i>{i + 1}</i>
+            <Cloth gate={r.gate} />
+            <b>{r.name}</b>
+            <span>{s && <><Silks color={s.color} />{s.name}</>}</span>
+            <em>{r.gap}</em>
+            <em>{r.time}</em>
+          </div>
+        );
+      })}
+      <footer>
+        <button className="go" onClick={() => host.start()}>Run it again</button>
+        <button className="plain" onClick={() => host.lobby()}>Pick another race</button>
+      </footer>
+    </section>
+  );
+}

@@ -7,10 +7,12 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "vite build --config launcher/vite.config.ts && vite build --config games/exchange/vite.config.ts",
+    "build": "vite build --config launcher/vite.config.ts && vite build --config games/exchange/vite.config.ts && vite build --config games/dynasty/vite.config.ts",
     "preview": "vite preview --outDir dist",
     "dev": "vite --config launcher/vite.config.ts",
     "dev:exchange": "vite --config games/exchange/vite.config.ts",
+    "dev:dynasty": "vite --config games/dynasty/vite.config.ts",
+    "simulate:dynasty": "tsx games/dynasty/src/bots/simulate.ts",
     "simulate:exchange": "tsx games/exchange/src/bots/simulate.ts"
   },
   "devDependencies": {
@@ -19,6 +21,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^4.7.0",
     "peer": "^1.0.2",
     "tsx": "^4.23.16",
@@ -28,11 +31,13 @@
   },
   "dependencies": {
     "@fontsource/archivo": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/big-shoulders-display": "^5.3.1",
     "@fontsource/old-standard-tt": "^5.3.1",
     "peerjs": "^1.5.5",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "three": "^0.188.0"
   }
 }

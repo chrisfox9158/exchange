@@ -146,6 +146,30 @@ body {
   color: #cfe3d5;
 }
 
+/* Dynasty's lid is a dusk sky over the dirt, with the inside rail between them. */
+.lid-dynasty {
+  background:
+    linear-gradient(#e9eef5, #e9eef5) 0 74% / 100% 4px no-repeat,
+    repeating-linear-gradient(90deg, #e9eef5 0 4px, transparent 4px 64px) 0 82% / 100% 14% no-repeat,
+    linear-gradient(#0a1120 0%, #1b2f57 38%, #8a5a63 62%, #d99a5b 73%, #3c4a2c 73% 84%, #6a4a33 84%);
+  color: #e9eef5;
+  align-content: start;
+}
+
+.lid-dynasty .lid-title {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 800;
+  font-size: clamp(3rem, 7vw, 4.4rem);
+  line-height: 0.9;
+  color: #e6bc50;
+}
+
+.lid-dynasty .lid-tag {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  font-size: 1.3rem;
+}
+
 /* How it starts ---------------------------------------------------------------- */
 
 .how {

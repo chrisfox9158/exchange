@@ -1,0 +1,63 @@
+# Dynasty
+
+A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
+
+**This folder holds the race test**, not the whole game. It exists to answer one question first: is riding a real-time race on a phone fun? There are no stables, money, seasons or breeding here yet.
+
+## Play the race test
+
+1. On the TV or laptop, open [chrisfox9158.github.io/tabletop/dynasty](https://chrisfox9158.github.io/tabletop/dynasty/) and choose **Host on this screen**.
+2. Scan the code with your phone. Pick a horse and colors.
+3. Pick a race on the TV and press **To the gate**. Computer riders take every other horse, so one phone is enough; up to eight can play.
+
+No phone handy? **Ride with this keyboard** uses the arrow keys, A or space for the whip and B for the reins.
+
+## Riding
+
+- **Whip** as the gate opens for a clean break. Too early, or never, costs a stride or two.
+- **Rail / Outside** move you across the track. The rail is the short way round, but you can get boxed in.
+- **Reins** hold the horse back and save stamina. Sitting behind another horse saves more.
+- **Six whips** a race. Each one does less than the last, and using them early drains the horse.
+- Leave the buttons alone and the jockey rides a steady race. A good ride is worth a few lengths; it won't turn a slow horse into a fast one.
+
+Every rider's horse carries an arrow in their stable's main color. Names stay on the running order.
+
+## Tracks
+
+Races run in real time at real speeds. The shapes follow published measurements of American tracks, so the turns come where they should: the straights are given, and the turn radius is whatever closes the lap. A race whose start would fall on a turn begins on a chute.
+
+| Track | Race | Distance | Shape it follows | Winning time |
+| --- | --- | --- | --- | --- |
+| Grange Park | Seed Money Stakes | 6 furlongs | Standard mile | about 1:10 |
+| Magnolia Downs | Magnolia Derby | 1 1/4 miles | Mile, long stretch | about 2:02 |
+| Tidewater Course | The Tidewater | 1 3/16 miles | Mile, narrow | about 1:55 |
+| Empire Park | The Empire | 1 1/2 miles | Mile and a half | about 2:28 |
+| Pine Lake | Boathouse Mile | 1 mile, turf | Standard mile | about 1:36 |
+| Sierra Rosa | The Championship | 1 1/4 miles | Mile, short stretch | about 2:02 |
+
+Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside the dirt and are smaller.
+
+## Not in the test
+
+Weather, sound, injuries, jockey abilities, minor races, and rating or handicapping of any kind. The odds on the tote board are decoration.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `src/engine/` | The race: pure TypeScript. `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `simulate.ts`, which runs races in bulk. |
+| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360. |
+| `src/app/` | The host, the TV and the phone. Phones never download three.js. |
+| `test/` | Track measurements and race rules (Vitest). |
+
+## Develop
+
+From the repo root:
+
+```sh
+npm run dev:dynasty                    # Dynasty in a local browser
+npm test                               # every game's tests
+npm run simulate:dynasty -- 200 field  # 200 races a track: times, margins, styles
+npm run simulate:dynasty -- 200 rides  # what a good, idle or greedy ride is worth
+```
