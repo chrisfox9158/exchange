@@ -18,8 +18,8 @@ const RAIL = 0.95; // closest a horse can run to the rail
 const POWER = 4;
 const STING = 1.15; // metres a second, at the crack of a first whip
 export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
-const SETTLE = 4; // seconds after the gate before the whip counts, so tapping for a break is safe
-const HOLD_LINE = 3; // seconds the jockey keeps a player's chosen path before steering again
+export const SETTLE = 4; // seconds after the gate before the whip counts, so tapping for a break is safe
+const HOLD_LINE = 2; // seconds the jockey keeps a player's chosen path before steering again
 const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
 
 /** Whip timing: a marker runs round the whip button, and a tap while it crosses the gold is worth
@@ -69,6 +69,8 @@ export interface Runner extends Horse {
   /** The timing prompt on this player's phone, and when the next may start. Null when prompts are off. */
   cue: Cue | null;
   nextCue: number | null;
+  /** The first prompt has come, so the whip button is lit from here on. */
+  lit: boolean;
   /** Pace for the day: this horse's even speed over this distance, in m/s. */
   even: number;
   top: number;
@@ -165,6 +167,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
       whipped: null,
       cue: null,
       nextCue: cued.includes(i) ? 0 : null,
+      lit: false,
       even,
       top: even * (1.068 + (h.speed - 75) * 0.0005 + (h.accel - 75) * 0.0004),
       leaves: 0.16 + (100 - h.accel) * 0.004 + draw(st) * 0.16,
@@ -359,8 +362,10 @@ function tick(st: RaceState, events: RaceEvent[]) {
 
 /** Starts and ends a player's timing prompts. They come only when a whip is worth using. */
 function prompt(st: RaceState, r: Runner) {
-  if (r.nextCue === null) return;
   const left = togo(st, r);
+  // Without prompts it lights when a whip is worth using, and a horse stuck in traffic gets it late.
+  if (left < (r.nextCue === null ? SAVE_UNTIL : 200)) r.lit = true;
+  if (r.nextCue === null) return;
   if (r.cue && (r.finish !== null || st.t > r.cue.start + r.cue.lasts + 0.15)) {
     r.cue = null;
     r.nextCue = st.t + 0.8 + draw(st) * 0.8;
@@ -371,6 +376,7 @@ function prompt(st: RaceState, r: Runner) {
   const lasts = 1.55 - hard * 0.4;
   const width = 0.34 - hard * 0.1;
   const from = lasts * (0.45 + draw(st) * 0.3);
+  r.lit = true;
   r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width };
 }
 
@@ -438,7 +444,7 @@ export interface RideView {
   t: number;
   togo: number;
   order: { gate: number; name: string; gap: string; owner: string | null }[];
-  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; /** Taps are still free after the gate. */ free: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
+  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; lit: boolean; /** Taps are still free after the gate. */ free: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
 }
 
 export function rideView(st: RaceState, gate: number): RideView {
@@ -457,6 +463,7 @@ export function rideView(st: RaceState, gate: number): RideView {
       cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, ran: st.t - r.cue.start },
       ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
       free: st.t < SETTLE,
+      lit: r.lit,
       time: togo(st, r) < SAVE_UNTIL && r.finish === null,
       path: path(r),
       place: o.indexOf(gate) + 1,

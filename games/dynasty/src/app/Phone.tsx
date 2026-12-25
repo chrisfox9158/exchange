@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
 import { PICKS, STYLE_NAMES } from '../engine/names';
+import { SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
 import { ROOM, type Say, type See } from './host';
@@ -93,7 +94,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       </div>
       <h2>How to ride</h2>
       <ul className="how">
-        <li><b>Whip</b> as the gate opens for a clean break. Taps are free while the button is green.</li>
+        <li><b>Whip</b> as the gate opens for a clean break. Taps are free until the line around the green button runs out.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
         {see.card.timing && <li><b>Whip timing</b> is on. Tap when the marker crosses the gold for a little extra.</li>}
@@ -113,6 +114,10 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
   const cue = useRef<{ id: number; start: number } | null>(null);
   if (!me.cue) cue.current = null;
   else if (cue.current?.id !== me.cue.id) cue.current = { id: me.cue.id, start: performance.now() - me.cue.ran * 1000 };
+  // So does the count of free taps, from the moment the gate opens.
+  const opened = useRef<number | null>(null);
+  if (ride.t < 0) opened.current = null;
+  else opened.current ??= performance.now() - ride.t * 1000;
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
   const tell = () => say({ k: 'ride', ...held.current });
   // Let go of everything if the phone loses focus, so a horse is never stuck turning.
@@ -143,7 +148,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     tell();
   };
   const hold = (key: string) => ({
-    className: `zone ${key}${pressed[key] ? ' down' : ''}${key !== 'whip' ? '' : me.free ? ' free' : `${me.ready ? '' : ' off'}${me.time && me.whips > 0 && !see.card.timing ? ' time' : ''}`}`,
+    className: `zone ${key}${pressed[key] ? ' down' : ''}${key !== 'whip' ? '' : me.free ? ' free' : `${me.ready ? '' : ' off'}${me.lit ? '' : ' gray'}${me.time && me.whips > 0 && !see.card.timing ? ' time' : ''}`}`,
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); press(key, true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } },
     onPointerUp: () => press(key, false),
     onPointerCancel: () => press(key, false),
@@ -175,11 +180,33 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
           <button {...hold('out')}><span>Outside</span><svg viewBox="0 0 40 26"><path d="M20 25 1 1H39Z" /></svg></button>
         </div>
         <div className="buttons">
-          <button {...hold('whip')}><i><b>A</b>Whip{me.cue && cue.current && <Timing key={me.cue.id} cue={me.cue} start={cue.current.start} />}</i></button>
+          <button {...hold('whip')}><i><b>A</b>Whip{me.free && <Grace opened={opened.current} />}{me.cue && cue.current && <Timing key={me.cue.id} cue={me.cue} start={cue.current.start} />}</i></button>
           <button {...hold('reins')}><i><b>B</b>Reins</i></button>
         </div>
       </div>
     </main>
+  );
+}
+
+/** The free taps after the gate: a line round the green button that runs down as they run out. */
+function Grace({ opened }: { opened: number | null }) {
+  const line = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (opened === null) return;
+    let raf = 0;
+    const run = () => {
+      raf = requestAnimationFrame(run);
+      const left = Math.max(0, 1 - (performance.now() - opened) / 1000 / SETTLE);
+      line.current?.setAttribute('stroke-dasharray', `${(left * 100).toFixed(2)} 100`);
+    };
+    run();
+    return () => cancelAnimationFrame(raf);
+  }, [opened]);
+  return (
+    <svg className="timing" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="45" className="rim" />
+      <circle ref={line} cx="50" cy="50" r="45" pathLength="100" className="left" strokeDasharray="101 100" transform="rotate(-90 50 50)" />
+    </svg>
   );
 }
 
