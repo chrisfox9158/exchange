@@ -1,0 +1,192 @@
+// The phone: join, pick a horse and colours, then ride.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
+import { PICKS, STYLE_NAMES } from '../engine/names';
+import { MILE, miles } from '../engine/track';
+import { COLORS, colors } from '../tv/looks';
+import { ROOM, type Say, type See } from './host';
+import { Cloth, describe, ordinal, Silks, STYLE_TIPS } from './pieces';
+
+const NAME = 'dynasty.name';
+const tokenKey = (code: string) => `dynasty.token.${code}`;
+function tokenFor(code: string): string {
+  let t = localStorage.getItem(tokenKey(code));
+  if (!t) localStorage.setItem(tokenKey(code), (t = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`));
+  return t;
+}
+
+export function Join({ initialCode, onExit }: { initialCode: string; onExit: () => void }) {
+  const [code, setCode] = useState(normalizeCode(initialCode));
+  const [name, setName] = useState(() => localStorage.getItem(NAME) ?? '');
+  const [joined, setJoined] = useState(() => !!(initialCode && localStorage.getItem(tokenKey(normalizeCode(initialCode))) && localStorage.getItem(NAME)));
+  if (joined) return <Connected code={code} name={localStorage.getItem(NAME) ?? name} onLeave={() => setJoined(false)} />;
+  return (
+    <main className="phone form">
+      <h1>Dynasty</h1>
+      <label>Room code<input value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} autoCapitalize="characters" autoComplete="off" placeholder="ABCD" /></label>
+      <label>Your name<input value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} autoComplete="nickname" placeholder="Name" /></label>
+      <button className="go" disabled={code.length !== 4 || !name.trim()} onClick={() => { localStorage.setItem(NAME, name.trim()); location.hash = `#/join/${code}`; setJoined(true); }}>Join</button>
+      <button className="plain" onClick={onExit}>Back</button>
+    </main>
+  );
+}
+
+function Connected({ code, name, onLeave }: { code: string; name: string; onLeave: () => void }) {
+  const [status, setStatus] = useState<LinkStatus>('connecting');
+  const [see, setSee] = useState<See | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const link = useRef<PhoneLink<Say, See> | null>(null);
+  useEffect(() => {
+    const l = (link.current = new PhoneLink<Say, See>(ROOM, code, tokenFor(code), name, { onSee: setSee, onRefused: setRefused, onStatus: setStatus }));
+    return () => l.close();
+  }, [code, name]);
+  useAwake();
+  const say = useCallback((s: Say) => void link.current?.say(s), []);
+
+  if (refused) return <main className="phone form"><p>{refused}</p><button className="plain" onClick={onLeave}>Back</button></main>;
+  const trouble = status === 'connected' ? null : status === 'no-room' ? `No race with code ${code}. Is the TV on the race screen?` : status === 'lost' ? 'Lost the TV. Reconnecting…' : 'Connecting to the TV…';
+  if (!see) return <main className="phone form"><h1>Dynasty</h1><p>{trouble ?? 'Finding your gate…'}</p><button className="plain" onClick={onLeave}>Leave</button></main>;
+  return (
+    <>
+      {trouble && <div className="trouble">{trouble}</div>}
+      {see.phase === 'lobby' && <Paddock see={see} say={say} onLeave={onLeave} />}
+      {see.phase === 'race' && <Ride see={see} say={say} />}
+      {see.phase === 'result' && <Done see={see} />}
+    </>
+  );
+}
+
+/** Keeps the screen on where the phone allows it. */
+function useAwake() {
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    const ask = () => { if (document.visibilityState === 'visible') nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => undefined); };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
+}
+
+function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>; say: (s: Say) => void; onLeave: () => void }) {
+  const pick = PICKS.find((p) => p.style === see.style)!;
+  return (
+    <main className="phone paddock">
+      <header><b>{see.card.race}</b><span>{see.card.track}, {describe(see.card)}</span></header>
+      <h2>Your horse</h2>
+      <div className="picks">
+        {PICKS.map((p) => (
+          <button key={p.style} className={p.style === see.style ? 'pick on' : 'pick'} aria-pressed={p.style === see.style} onClick={() => say({ k: 'setup', style: p.style })}>
+            <b>{p.name}</b><span>{STYLE_NAMES[p.style]}</span>
+          </button>
+        ))}
+      </div>
+      <p className="tip">{STYLE_TIPS[pick.style]}</p>
+      <h2>Your colors</h2>
+      <div className="wear">
+        {COLORS.map((c) => (
+          <button key={c.id} className={c.id === see.color ? 'on' : ''} aria-label={c.name} aria-pressed={c.id === see.color} disabled={see.taken.includes(c.id)} onClick={() => say({ k: 'setup', color: c.id })}><Silks color={c} /></button>
+        ))}
+      </div>
+      <h2>How to ride</h2>
+      <ul className="how">
+        <li><b>Whip</b> as the gate opens for a clean break.</li>
+        <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
+        <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
+        <li>You have <b>six whips</b>. Save them for the last quarter mile.</li>
+      </ul>
+      <p className="tip">Leave the buttons alone and your jockey rides a steady race.</p>
+      <button className="plain" onClick={onLeave}>Leave</button>
+    </main>
+  );
+}
+
+function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say) => void }) {
+  const { ride } = see;
+  const { me } = ride;
+  const held = useRef({ steer: 0 as -1 | 0 | 1, reins: false });
+  const [pressed, setPressed] = useState<Record<string, boolean>>({});
+  const tell = () => say({ k: 'ride', ...held.current });
+  // Let go of everything if the phone loses focus, so a horse is never stuck turning.
+  useEffect(() => {
+    const drop = () => { held.current = { steer: 0, reins: false }; setPressed({}); say({ k: 'ride', steer: 0, reins: false }); };
+    addEventListener('blur', drop);
+    // While a button is held, say so every second: the TV lets go for a phone that goes quiet.
+    const still = setInterval(() => (held.current.steer || held.current.reins) && say({ k: 'ride', ...held.current }), 1000);
+    return () => {
+      removeEventListener('blur', drop);
+      clearInterval(still);
+    };
+  }, [say]);
+  const press = (key: string, down: boolean) => {
+    setPressed((p) => ({ ...p, [key]: down }));
+    if (key === 'whip') {
+      if (!down) return;
+      navigator.vibrate?.(25);
+      say({ k: 'whip' });
+      return;
+    }
+    if (key === 'reins') held.current.reins = down;
+    else {
+      const way = key === 'rail' ? -1 : 1;
+      if (down) held.current.steer = way;
+      else if (held.current.steer === way) held.current.steer = 0;
+    }
+    tell();
+  };
+  const hold = (key: string) => ({
+    className: `zone ${key}${pressed[key] ? ' down' : ''}`,
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); press(key, true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } },
+    onPointerUp: () => press(key, false),
+    onPointerCancel: () => press(key, false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : ride.togo < 402 && me.whips > 0 ? 'Time to ask' : '';
+  return (
+    <main className="phone ride">
+      <header>
+        <b>{ride.t < 0 ? 'At the gate' : me.finish ? 'Finished' : ride.togo > MILE / 32 ? `${miles(ride.togo)} to go` : 'The wire'}</b>
+        <span>{ordinal(me.place)}</span>
+      </header>
+      <ol>
+        {ride.order.map((o, i) => (
+          <li key={o.gate} className={o.gate === me.gate ? 'me' : ''}><i>{i + 1}</i><Cloth gate={o.gate} /><b>{o.name}</b><em>{ride.t < 0.5 ? '' : o.gap}</em></li>
+        ))}
+      </ol>
+      <dl>
+        <div className={me.stamina < 15 ? 'low' : ''}><dd>{me.stamina}%</dd><dt>Stamina</dt></div>
+        <div><dd>{me.mph}</dd><dt>MPH</dt></div>
+        <div><dd>{me.whips}</dd><dt>Whips left</dt></div>
+        <div><dd>{ordinal(me.path)}</dd><dt>Path</dt></div>
+      </dl>
+      <p className="note" aria-live="polite">{note}</p>
+      <div className="pads">
+        <div className="dpad">
+          <button {...hold('rail')}><svg viewBox="0 0 40 26"><path d="M20 1 39 25H1Z" /></svg><span>Rail</span></button>
+          <button {...hold('out')}><span>Outside</span><svg viewBox="0 0 40 26"><path d="M20 25 1 1H39Z" /></svg></button>
+        </div>
+        <div className="buttons">
+          <button {...hold('whip')}><i><b>A</b>Whip</i></button>
+          <button {...hold('reins')}><i><b>B</b>Reins</i></button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Done({ see }: { see: Extract<See, { phase: 'result' }> }) {
+  const place = see.rows.findIndex((r) => r.gate === see.gate) + 1;
+  const mine = see.rows[place - 1]!;
+  return (
+    <main className="phone done">
+      <header><b>{see.card.race}</b><span>{see.card.track}</span></header>
+      <div className="placed" style={{ borderColor: colors(see.color).main }}><strong>{ordinal(place)}</strong><span>{mine.name}</span><em>{place === 1 ? `Won in ${mine.time}` : `${mine.gap}${/\d/.test(mine.gap) ? (mine.gap === '1' ? ' length' : ' lengths') : ''} back, ${mine.time}`}</em></div>
+      <ol>{see.rows.map((r, i) => <li key={r.gate} className={r.gate === see.gate ? 'me' : ''}><i>{i + 1}</i><Cloth gate={r.gate} /><b>{r.name}</b><em>{r.gap}</em></li>)}</ol>
+      <p className="tip">Start the next race from the TV.</p>
+    </main>
+  );
+}

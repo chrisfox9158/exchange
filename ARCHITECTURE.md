@@ -10,6 +10,7 @@ The repo publishes to GitHub Pages at `https://chrisfox9158.github.io/tabletop/`
 | --- | --- | --- |
 | `/tabletop/` | `launcher/` | `dist/` |
 | `/tabletop/exchange/` | `games/exchange/` | `dist/exchange/` |
+| `/tabletop/dynasty/` | `games/dynasty/` | `dist/dynasty/` |
 | `/tabletop/<game>/` | `games/<game>/` | `dist/<game>/` |
 
 Every page builds with `base: './'`, so asset paths are relative and a folder works wherever it's hosted. Inside a game, screens are picked by the URL hash (`#/host`, `#/join/CODE`, `#/local`), so there is no server routing to set up.
@@ -31,10 +32,13 @@ games/
     src/bots/        CPU players and balance tools
     test/
     README.md        the game's own docs
+  dynasty/           in progress: the race test; see its README
 shared/              code a game imports as @shared/...
   sound.ts           six synthesized cues (dice, toll, gavel, bell, drumroll, finale)
   audio.ts           the TV's audio context, mute switch and volume
   useHeld.ts         a React hook that holds old values while an animation plays
+  net.ts             room codes and the TV-to-phone connection, with each game's own message types
+  rng.ts             one seeded random step
 tsconfig.json, vitest.config.ts and package.json at the root tie it together
 ```
 
@@ -62,7 +66,7 @@ Exchange is the pattern. A game in this repo has the following parts:
 
 `shared/` holds only code with nothing game-specific in it. The rest stays inside Exchange until a second game shows what it actually needs, because guessing in advance tends to share the wrong pieces. These are the parts most likely to move out first, once game two wants them:
 
-- `src/app/net.ts`: room codes, the PeerJS host and phone connections, reconnecting. Its plumbing is generic, but its message types are Exchange's. To share it, make the message types generic and pass the room prefix in.
+- `src/app/net.ts` and the RNG: `shared/net.ts` and `shared/rng.ts` are generic versions, and Dynasty uses them. Exchange still runs on its own copies, so a finished game wasn't disturbed for a test. Move it over the next time its networking needs work.
 - The lobby and seat picking (`HostScreen.tsx`, `JoinScreen.tsx`, `pieces.tsx`).
 - The saving and resuming of games in `host.ts`, and the crash screen in `main.tsx`.
 - The reading-pace setting (`Relaxed` stretches every timer).
@@ -71,7 +75,7 @@ When something moves to `shared/`, it should take its tests with it and leave no
 
 ## Saved data
 
-Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
+Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Dynasty uses `dynasty.name` and `dynasty.token.*`, plus `dynasty.room` for the length of a browser tab. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
 
 ## Deploying
 

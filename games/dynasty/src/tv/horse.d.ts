@@ -1,0 +1,29 @@
+import type * as THREE from 'three';
+
+export type Coat = 'bay' | 'darkbay' | 'chestnut' | 'black' | 'grey' | 'liver';
+export type Leg = 'hr' | 'hl' | 'fr' | 'fl';
+export type SilkPattern = 'sash' | 'halves' | 'hoops' | 'sleeves' | 'plain';
+
+export interface HorseLook {
+  coat?: Coat;
+  socks?: Leg[];
+  blaze?: boolean;
+  number?: number;
+  cloth?: [string, string];
+  silk?: [string, string, SilkPattern];
+  cap?: string;
+  rider?: boolean;
+  seed?: number;
+}
+
+export class Horse {
+  constructor(look: HorseLook);
+  group: THREE.Group;
+  /** gallop 1 = flat out, 0 = standing. Phase 0 to 1 is one stride. */
+  pose(p: { phase?: number; gallop?: number; t?: number; drive?: number; look?: number; graze?: number }): void;
+  /** Tip into a turn; keep the shadow falling (sx, sz) metres per metre of height whatever the heading. */
+  lean(angle: number, heading: number, sx?: number, sz?: number): void;
+}
+
+/** When each hoof lands, as a share of the stride. */
+export const BEAT: Record<Leg, number>;

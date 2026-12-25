@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { runRace, type Plan } from '../src/bots/simulate';
+import { CIRCUIT, layoutOf } from '../src/engine/circuit';
+import { fillField, PICKS } from '../src/engine/names';
+import { apply, clock, LENGTH, margin, parTime, rideView, startRace, type RaceState } from '../src/engine/race';
+
+const field = (seed: number) => fillField([], seed).field;
+const run = (st: RaceState, seconds: number) => {
+  for (let i = 0; i < seconds * 30; i++) st = apply(st, { type: 'tick' }).state;
+  return st;
+};
+const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+
+describe('a race', () => {
+  it('plays out the same way from the same seed, and never changes its input', () => {
+    const a = runRace('grange', field(3), 9);
+    const b = runRace('grange', field(3), 9);
+    expect(a.st).toEqual(b.st);
+    const st = startRace(layoutOf('grange'), field(3), 9);
+    const copy = structuredClone(st);
+    apply(st, { type: 'tick' });
+    apply(st, { type: 'ride', gate: 0, steer: 1, reins: true });
+    expect(st).toEqual(copy);
+  });
+
+  it('takes as long as the real thing at every distance', () => {
+    for (const m of CIRCUIT) {
+      const wins = [1, 2, 3].map((s) => Math.min(...runRace(m.id, field(s), s).st.runners.map((r) => r.finish!)));
+      expect(Math.abs(mean(wins) / parTime(m.distance) - 1), m.track).toBeLessThan(0.02);
+    }
+  });
+
+  it('gets all eight home with eight different places', () => {
+    const { st } = runRace('tidewater', field(8), 21);
+    expect(st.runners.map((r) => r.place).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('keeps horses on the track and out of each other', () => {
+    let st = startRace(layoutOf('magnolia'), field(5), 5);
+    let worst = 9;
+    for (let i = 0; i < 30 * 125; i++) {
+      st = apply(st, { type: 'tick' }).state;
+      for (const r of st.runners) expect(r.lane).toBeGreaterThan(0.9);
+      if (i % 10) continue;
+      for (const a of st.runners) for (const b of st.runners) if (a !== b && Math.abs(a.s - b.s) < LENGTH * 0.8) worst = Math.min(worst, Math.abs(a.lane - b.lane));
+    }
+    expect(worst).toBeGreaterThan(0.6);
+  });
+});
+
+describe('riding', () => {
+  const start = () => startRace(layoutOf('sierra'), field(4), 4);
+
+  it('gives six whips and no more, each weaker than the last', () => {
+    let st = run(start(), 20);
+    const stings: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      const had = st.runners[2]!.whips;
+      st = apply(st, { type: 'whip', gate: 2 }).state;
+      if (st.runners[2]!.whips < had) stings.push(st.runners[2]!.sting);
+      st = run(st, 3);
+    }
+    expect(stings).toHaveLength(6);
+    expect([...stings].sort((a, b) => b - a)).toEqual(stings);
+  });
+
+  it('rewards a cue as the gate opens and punishes one before it', () => {
+    const cue = (at: number) => {
+      let st = start();
+      while (st.t < at) st = apply(st, { type: 'tick' }).state;
+      st = apply(st, { type: 'whip', gate: 1 }).state;
+      while (st.t < 3) st = apply(st, { type: 'tick' }).state;
+      return st.runners[1]!;
+    };
+    const clean = cue(0.03);
+    const early = cue(-1);
+    expect(clean.broke).toBe('clean');
+    expect(early.broke).toBe('slow');
+    expect(clean.s).toBeGreaterThan(early.s + 2);
+    expect(clean.whips).toBe(6);
+  });
+
+  it('steers toward the rail on up and away on down', () => {
+    let st = run(start(), 14);
+    const before = st.runners[7]!.lane;
+    st = apply(st, { type: 'ride', gate: 7, steer: 1, reins: false }).state;
+    st = run(st, 1.5);
+    const out = st.runners[7]!.lane;
+    expect(out).toBeGreaterThan(before + 1);
+    st = apply(st, { type: 'ride', gate: 7, steer: -1, reins: false }).state;
+    expect(run(st, 1).runners[7]!.lane).toBeLessThan(out);
+  });
+
+  it('saves stamina on the reins', () => {
+    const base = run(start(), 14);
+    const held = apply(base, { type: 'ride', gate: 0, steer: 0, reins: true }).state;
+    expect(run(held, 20).runners[0]!.tank).toBeGreaterThan(run(base, 20).runners[0]!.tank + 0.015);
+  });
+
+  it('tells a phone about its own horse only', () => {
+    const v = rideView(run(start(), 5), 3);
+    expect(v.me.gate).toBe(3);
+    expect(JSON.stringify(v.order)).not.toMatch(/tank|stamina|whips/);
+  });
+
+  it('is worth a few lengths: sense beats hands off, and hands off beats flogging', () => {
+    const back = (plan: Plan) =>
+      mean([1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+        const { field: f } = fillField([{ ...PICKS[i % 4]!, owner: 'x' }], i * 77);
+        const g = f.findIndex((h) => h.owner);
+        return runRace(CIRCUIT[i % 6]!.id, f, i * 19, f.map((_, k) => (k === g ? plan : undefined))).margins[g]!;
+      }));
+    const good = back('good');
+    const idle = back('hands off');
+    expect(good).toBeLessThan(idle);
+    expect(idle - good).toBeLessThan(10); // a tie-breaker, not a winning method
+    expect(back('greedy')).toBeGreaterThan(idle + 5);
+  }, 20000);
+});
+
+it('prints margins and times like a race chart', () => {
+  expect([0.03, 0.15, 0.3, 1.5, 7.4].map(margin)).toEqual(['Nose', 'Head', 'Neck', '1 1/2', '7 1/2']);
+  expect(clock(122.456)).toBe('2:02.45');
+  expect(clock(58.2)).toBe('58.20');
+});
