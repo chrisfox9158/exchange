@@ -104,7 +104,7 @@ export function Local({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="local">
-      <TV snap={tv} onSkip={() => host.skip()} />
+      <TV snap={tv} onSkip={() => host.skip()} onStallSkip={() => host.skipStalled()} />
       <div className="local-phones">
         <nav className="phone-tabs" aria-label="Players">
           {snap.state.turnOrder.map((id) => (

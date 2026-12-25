@@ -9,7 +9,7 @@ import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
 import { companyLotIds, lotPrice, sharePrice, netWorth } from '../../engine/market';
 import type { GameState } from '../../engine/state';
-import { activeSpotlight, TIMING, type HostSnapshot, type Show } from '../host';
+import { activeSpotlight, STALL_MS, TIMING, type HostSnapshot, type Show } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
 import { Co, LotName, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
@@ -17,6 +17,7 @@ import { useHeld } from '../useHeld';
 import { endingLine } from '../Ending';
 import { Board, tokenSquare } from './Board';
 import { MergerSpot, SpotlightView } from './Spotlights';
+import { GameSummary } from '../Summary';
 import { pendingMerger } from '../../engine/preview';
 
 /** Re-renders every animation frame while something is moving, otherwise a few times a second. */
@@ -41,7 +42,7 @@ function useNow(show: Show): number {
   return now;
 }
 
-export function TV({ snap, joinPanel, onSkip }: { snap: HostSnapshot; joinPanel?: React.ReactNode; onSkip?: () => void }) {
+export function TV({ snap, joinPanel, onSkip, onStallSkip }: { snap: HostSnapshot; joinPanel?: React.ReactNode; onSkip?: () => void; onStallSkip?: () => void }) {
   const { state, show } = snap;
   const now = useNow(show);
   const settled = now >= show.paceUntil;
@@ -65,15 +66,32 @@ export function TV({ snap, joinPanel, onSkip }: { snap: HostSnapshot; joinPanel?
             <SpotlightView spot={spot} state={state} now={now} onSkip={onSkip} />
           </div>
         ) : (
-          merger && (
+          (merger || (settled && state.phase.kind === 'game-over')) && (
             <div className="spot-layer">
-              <MergerSpot state={state} m={merger} />
+              {merger ? (
+                <MergerSpot state={state} m={merger} />
+              ) : (
+                <div className="spot summary-spot">
+                  <div className="spot-kicker">The final bell</div>
+                  <h2>How it went</h2>
+                  <GameSummary state={state} />
+                </div>
+              )}
             </div>
           )
         )}
       </div>
       <aside className="tv-side">
         <Stage snap={snap} now={now} />
+        {/* Nobody's done anything for three minutes: offer the host a skip (never automatic). */}
+        {onStallSkip && settled && state.phase.kind !== 'game-over' && !state.players[currentId]!.cpu && now - (show.lastAction ?? now) >= STALL_MS && (
+          <div className="stall">
+            <span>
+              Waiting on {state.players[currentId]!.name} for {Math.floor((now - show.lastAction!) / 60000)} minutes.
+            </span>
+            <button onClick={onStallSkip}>Skip their turn</button>
+          </div>
+        )}
         <Ticker state={shownState} />
         <Supply state={shownState} />
         <Players state={shownState} />

@@ -1,4 +1,5 @@
 import { FIXED } from './fixed';
+import { DEFAULT_CONFIG } from '../src/engine/config';
 import { exchangeIncomeFor } from '../src/engine/market';
 import { describe, expect, it } from 'vitest';
 import { EXCHANGE_ID } from '../src/engine/board';
@@ -233,5 +234,21 @@ describe('doubles', () => {
     s.doubles = false;
     const next = apply(s, { type: 'endTurn', player: p }).state;
     expect(next.turnOrder[next.current]).not.toBe(p);
+  });
+});
+
+describe('host tools and the post-game record', () => {
+  it('lets the host skip a stalled turn', () => {
+    const s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 1, DEFAULT_CONFIG);
+    const first = s.turnOrder[s.current];
+    const after = apply(s, { type: 'skipTurn' }).state;
+    expect(after.turnOrder[after.current]).not.toBe(first);
+  });
+
+  it('keeps worth by round for the summary', () => {
+    let s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 1, DEFAULT_CONFIG);
+    for (let i = 0; i < 6; i++) s = apply(s, { type: 'skipTurn' }).state;
+    expect(s.stats!.worth.map((w) => w.round)).toEqual([0, 1, 2]);
+    expect(Object.keys(s.stats!.worth[1]!.values).sort()).toEqual(['a', 'b', 'c']);
   });
 });

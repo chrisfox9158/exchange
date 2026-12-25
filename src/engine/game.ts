@@ -464,6 +464,18 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       break;
     }
 
+    case 'skipTurn': {
+      // The host moves a stalled game on: the current player's turn ends where it stands.
+      if (!['roll', 'move', 'end-turn'].includes(state.phase.kind)) throw new GameError('Answer the open question first');
+      state.hqOffer = null;
+      state.doubles = false;
+      state.rights = [];
+      state.phase = { kind: 'end-turn' };
+      events.push({ kind: 'turn-skipped', player: state.turnOrder[state.current]! });
+      advanceTurn(ctx);
+      break;
+    }
+
     case 'endTurn': {
       const player = requireTurn(state, action.player, 'end-turn');
       state.hqOffer = null;
@@ -487,7 +499,40 @@ export function apply(prev: GameState, action: Action): ApplyResult {
   }
 
   checkEnding(ctx);
+  recordStats(state, events);
   return { state, events };
+}
+
+/** Notes what the post-game summary will want: worth by round, the biggest moments, who ran what. */
+function recordStats(state: GameState, events: GameEvent[]) {
+  const st = (state.stats ??= { worth: [], ceoRounds: {}, mergers: [], outs: [] });
+  const live = () => state.turnOrder.filter((id) => !state.players[id]!.out);
+  const snapshot = (round: number) => {
+    const values: Record<string, number> = {};
+    for (const id of live()) values[id] = Math.round(netWorth(state, id));
+    st.worth = [...st.worth.filter((w) => w.round !== round), { round, values }];
+  };
+  if (st.worth.length === 0) snapshot(0);
+  for (const e of events) {
+    if (e.kind === 'toll' || e.kind === 'company-toll') {
+      if (!st.bigToll || e.amount > st.bigToll.amount)
+        st.bigToll = { player: e.player, to: e.kind === 'toll' ? e.owner : e.ticker, amount: e.amount, square: e.kind === 'toll' ? e.lotId : e.square, round: state.round };
+    } else if (e.kind === 'auction-won') {
+      const what = e.item.kind === 'lot' ? e.item.lotId : `${e.item.shares} ${e.item.ticker}`;
+      if (!st.bigWin || e.price > st.bigWin.price) st.bigWin = { player: e.player, price: e.price, what, round: state.round };
+    } else if (e.kind === 'takeover') {
+      st.mergers.push({ round: state.round, acquirer: e.acquirer, target: e.target });
+    } else if (e.kind === 'bankrupt') {
+      if (!st.outs.some((o) => o.player === e.player)) st.outs.push({ player: e.player, round: state.round });
+    } else if (e.kind === 'round') {
+      // The round just finished: everyone's worth, and a round's credit to each sitting CEO.
+      snapshot(e.round - 1);
+      const ceos = new Set(Object.values(state.companies).flatMap((c) => (c.status === 'active' && c.ceo ? [c.ceo] : [])));
+      for (const id of ceos) st.ceoRounds[id] = (st.ceoRounds[id] ?? 0) + 1;
+    } else if (e.kind === 'game-over') {
+      snapshot(state.round);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

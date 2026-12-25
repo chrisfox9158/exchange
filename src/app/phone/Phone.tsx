@@ -14,6 +14,7 @@ import { listOf, sideText } from '../narrate';
 import { sideValue } from '../../engine/deals';
 import { Co, LotName, Rich, lotRef } from '../Rich';
 import { pendingMerger, previewMerger, type MergerPreview } from '../../engine/preview';
+import { GameSummary } from '../Summary';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
@@ -372,7 +373,12 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
       );
 
     case 'game-over':
-      return <Card title={ph.winner === me ? 'You won Exchange!' : `${name(ph.winner)} wins.`}><p>Good game.</p></Card>;
+      return (
+        <Card title={ph.winner === me ? 'You won Exchange!' : `${name(ph.winner)} wins.`}>
+          <p>Good game. Here's how it went.</p>
+          <GameSummary state={state} me={me} chart={false} />
+        </Card>
+      );
   }
 }
 

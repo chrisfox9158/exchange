@@ -298,6 +298,8 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     }
     case 'turn':
       return [{ text: `${who(e.player)}'s turn.`, turn: true }];
+    case 'turn-skipped':
+      return [{ text: `The host skipped ${who(e.player)}'s stalled turn.`, big: true }];
     case 'doubles':
       return [{ text: `Doubles! ${who(e.player)} rolls again.`, big: true }];
     case 'ipo-called-off':

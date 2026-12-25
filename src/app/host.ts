@@ -71,6 +71,8 @@ export interface Show {
   spotlights: Spotlight[];
   /** Phones hold the next choice until the TV has caught up. */
   paceUntil: number;
+  /** When anyone last did anything, so the host can be offered a skip for a stalled turn. */
+  lastAction?: number;
 }
 
 export interface HostSnapshot {
@@ -125,7 +127,40 @@ export const FOUNDERS_SECONDS = 25;
 const FEED_KEEP = 60;
 
 /** Actions only the host's own clock may send. */
-const HOST_ONLY = new Set(['closeAuction', 'closeVote', 'closeFounders']);
+const HOST_ONLY = new Set(['closeAuction', 'closeVote', 'closeFounders', 'skipTurn']);
+
+/** How long a turn can sit idle before the host is offered a skip. */
+export const STALL_MS = 3 * 60 * 1000;
+
+/** The safe answer to whatever the game is waiting on, for skipping a stalled turn. */
+function stallDefault(s: GameState): Action | null {
+  const ph = s.phase;
+  switch (ph.kind) {
+    case 'roll':
+    case 'move':
+    case 'end-turn':
+      return { type: 'skipTurn' };
+    case 'buy-lot':
+      return { type: 'declineLot', player: s.turnOrder[s.current]! };
+    case 'company-offer':
+      return { type: 'companyDecision', player: ph.ceo, accept: false };
+    case 'buyout-offer':
+      return { type: 'respondBuyout', player: ph.owner, accept: false };
+    case 'buyout-force':
+      return { type: 'forceBuyout', player: ph.ceo, pay: false };
+    case 'join-offer':
+      return { type: 'respondJoin', player: ph.owner, join: false };
+    case 'auction':
+    case 'fire-sale':
+      return { type: 'closeAuction' };
+    case 'vote':
+      return { type: 'closeVote' };
+    case 'founders':
+      return { type: 'closeFounders' };
+    default:
+      return null;
+  }
+}
 
 export class Host {
   private snapshot: HostSnapshot;
@@ -138,7 +173,7 @@ export class Host {
     private save: (s: HostSnapshot) => void = () => {},
     feed: FeedLine[] = [],
   ) {
-    this.snapshot = { state: initial, feed, clock: null, show: noShow(), round: freshRound(initial) };
+    this.snapshot = { state: initial, feed, clock: null, show: { ...noShow(), lastAction: Date.now() }, round: freshRound(initial) };
     this.nextLine = (feed.at(-1)?.id ?? 0) + 1;
     this.syncClock(null);
     // Computer seats play themselves from inside the host (none in an all-human game).
@@ -190,7 +225,7 @@ export class Host {
       this.pendingRound = null;
       const show = this.choreograph(prevState, state, events, round);
       if (this.pendingRound) round = this.pendingRound;
-      this.snapshot = { ...this.snapshot, state, round, show };
+      this.snapshot = { ...this.snapshot, state, round, show: { ...show, lastAction: Date.now() } };
       this.pushLines(lines);
       const bid = action.type === 'bid';
       this.syncClock(prevPhase, bid);
@@ -308,6 +343,20 @@ export class Host {
     this.syncClock(null);
   }
 
+  /**
+   * The host's "skip their turn" for a stalled player: answers whatever is waiting on anyone with
+   * its safe default (declining, holding out, walking away), then ends the turn.
+   */
+  skipStalled() {
+    const who = this.snapshot.state.turnOrder[this.snapshot.state.current];
+    for (let guard = 0; guard < 12; guard++) {
+      const s = this.snapshot.state;
+      if (s.phase.kind === 'game-over' || s.turnOrder[s.current] !== who) return;
+      const action = stallDefault(s);
+      if (!action || this.dispatch(action, 'host')) return;
+    }
+  }
+
   dispose() {
     this.cpu.dispose();
     if (this.timer) clearTimeout(this.timer);
@@ -372,6 +421,8 @@ export function tvView(s: HostSnapshot): HostSnapshot {
   const state = structuredClone(s.state);
   // Cash is private until the game is over.
   if (state.phase.kind !== 'game-over') for (const p of Object.values(state.players)) p.cash = -1;
+  // The worth-by-round record gives away cash: only once it's over.
+  if (state.phase.kind !== 'game-over') delete state.stats;
   state.decks = { daily: [], newsflash: [] };
   state.deals = []; // offers stay between the two players until accepted
   return { state, clock: s.clock, show: hideWorth(s.show, null), feed: s.feed.filter((l) => !l.privateTo) };
@@ -394,6 +445,7 @@ function hideWorth(show: Show, keep: string | null): Show {
 export function phoneView(s: HostSnapshot, playerId: string): HostSnapshot {
   const state = structuredClone(s.state);
   if (state.phase.kind !== 'game-over') for (const p of Object.values(state.players)) if (p.id !== playerId) p.cash = -1;
+  if (state.phase.kind !== 'game-over') delete state.stats;
   state.decks = { daily: [], newsflash: [] };
   state.deals = state.deals.filter((d) => d.from === playerId || d.to === playerId);
   return { state, clock: s.clock, show: hideWorth(s.show, playerId), feed: s.feed.filter((l) => !l.privateTo || l.privateTo === playerId) };

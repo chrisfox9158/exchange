@@ -275,6 +275,7 @@ export function cpuView(state: GameState, meId: string, rand: () => number): Gam
     decks: { daily: [], newsflash: [] },
     deals: state.deals.filter((d) => d.from === meId || d.to === meId),
     seed: Math.floor(rand() * 2 ** 31),
+    stats: undefined,
   };
 }
 

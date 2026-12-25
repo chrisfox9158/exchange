@@ -164,6 +164,22 @@ export type Phase =
   | { kind: 'end-turn' }
   | { kind: 'game-over'; winner: string; reason?: 'last' | 'target' | 'showdown' | 'closing-bell' };
 
+/** What the post-game summary looks back on. */
+export interface GameStats {
+  /** Everyone's net worth at the end of each round (players still in). */
+  worth: { round: number; values: Record<string, number> }[];
+  /** The biggest single toll paid. */
+  bigToll?: { player: string; to: string; amount: number; square: string; round: number };
+  /** The priciest auction win. */
+  bigWin?: { player: string; price: number; what: string; round: number };
+  /** Rounds each player spent running at least one company. */
+  ceoRounds: Record<string, number>;
+  /** Mergers, in order. */
+  mergers: { round: number; acquirer: Ticker; target: Ticker }[];
+  /** Who went out, and when. */
+  outs: { player: string; round: number }[];
+}
+
 /** One share purchase or sale with the bank. */
 export interface Trade {
   round: number;
@@ -209,6 +225,8 @@ export interface GameState {
   votesCalled?: number;
   /** How many deals each player has proposed this turn (capped by config.dealsPerTurn). */
   dealsProposed?: Record<string, number>;
+  /** The game's story so far, for the post-game summary. Hidden from screens until the game ends. */
+  stats?: GameStats;
   /** This quarter's share trades on the Exchange (and at HQs), for the phones' activity readout. Private deals aren't in it. */
   trades?: Trade[];
 }
@@ -238,6 +256,8 @@ export type Action =
   | { type: 'founderChoice'; player: string; lotId: string; join: boolean }
   /** Sent by the host when the founders' clock runs out. */
   | { type: 'closeFounders' }
+  /** The host passes a stalled player's turn (on a roll, move or end-of-turn step). */
+  | { type: 'skipTurn' }
   | { type: 'respondJoin'; player: string; join: boolean }
   | { type: 'proposeDeal'; player: string; to: string; give: DealSide; get: DealSide }
   | { type: 'respondDeal'; player: string; dealId: string; accept: boolean }
@@ -306,6 +326,7 @@ export type GameEvent =
   | { kind: 'short-opened'; player: string; ticker: Ticker; shares: number; price: number }
   | { kind: 'short-closed'; player: string; ticker: Ticker; shares: number; entry: number; price: number; pnl: number; settled: boolean }
   | { kind: 'turn'; player: string }
+  | { kind: 'turn-skipped'; player: string }
   | { kind: 'built'; player: string; ticker: Ticker; lotId: string; level: number; cost: number; shares: number }
   /** Doubles: the same player rolls again (no limit). */
   | { kind: 'doubles'; player: string }

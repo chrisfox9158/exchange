@@ -182,6 +182,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
       <TV
         snap={tv}
         onSkip={() => host.skip()}
+        onStallSkip={() => host.skipStalled()}
         joinPanel={
           <footer className="tv-join">
             <QR url={url} size={96} />
