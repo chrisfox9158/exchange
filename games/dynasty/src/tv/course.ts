@@ -102,7 +102,7 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout, w: Weathe
   }
   const hedge = new THREE.MeshLambertMaterial({ map: canvasTex(64, 16, (g, w, h) => speckle(g, w, h, t.hedge[0], t.hedge[1], 260, 3, 2), [1, 1]), side: THREE.DoubleSide });
   ribbon(...oval, -3.3, -3.3, 0, 0.9, hedge, 4);
-  ribbon(...oval, -4.6, -3.3, 0.9, 0.9, hedge, 4);
+  ribbon(...oval, -4.6, -3.3, 0.9, 0.9, new THREE.MeshLambertMaterial({ color: t.hedge[0], side: THREE.DoubleSide }), 4);
 
   // --- The wire, the poles and the gate ---
   ribbon(-0.18, 0.18, 0, wide, 0.012, 0.012, new THREE.MeshLambertMaterial({ color: 0xe9e2d2, side: THREE.DoubleSide }));
@@ -130,7 +130,20 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout, w: Weathe
     }
   };
   const tote = canvasTex(256, 96, board([]));
-  box(scene, 26, 10, 1, -40, 6.4, -78, flat(0x24463a));
+  const green = flat(0x2f5d48);
+  box(scene, 26, 10, 1, -40, 6.4, -78, green);
+  for (const x of [-49, -40, -31]) box(scene, 0.7, 1.6, 0.7, x, 0.7, -78, green);
+  // Its back carries the track's name for the far side of the course.
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 9), new THREE.MeshBasicMaterial({ color: 0xc4c4c4, map: canvasTex(256, 96, (g, w, h) => {
+    g.fillStyle = '#e9e2d0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2f5d48'; g.fillRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#f2ecdc'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 46px "Barlow Condensed", sans-serif';
+    g.fillText(m.track.toUpperCase(), w / 2, h / 2 + 3, w - 32);
+  }) }));
+  back.rotation.y = Math.PI;
+  back.position.set(-40, 6.4, -78.6);
+  scene.add(back);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 9), new THREE.MeshBasicMaterial({ map: tote }));
   face.position.set(-40, 6.4, -77.4);
   scene.add(face);
@@ -144,6 +157,7 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout, w: Weathe
     const n = laneAt(x, z);
     if ((n > -9 && n < wide + 12) || inChute(x, z, 9)) return;
     if (z > 0 && x > x0 - 40 && x < x1 + 60) return; // the public side
+    if (x > -66 && x < 6 && z > -84 && z < 0) return; // a clear view of the tote board
     list.push([x, z, tall(i)]);
   };
   for (let i = 0; i < t.trees.near * 2; i++) { const p = ground(l, rnd(i * 1.3) * l.shape.lap, wide + 16 + rnd(i * 3.7) ** 1.5 * 70); plant(p.x, p.z, i); }
@@ -236,5 +250,4 @@ function grandstand(scene: THREE.Scene, t: Dressed, l: Layout) {
     const c = new THREE.Mesh(new THREE.ConeGeometry(4.2 * big, 4 * big, 4), flat(s.roof));
     c.rotation.y = Math.PI / 4; c.position.set(x, top + 6.5 * big, z + 13); scene.add(c);
   }
-  if (s.spires === 'deco') for (const [e, h] of [[-0.5, 12], [0, 18], [0.5, 12]] as const) for (let k = 0; k < 3; k++) box(scene, 7 - k * 2, h * (0.6 + k * 0.2), 7 - k * 2, cx + e * wide, top + (h * (0.6 + k * 0.2)) / 2 - 1, z + 13, k === 1 ? flat(s.roof) : trim);
 }

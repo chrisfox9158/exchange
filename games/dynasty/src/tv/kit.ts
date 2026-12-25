@@ -57,7 +57,7 @@ export function treeTex(kind: TreeKind, seed: number, [dark, mid, light]: Tones)
       for (let i = 0; i < 620; i++) {
         const y = 4 + R(i) * 66;
         const f = (y - 2) / 68;
-        const tier = kind === 'pine' ? 0.55 + 0.45 * ((y / 9) % 1) : Math.min(1, 2.2 * (1 - f)) ** 0.5;
+        const tier = kind === 'pine' ? 0.55 + 0.45 * ((y / 9) % 1) : Math.min(1, 1.5 * f + 0.08) ** 0.7 * (f > 0.85 ? 0.85 : 1);
         const x = 32 + (R(i * 3) - 0.5) * 2 * wide * (kind === 'pine' ? f : 1) * tier;
         px(x, y, 2 + R(i * 5) * 2, i % 7 === 0 ? light : x > 33 ? dark : mid);
       }
