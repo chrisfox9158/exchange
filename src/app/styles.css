@@ -3758,3 +3758,88 @@ button.danger {
   border-radius: 12px;
   background: #f3efe1;
 }
+
+/* A deal, read the same way everywhere: You get, You give, then the net. */
+.deal-view {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.6rem;
+}
+
+.deal-side {
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  border-left: 5px solid;
+  background: #fff;
+}
+
+.deal-get {
+  border-color: #1f8a4c;
+  background: #eef7f0;
+}
+
+.deal-give {
+  border-color: #c62828;
+  background: #fbefee;
+}
+
+.deal-side h5 {
+  margin: 0 0 0.25rem;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.deal-get h5 {
+  color: #1f6b3d;
+}
+
+.deal-give h5 {
+  color: #a32020;
+}
+
+.deal-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-weight: 600;
+}
+
+.deal-side small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--ink-soft);
+}
+
+.deal-net {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+}
+
+.deal-net.up {
+  color: #1f8a4c;
+}
+
+.deal-net.down {
+  color: #c62828;
+}
+
+.side-get {
+  border-left: 5px solid #1f8a4c;
+}
+
+.side-get h4 {
+  color: #1f6b3d;
+}
+
+.side-give {
+  border-left: 5px solid #c62828;
+}
+
+.side-give h4 {
+  color: #a32020;
+}

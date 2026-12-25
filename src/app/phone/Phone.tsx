@@ -309,11 +309,9 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
     case 'buyout-offer':
       return ph.owner === me ? (
         <Card title={`${co(ph.ticker)} wants ${lotRef(ph.lotId)}`}>
-          <p>
-            {name(ph.ceo)} offers you <Rich text={sideText(state, ph.offer ?? { cash: ph.amount, shares: {}, lots: [] })} on="light" />
-            {ph.offer && (ph.offer.lots.length > 0 || Object.keys(ph.offer.shares).length > 0) && <>, worth {money(sideValue(state, ph.offer))} today</>}. The lot is worth{' '}
-            {money(lotPrice(state, ph.lotId))}. Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.
-          </p>
+          <p className="deal-label">Offer from {name(ph.ceo)}, CEO</p>
+          <DealView state={state} get={ph.offer ?? { cash: ph.amount, shares: {}, lots: [] }} give={{ cash: 0, shares: {}, lots: [ph.lotId] }} />
+          <p className="muted">Say no and they can still force a sale at 3× list ({money(lotPrice(state, ph.lotId) * state.config.buyoutMultiple)}), or walk away.</p>
           {pendingMerger(state) && <MergerWarning state={state} me={me} m={pendingMerger(state)!} />}
           <div className="row">
             <SureButton merger={pendingMerger(state)} onClick={() => act({ type: 'respondBuyout', player: me, accept: true })}>
@@ -459,6 +457,51 @@ function Rights({ state, me, act }: P) {
   );
 }
 
+/**
+ * A deal, always from the reader's side, always in the same order: what you get (green), then
+ * what you give (red), each item on its own line, then who comes out ahead at today's prices.
+ */
+function DealView({ state, get, give }: { state: GameState; get: DealSide; give: DealSide }) {
+  const items = (side: DealSide) => {
+    const out: React.ReactNode[] = [];
+    if (side.cash > 0) out.push(<li key="cash">{money(side.cash)} cash</li>);
+    for (const [t, n] of Object.entries(side.shares))
+      if (n)
+        out.push(
+          <li key={t}>
+            {n} <Co t={t as Ticker} on="light" /> {n === 1 ? 'share' : 'shares'}
+          </li>,
+        );
+    for (const id of side.lots)
+      out.push(
+        <li key={id}>
+          <LotName id={id} />
+        </li>,
+      );
+    return out.length ? out : [<li key="none" className="muted">Nothing</li>];
+  };
+  const inVal = sideValue(state, get);
+  const outVal = sideValue(state, give);
+  const net = inVal - outVal;
+  return (
+    <div className="deal-view">
+      <div className="deal-side deal-get">
+        <h5>You get</h5>
+        <ul>{items(get)}</ul>
+        <small>{money(inVal)} today</small>
+      </div>
+      <div className="deal-side deal-give">
+        <h5>You give</h5>
+        <ul>{items(give)}</ul>
+        <small>{money(outVal)} today</small>
+      </div>
+      <p className={`deal-net ${net > 0 ? 'up' : net < 0 ? 'down' : ''}`}>
+        {net === 0 ? 'An even trade at today’s prices.' : net > 0 ? `You come out ${money(net)} ahead at today’s prices.` : `You come out ${money(-net)} behind at today’s prices.`}
+      </p>
+    </div>
+  );
+}
+
 /** An offer to you: take it, turn it down, or send back your own terms. */
 function IncomingDeal({ state, me, act, deal: d }: P & { deal: Deal }) {
   const name = (id: string) => state.players[id]!.name;
@@ -470,8 +513,9 @@ function IncomingDeal({ state, me, act, deal: d }: P & { deal: Deal }) {
     return (
       <div className="deal deal-countering">
         <p className="deal-label">Your counter to {name(d.from)}</p>
-        <SideEditor state={state} owner={me} side={counter.give} onChange={(give) => setCounter({ ...counter, give })} title={`You give: ${money(sideValue(state, counter.give))} worth`} />
-        <SideEditor state={state} owner={d.from} side={counter.get} onChange={(get) => setCounter({ ...counter, get })} title={`You get: ${money(sideValue(state, counter.get))} worth`} />
+        <SideEditor state={state} owner={d.from} side={counter.get} onChange={(get) => setCounter({ ...counter, get })} title={`You get (from ${name(d.from)})`} tone="get" />
+        <SideEditor state={state} owner={me} side={counter.give} onChange={(give) => setCounter({ ...counter, give })} title="You give" tone="give" />
+        <DealView state={state} get={counter.get} give={counter.give} />
         <div className="row">
           <button className="primary" onClick={() => act({ type: 'counterDeal', player: me, dealId: d.id, give: counter.give, get: counter.get })}>
             Send counter
@@ -484,10 +528,8 @@ function IncomingDeal({ state, me, act, deal: d }: P & { deal: Deal }) {
   }
   return (
     <div className="deal">
-      {d.counter && <p className="deal-label">Counter-offer</p>}
-      <p>
-        {name(d.from)} gives you <b><Rich text={sideText(state, d.give)} on="light" /></b> for <b><Rich text={sideText(state, d.get)} on="light" /></b>. That's {money(sideValue(state, d.give))} for {money(sideValue(state, d.get))} at today's prices.
-      </p>
+      <p className="deal-label">{d.counter ? `Counter-offer from ${name(d.from)}` : `Offer from ${name(d.from)}`}</p>
+      <DealView state={state} get={d.give} give={d.get} />
       <div className="row">
         <button className="primary" onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: true })}>
           Accept
@@ -513,9 +555,8 @@ function DealsInbox({ state, me, act }: P) {
       ))}
       {outgoing.map((d) => (
         <div key={d.id} className="deal">
-          <p>
-            Waiting on {name(d.to)}: your <Rich text={sideText(state, d.give)} on="light" /> for their <Rich text={sideText(state, d.get)} on="light" />.
-          </p>
+          <p className="deal-label">Your offer to {name(d.to)}, waiting on them</p>
+          <DealView state={state} get={d.get} give={d.give} />
           <button onClick={() => act({ type: 'cancelDeal', player: me, dealId: d.id })}>Withdraw</button>
         </div>
       ))}
@@ -800,8 +841,9 @@ function DealMaker({ state, me, act }: P) {
           ))}
         </select>
       </label>
-      <SideEditor state={state} owner={me} side={give} onChange={setGive} title={`You give: ${money(sideValue(state, give))} worth`} />
-      <SideEditor state={state} owner={to} side={get} onChange={setGet} title={`You get: ${money(sideValue(state, get))} worth`} />
+      <SideEditor state={state} owner={to} side={get} onChange={setGet} title={`You get (from ${state.players[to]?.name ?? 'them'})`} tone="get" />
+      <SideEditor state={state} owner={me} side={give} onChange={setGive} title="You give" tone="give" />
+      <DealView state={state} get={get} give={give} />
       <div className="row">
         <button className="primary" onClick={submit}>
           Send offer
@@ -812,11 +854,11 @@ function DealMaker({ state, me, act }: P) {
   );
 }
 
-function SideEditor({ state, owner, side, onChange, title, exclude }: { state: GameState; owner: string; side: DealSide; onChange: (s: DealSide) => void; title: string; exclude?: string }) {
+function SideEditor({ state, owner, side, onChange, title, exclude, tone }: { state: GameState; owner: string; side: DealSide; onChange: (s: DealSide) => void; title: string; exclude?: string; tone?: 'get' | 'give' }) {
   const tickers = COMPANIES.map((c) => c.ticker).filter((t) => state.companies[t].status === 'active' && (state.companies[t].holdings[owner] ?? 0) > 0);
   const lots = Object.entries(state.lots).filter(([id, l]) => l.owner === owner && id !== exclude).map(([id]) => id);
   return (
-    <div className="side">
+    <div className={tone ? `side side-${tone}` : 'side'}>
       <h4>{title}</h4>
       <label className="field">
         Cash, in thousands
