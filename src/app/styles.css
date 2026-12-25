@@ -3872,3 +3872,12 @@ button.danger {
   width: 7rem;
   accent-color: var(--gold);
 }
+
+/* Kept mounted but out of sight (the Play cards while the Market tab is open). */
+[hidden] {
+  display: none !important;
+}
+
+.setup-count button {
+  white-space: nowrap;
+}

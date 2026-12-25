@@ -196,8 +196,7 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
         </div>
       ))}
       <p className="setup-hint">Tap a piece to change it.</p>
-      <HowToPlay collapsible />
-      <div className="row">
+      <div className="row setup-count">
         <button
           disabled={names.length >= 8}
           onClick={() => {
@@ -208,10 +207,11 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
           Add a player
         </button>
         <button disabled={names.length <= 3} onClick={() => setNames(names.slice(0, -1))}>
-          Remove one
+          Remove a player
         </button>
       </div>
       <EndingPicker value={ending} onChange={setEnding} />
+      <HowToPlay collapsible />
       <button
         className="primary huge"
         disabled={clean.length < 3}

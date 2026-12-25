@@ -1,7 +1,7 @@
 // Phone pieces beyond the turn itself: pop-up alerts (tolls paid and earned), the market
 // explorer, what to show while the TV has a big moment up, and route arrows for move choices.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSquare, lotsInDistrict, type LotSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES, SECTOR_NAMES, type Ticker } from '../../engine/companies';
@@ -64,6 +64,15 @@ export function Alerts({ feed, me, paused }: { feed: FeedLine[]; me: string; pau
   const fresh = feed.filter((l) => l.privateTo === me && l.alert && l.id > seen);
   const pay = fresh.find((l) => l.alert === 'pay');
   const toasts = fresh.filter((l) => l.alert !== 'pay').slice(-3);
+
+  // A toast that's been on screen counts as read once the TV takes the floor: it doesn't come
+  // back after the animation. (New ones that arrive with the move wait for the TV, as before.)
+  const shown = useRef<number>(0);
+  if (!paused && toasts.length) shown.current = Math.max(shown.current, toasts.at(-1)!.id);
+  useEffect(() => {
+    if (paused && shown.current > seen) mark(shown.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
 
   // Good news fades on its own after a while.
   useEffect(() => {

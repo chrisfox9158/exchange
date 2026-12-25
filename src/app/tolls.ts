@@ -32,7 +32,7 @@ export function squareToll(state: GameState, id: string): TollInfo | null {
   return null;
 }
 
-/** The toll this player would pay here: nothing on their own land or where they hold enough stock. */
+/** The toll this player would pay here: nothing on their own land, less where they are an insider. */
 export function tollFor(state: GameState, id: string, player: string): TollInfo | null {
   const t = squareToll(state, id);
   if (!t) return null;

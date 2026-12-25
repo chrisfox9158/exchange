@@ -92,17 +92,18 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
         </Settled>
       )}
 
-      {tab === 'play' && !paced && (
-        <fieldset className="extras" disabled={busy}>
-          <Rights state={state} me={me} act={act} />
-          <DealsInbox state={state} me={me} act={act} />
-          <Trade state={state} me={me} act={act} />
-          <BuildCard state={state} me={me} act={act} />
-          <TurnTools state={state} me={me} act={act} />
-          <DealMaker state={state} me={me} act={act} />
-          <Holdings state={state} me={me} />
-        </fieldset>
-      )}
+      {/* Always mounted, so a deal you're writing survives other players' moves and a trip to
+          the Market tab; only the cards that would give away a move still playing out on the
+          TV wait for it. */}
+      <fieldset className="extras" disabled={busy} hidden={tab !== 'play'}>
+        {!paced && <Rights state={state} me={me} act={act} />}
+        <DealsInbox state={state} me={me} act={act} />
+        {!paced && <Trade state={state} me={me} act={act} />}
+        {!paced && <BuildCard state={state} me={me} act={act} />}
+        {!paced && <TurnTools state={state} me={me} act={act} />}
+        <DealMaker state={state} me={me} act={act} />
+        {!paced && <Holdings state={state} me={me} />}
+      </fieldset>
 
       {tab === 'play' && canBuzz() && (
         <label className="buzz-toggle">
