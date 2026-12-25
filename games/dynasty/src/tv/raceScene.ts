@@ -47,7 +47,8 @@ export class RaceScene {
     this.clods = { p, v: new Float32Array(CLODS * 3), next: 0, points };
   }
 
-  setField(looks: HorseLook[]) {
+  setField(looks: HorseLook[], odds: string[]) {
+    this.course.post(odds);
     for (const { h } of this.horses) this.scene.remove(h.group);
     this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: rnd(i * 5 + 2), gallop: 0, drive: 0, hold: 0 }));
     for (const { h } of this.horses) this.scene.add(h.group);

@@ -16,10 +16,15 @@ export const GATES = 8;
 const BODY = 1.15; // side to side, with a little daylight
 const RAIL = 0.95; // closest a horse can run to the rail
 const POWER = 4;
-const STING = 1.15; // metres a second, at the crack of a first whip
+const STING = 0.7; // metres a second, at the crack of a first whip
 export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
 export const SETTLE = 4; // seconds after the gate before the whip counts, so tapping for a break is safe
 const HOLD_LINE = 2; // seconds the jockey keeps a player's chosen path before steering again
+/** The luck of the day, as a share of a horse's pace. With the luck of the trip, this is tuned so the
+ *  favorite on the predicted odds wins about 38% of the time, as real favorites do. */
+const LUCK = 0.003;
+const GATE = 0.0006; // pace allowed per gate outward, so an outside draw is a small handicap and not a lost race
+const GROUND = 0.5; // share of the extra ground on a turn that a wide horse pays for
 const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
 
 /** Whip timing: a marker runs round the whip button, and a tap while it crosses the gold is worth
@@ -157,7 +162,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
   const base = layout.distance / (parTime(layout.distance) - 1.1); // 1.1 s goes on getting up to speed
   const runners = field.map((h, i): Runner => {
     const fit = (1 - long * 0.6) * (h.speed - 75) + (0.15 + long * 0.6) * (h.stamina - 75);
-    const even = base * (1 + fit * 0.0007 + (h.jockey - 75) * 0.00016 + bell(st) * 0.0022);
+    const even = base * (1 + fit * 0.00083 + (h.jockey - 75) * 0.0002 + (h.strength - 75) * 0.0002 + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
     return {
       ...h,
       s: 0,
@@ -294,6 +299,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
 
     // The pace the jockey asks for.
     let want: number;
+    let fight = 1;
     const plan = PLAN[r.style];
     const done = r.s / layout.distance;
     if (r.finish !== null) want = Math.max(9, r.even * (1 - (r.s - layout.distance) / 700));
@@ -306,7 +312,8 @@ function tick(st: RaceState, events: RaceEvent[]) {
       want = pace + (Math.min(spend, r.top) - pace) * drive;
       want = Math.min(want, r.tank > 0.002 ? spend * 1.09 : r.even * 0.93);
       // A brave horse finds a little when it is looked in the eye.
-      if (left < 400 && (inside || outside)) want *= 1 + (r.heart - 60) * 0.00012;
+      if (left < 400 && (inside || outside)) fight = 1 + (r.heart - 60) * 0.0006;
+      want *= fight;
       if (r.reins) want *= 0.962;
       if (r.burst > 0) want = Math.min(want, r.top) + r.burst * r.sting * STING;
     }
@@ -319,13 +326,13 @@ function tick(st: RaceState, events: RaceEvent[]) {
     r.boxed = stuck ? r.boxed + TICK : Math.max(0, r.boxed - TICK * 3);
 
     // Getting up to speed is quick at first and slow at the top.
-    const push = (5.4 + (r.accel - 75) * 0.02 + (r.broke === 'clean' ? 0.35 : 0)) * (1 - r.v / (r.even * 1.16));
+    const push = (5.4 + (r.accel - 75) * 0.02 + (r.broke === 'clean' ? 0.15 : 0)) * (1 - r.v / (r.even * 1.16));
     const dv = want - r.v;
     r.v = Math.max(0, r.v + clamp(dv, -2.6 * TICK, Math.max(push, 0.55) * TICK));
 
     if (r.finish === null) {
       const own = r.v - r.burst * r.sting * STING; // the whip's burst was paid for when it landed
-      const rate = (Math.max(0, own) / r.even) ** POWER / (layout.distance / r.even);
+      const rate = (Math.max(0, own) / fight / r.even) ** POWER / (layout.distance / r.even);
       r.tank = Math.max(0, r.tank - TICK * rate * (r.covered ? 0.965 : 1) * (r.reins ? 0.97 : 1));
     }
 
@@ -341,7 +348,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
       r.side = Math.sign(r.side) * (r.steer ? clamp((r.strength - 55) * 0.006, 0, 0.25) : 0);
     }
     r.lane = clamp(r.lane + r.side * TICK, RAIL, layout.shape.width - 1.5);
-    r.s += (r.v / wide(curve, r.lane)) * TICK;
+    r.s += (r.v / (1 + (wide(curve, r.lane) - 1) * GROUND)) * TICK;
   });
 
   // Keep bodies apart: a horse pushed into gives way outward.
