@@ -29,7 +29,7 @@ The full rules, with every number, are in the rules doc.
 
 ## How it runs
 
-- **Pace:** with 5 players, bot games run about 50 rounds to last one standing (never past the closing bell at 60) and about 38 rounds to the default $20m goal.
+- **Pace:** with 5 players, bot games run about 50 rounds to last one standing (never past the closing bell at 60) and about 31 rounds to the default $20m goal.
 - **No server.** The game is a static site on GitHub Pages. The device driving the TV hosts the game in its browser.
 - **Joining:** the TV shows a room code and a QR code. Phones scan it, enter a name, and connect straight to the host over WebRTC (PeerJS handles the handshake).
 - **Rejoining:** phones that lock or reload reconnect to their seat automatically, and the host saves the game after every move.

@@ -184,7 +184,7 @@ export const DEFAULT_CONFIG: Config = {
   stageTollMultiplier: { startup: 3, corporation: 7, conglomerate: 12 },
   stageLots: { corporation: 5, conglomerate: 10 },
   tollPerExtraLot: 0.1,
-  earningsPerLot: { startup: 20, corporation: 26, conglomerate: 34 },
+  earningsPerLot: { startup: 20, corporation: 35, conglomerate: 55 },
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,
