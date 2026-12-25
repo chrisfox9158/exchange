@@ -22,7 +22,7 @@ export class RaceScene {
   cam = new THREE.PerspectiveCamera(30, W / H, 0.5, 1700);
   shot: Shot = 'gate';
   private course: Course;
-  private horses: { h: Horse; phase: number; gallop: number; drive: number }[] = [];
+  private horses: { h: Horse; phase: number; gallop: number; drive: number; hold: number }[] = [];
   private clods: { p: Float32Array; v: Float32Array; next: number; points: THREE.Points };
   private t = 0;
   private held = { mid: 0, span: 16, ready: false };
@@ -49,7 +49,7 @@ export class RaceScene {
 
   setField(looks: HorseLook[]) {
     for (const { h } of this.horses) this.scene.remove(h.group);
-    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: rnd(i * 5 + 2), gallop: 0, drive: 0 }));
+    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: rnd(i * 5 + 2), gallop: 0, drive: 0, hold: 0 }));
     for (const { h } of this.horses) this.scene.add(h.group);
     this.held.ready = false;
     this.straights = 0;
@@ -79,11 +79,12 @@ export class RaceScene {
       const togo = layout.distance - a.s;
       const urge = r.finish !== null ? 0 : Math.max(r.burst, clamp01((420 - togo) / 200) * 0.65);
       e.drive += (urge - e.drive) * Math.min(1, dt * 4);
+      e.hold += ((r.reins && r.finish === null && a.v > 5 ? 1 : 0) - e.hold) * Math.min(1, dt * 7);
       const heading = g.heading - Math.atan2(a.side, Math.max(4, a.v));
       e.h.group.position.set(g.x, 0, g.z);
       e.h.group.rotation.y = heading;
       e.h.lean(-0.075 * clamp01(a.v / 15) * (g.curve ? 1 : 0), heading, sx, sz);
-      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.6) : 1 });
+      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.7) : 1, hold: e.hold });
       if (a.v > 6 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
         const off = BEAT[leg] + 0.22; // the moment the hoof pushes away
         if (Math.floor(e.phase - off) !== Math.floor(before - off)) this.kick(g.x, g.z, g.heading, HOOF[leg], a.v, i);

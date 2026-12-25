@@ -145,7 +145,7 @@ export class Horse {
   }
 
   /** gallop 1 = flat out, 0 = standing. */
-  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0, crack = 1 }) {
+  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0, crack = 1, hold = 0 }) {
     const { m, k, s } = this; m.begin();
     const g = gallop, w = Math.PI * 2, run = (deg, stand) => mix(stand, deg, g) * D;
     // Whole-body motion: rocks forward onto the forelegs, back onto the hinds.
@@ -221,12 +221,12 @@ export class Horse {
     // Neck and head: reaches as the forelegs land, comes back in the float.
     const reach = Math.cos(w * (phase - 0.46));
     const nod = Math.sin(t * 0.7 + this.seed) * 2.5 * (1 - g);
-    const na = mix(50 + nod + look * 6, 31 - reach * 6 - drive * 4, g) * D * (1 - graze) - 40 * D * graze + pitch * 0.4;
+    const na = mix(50 + nod + look * 6, 31 - reach * 6 - drive * 4 + hold * 9, g) * D * (1 - graze) - 40 * D * graze + pitch * 0.4;
     const nb = place(0.42, 1.3), NL = mix(0.82, 0.84, g);
     const bend = mix(14, 5, g) * D; // the crest arches a little
     const neckAt = (f) => { const a = na + bend * (0.5 - f); return [nb[0] + Math.cos(a) * NL * f, nb[1] + Math.sin(a) * NL * f, a - bend * f * 0.6]; };
     m.tube([[-0.12, 0.2, 0.22, 0.09], [0.04, 0.25, 0.3, 0.15], [0.22, 0.225, 0.285, 0.14], [0.45, 0.18, 0.225, 0.11], [0.7, 0.14, 0.17, 0.088], [0.92, 0.115, 0.13, 0.075], [1.02, 0.07, 0.08, 0.05]].map(([f, u, d, v]) => { const [x, y, a] = neckAt(f); return { x, y: Y(y), z: 0, a, u, ub: d, v, vt: 0.45, c: k.body }; }), 10);
-    const poll = neckAt(0.95), ha = mix(-58 + look * 5 + nod, -31 - reach * 5 + drive * 4, g) * D * (1 - graze) - 82 * D * graze;
+    const poll = neckAt(0.95), ha = mix(-58 + look * 5 + nod, -31 - reach * 5 + drive * 4 - hold * 15, g) * D * (1 - graze) - 82 * D * graze;
     const short = (f) => (f < 0.3 ? f : 0.3 + (f - 0.3) * 0.67); // cheek to nose
     const hd = (f0, off = 0, f = short(f0)) => [poll[0] + Math.cos(ha) * 0.68 * f - Math.sin(ha) * off, poll[1] + Math.sin(ha) * 0.68 * f + Math.cos(ha) * off];
     m.tube([[-0.06, 0.05, 0.06, 0.05, 0], [0.06, 0.088, 0.125, 0.077, 0], [0.24, 0.088, 0.15, 0.088, -0.005], [0.42, 0.078, 0.108, 0.072, 0], [0.62, 0.064, 0.08, 0.056, 0], [0.78, 0.061, 0.075, 0.054, 0], [0.88, 0.063, 0.082, 0.062, 0], [0.96, 0.062, 0.08, 0.064, -0.002], [1.01, 0.05, 0.066, 0.054, -0.006], [1.03, 0.024, 0.036, 0.03, -0.012]].map(([f, u, d, v, o]) => { const [x, y] = hd(f, o); return { x, y: Y(y), z: 0, a: ha, u, ub: d, v, vt: 0.62, c: f > 0.88 ? k.dark : k.body, top: k.blaze || undefined }; }), 10);
@@ -264,7 +264,7 @@ export class Horse {
       m.tube(tail, 6);
     }
 
-    if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine, crack });
+    if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine, crack, hold });
     else this.halter(m, s, hd, Y);
 
     if (m.first) {
@@ -282,7 +282,7 @@ export class Horse {
     }
   }
 
-  jockey(m, s, { phase, place, Y, neckAt, hd, g, drive, w, spine, crack }) {
+  jockey(m, s, { phase, place, Y, neckAt, hd, g, drive, w, spine, crack, hold }) {
     // Feet ride with the saddle, hands ride with the neck, and the hips stay nearly level in between.
     // Knees and elbows are solved from those, so the limbs keep their length through the whole stride.
     const A = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -294,10 +294,12 @@ export class Horse {
     const saddle = place(0.02, 1.52 + spine(0.02)), sy = Y(saddle[1]), level = 1.52 + this.meanLift;
     const foot = place(-0.02, 1.41 + spine(0)); foot[1] = Y(foot[1]);
     const nk = neckAt(0.34), row = Math.cos(w * (phase - 0.46)); // the head's own rhythm
-    const hand = [nk[0] - 0.02, Y(nk[1]) + 0.175 - drive * 0.02];
+    // On the reins the rider sits up and draws both hands back to the waist.
+    const hand = [nk[0] - 0.02 - hold * 0.2, Y(nk[1]) + 0.175 - drive * 0.02 + hold * 0.03];
     // The hips give up a quarter of the horse's rise and slide back as the forehand comes up.
     const hip = [-0.13 + saddle[0] * 0.5 + row * 0.018, level + 0.345 + (sy - level) * 0.25 - drive * 0.03];
-    const shd = [hip[0] + 0.45 + (hand[0] - 0.82) * 0.3 + row * drive * 0.03, hip[1] + 0.085 + (hand[1] - 1.99) * 0.18 - drive * 0.035];
+    hip[0] -= hold * 0.05;
+    const shd = [hip[0] + 0.45 - hold * 0.05 + (hand[0] - 0.82) * 0.3 + row * drive * 0.03, hip[1] + 0.085 + (hand[1] - 1.99) * 0.18 - drive * 0.035 + hold * 0.17];
     const ribs = [mix(hip[0], shd[0], 0.48), mix(hip[1], shd[1], 0.5) + 0.035];
     const hed = [shd[0] + 0.17, shd[1] + 0.055];
     const R = (p, z, a, u, v, c, ub) => ({ x: p[0], y: p[1], z, a, u, v, c, ub });
@@ -312,7 +314,7 @@ export class Horse {
     m.tube([R([hed[0] - 0.12, hed[1] + 0.03], 0, la, 0.06, 0.06, s.cap), R([hed[0] - 0.07, hed[1] + 0.035], 0, la, 0.105, 0.095, s.cap), R([hed[0], hed[1] + 0.04], 0, la, 0.115, 0.1, s.cap, 0.08), R([hed[0] + 0.06, hed[1] + 0.03], 0, la, 0.09, 0.085, s.cap, 0.09), R([hed[0] + 0.13, hed[1] + 0.012], 0, la, 0.022, 0.07, s.cap, 0.02)], 8);
     m.tube([R([hed[0] + 0.0, hed[1] - 0.05], 0, la - 1, 0.07, 0.06, s.skin), R([hed[0] + 0.055, hed[1] - 0.09], 0, la - 1, 0.045, 0.045, s.skin)], 6);
     // The whip hand swings up behind the saddle, comes down on the quarter, and goes back to the reins.
-    const up = [hip[0] + 0.05, hip[1] + 0.33], hit = [hip[0] - 0.02, hip[1] - 0.02], k = crack * 3;
+    const up = [hip[0] - 0.02, hip[1] + 0.42], hit = [hip[0] - 0.02, hip[1] - 0.02], k = crack * 3;
     const swing = k < 1 ? L(hand, up, smooth(k)) : k < 2 ? L(up, hit, (k - 1) ** 2) : L(hit, hand, smooth(Math.min(1, k - 2)));
     const tilt = k < 1 ? mix(-2.7, -4.6, smooth(k)) : k < 2 ? mix(-4.6, -2.75, (k - 1) ** 2) : -2.7;
     const kn = joint(hip, foot, 0.43, 0.43, 1), to = [foot[0] + 0.15, foot[1] - 0.03], reach = joint(shd, hand, 0.27, 0.27, -1);
@@ -322,7 +324,7 @@ export class Horse {
       // Legs folded high, toes in short irons
       m.tube([R(hip, z * 0.1, A(hip, kn), 0.1, 0.075, s.white), R(L(hip, kn, 0.55), z * 0.215, A(hip, kn), 0.09, 0.066, s.white), R(kn, z * 0.268, A(hip, kn) - 0.9, 0.07, 0.055, s.white), R(L(kn, foot, 0.3), z * 0.28, A(kn, foot), 0.066, 0.052, s.boot), R(L(kn, foot, 0.7), z * 0.295, A(kn, foot), 0.052, 0.045, s.boot), R(foot, z * 0.3, A(kn, foot) + 0.9, 0.045, 0.04, s.boot), R(to, z * 0.3, -0.2, 0.026, 0.036, s.boot)], 7);
       m.tube([R(shd, z * 0.16, A(shd, el), 0.07, 0.06, sl), R(L(shd, el, 0.6), z * 0.215, A(shd, el), 0.058, 0.05, sl), R(el, z * 0.215, (A(shd, el) + A(el, fist)) / 2, 0.052, 0.046, sl), R(L(el, fist, 0.7), z * 0.14, A(el, fist), 0.036, 0.034, sl), R(fist, z * (fist === hand ? 0.09 : mix(0.09, 0.24, Math.sin(Math.PI * Math.min(1, crack)))), A(el, fist), 0.036, 0.036, s.skin)], 6);
-      if (z > 0) m.tube([R(fist, 0.25, tilt, 0.011, 0.011, s.tack), R([fist[0] + Math.cos(tilt) * 0.62, fist[1] + Math.sin(tilt) * 0.62], 0.3, tilt, 0.008, 0.008, s.tack)], 4);
+      if (z > 0) m.tube([R(fist, 0.25, tilt, 0.018, 0.018, s.tack), R([fist[0] + Math.cos(tilt) * 0.62, fist[1] + Math.sin(tilt) * 0.62], 0.3, tilt, 0.014, 0.014, s.tack)], 4);
       const r1 = m.vert(hand[0], hand[1] + 0.008, z * 0.085, s.tack), r2 = m.vert(hand[0], hand[1] - 0.012, z * 0.085, s.tack), r3 = m.vert(bit[0], Y(bit[1]) - 0.012, z * 0.06, s.tack), r4 = m.vert(bit[0], Y(bit[1]) + 0.008, z * 0.06, s.tack);
       m.quad(r1, r2, r3, r4);
     }
