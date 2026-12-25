@@ -143,7 +143,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .ride dt { color: var(--dim); font-size: 15px; }
 .ride .low dd { color: #ff9a6b; }
 .note { height: 30px; line-height: 30px; text-align: center; color: #f0cf7a; background: #0a1529; flex: none; }
-.note.good, .note.great { font-size: 23px; font-weight: 800; }
+.note.excellent, .note.great, .note.good, .note.miss { font-size: 23px; font-weight: 800; }
+.note.excellent { color: #fff; background: #1f9d55; }
+.note.miss { color: var(--dim); }
 .note.great { color: #14110a; background: #ffd75e; }
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 44% 56%; background: linear-gradient(#2a2d33, #17191d); padding-bottom: env(safe-area-inset-bottom); }
 .zone { touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -165,6 +167,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .timing circle { fill: none; stroke-width: 9; }
 .timing .rim { stroke: #0b0c0e; }
 .timing .gold { stroke: #ffd75e; }
+.timing .green { stroke: #22c55e; }
 .timing .left { stroke: #d6ffe2; }
 .timing .marker { stroke: #fff; stroke-width: 5; stroke-linecap: round; }
 .whip.gray i { background: radial-gradient(circle at 40% 30%, #7c838e, #474c55); }

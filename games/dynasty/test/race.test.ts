@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runRace, type Plan } from '../src/bots/simulate';
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { fillField, PICKS } from '../src/engine/names';
-import { apply, clock, LENGTH, margin, parTime, rideView, startRace, stretchCall, type RaceState } from '../src/engine/race';
+import { apply, clock, LENGTH, margin, parTime, rideView, startRace, stretchCall, timed, TIMING, type RaceState } from '../src/engine/race';
 
 const field = (seed: number) => fillField([], seed).field;
 const run = (st: RaceState, seconds: number) => {
@@ -133,17 +133,20 @@ describe('riding', () => {
     expect(rideView(st, 6).me.lit).toBe(true);
     first = rideView(st, 6).togo;
     expect(first).toBeLessThan(481);
-    const { from, to, lasts, start: began } = st.runners[6]!.cue!;
+    const { from, to, bestFrom, bestTo, lasts, start: began } = st.runners[6]!.cue!;
     expect(to).toBeLessThan(lasts);
     const miss = apply(st, { type: 'whip', gate: 6 }).state;
-    expect(miss.runners[6]!.whipped).toBe('good'); // no gold, but no penalty either
+    expect(miss.runners[6]!.whipped).toBe('miss');
+    expect(from < bestFrom && bestFrom < bestTo && bestTo < to).toBe(true);
     while (st.t < began + from + 0.05) st = apply(st, { type: 'tick' }).state;
     const hit = apply(st, { type: 'whip', gate: 6 }).state.runners[6]!;
-    expect(hit.whipped).toBe('sharp');
-    expect(hit.sting / miss.runners[6]!.sting).toBeCloseTo(1.18, 5);
+    expect(hit.whipped).toBe('great');
+    expect(hit.sting / miss.runners[6]!.sting).toBeCloseTo(TIMING.great / TIMING.miss, 5);
+    const cue = st.runners[6]!.cue!;
+    expect([from - 0.2, from - 0.1, from + 0.02, (from + to) / 2, to - 0.02, to + 0.1, to + 0.2].map((at) => timed(cue, at))).toEqual(['miss', 'good', 'great', 'excellent', 'great', 'good', 'miss']);
     // A phone that is a moment behind is judged by what it showed, but can't claim just anything.
     while (st.t < began + to + 0.1) st = apply(st, { type: 'tick' }).state;
-    expect(apply(st, { type: 'whip', gate: 6, seen: to - 0.02 }).state.runners[6]!.whipped).toBe('sharp');
+    expect(apply(st, { type: 'whip', gate: 6, seen: to - 0.02 }).state.runners[6]!.whipped).toBe('great');
     expect(apply(st, { type: 'whip', gate: 6, seen: -5 }).state.runners[6]!.whipped).toBe('good');
   });
 

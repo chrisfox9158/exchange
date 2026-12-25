@@ -18,7 +18,7 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 - **Rail / Outside** move you across the track. The rail is the short way round, but you can get boxed in.
 - **Reins** hold the horse back and save stamina. Sitting behind another horse saves more.
 - **Six whips** a race. Each one does less than the last. The button lights up just over a quarter mile out, or the gold appears if whip timing is on; using them sooner drains the horse. The button is green at the gate and for the first four seconds: taps are free, so tapping for a good break is safe. A line around it runs down to show how long is left. Then it goes gray, which means whips count but it's too soon to use them well. It turns red at the first prompt, or just over a quarter mile out if whip timing is off.
-- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the gold and that whip does 18% more. Hitting all six is worth about half a length. Missing the gold costs nothing, and the prompts stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
+- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the gold. *Excellent* (the green center) makes that whip 50% stronger, *Great* (the gold) 20% stronger, *Good* (just outside) leaves it as normal, and a *Miss* makes it 30% weaker. Six Excellents beat six Misses by about a length. Letting a prompt go by costs nothing, and they stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
 - Your jockey steers whenever you leave the pad alone. After you let go, they keep your path for two seconds, then go back to finding the best one.
 - Leave the buttons alone and the jockey rides a steady race. A good ride is worth a few lengths; it won't turn a slow horse into a fast one.
 
@@ -32,10 +32,10 @@ Computer riders use one to three of their six whips and get a clean break one ti
 
 | Ride | Average finish | Wins | Top three |
 | --- | --- | --- | --- |
-| Buttons left alone | 4th to 5th | 7% | 40% |
-| Casual: some clean breaks, 40% of whips in the gold | 3rd | 28% | 63% |
-| Decent: half clean breaks, 65% in the gold | 3rd or better | 37% | 71% |
-| Near perfect | 2nd | 55% | 90% |
+| Buttons left alone | 4th to 5th | 7% | 39% |
+| Casual: some clean breaks, loose timing | 3rd | 29% | 64% |
+| Decent: half clean breaks, mostly Great or better | 2nd to 3rd | 39% | 74% |
+| Sharp: always a clean break, mostly Excellent | 2nd or better | 60% | 94% |
 
 ## Tracks
 
