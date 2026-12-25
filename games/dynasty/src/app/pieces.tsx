@@ -3,6 +3,7 @@ import type { Style, Temper } from '../engine/horse';
 import { weatherName } from '../engine/weather';
 import { distanceName } from '../engine/track';
 import { CLOTHS, colors, type Colors } from '../tv/looks';
+import type { SilkPattern } from '../tv/horse';
 import type { Card } from './host';
 
 export function Cloth({ gate }: { gate: number }) {
@@ -10,7 +11,7 @@ export function Cloth({ gate }: { gate: number }) {
   return <i className="cloth" style={{ background: bg, color: fg }}>{gate + 1}</i>;
 }
 
-const SHAPES: Record<string, string> = { sash: 'M10 4H22L52 56H38Z', halves: 'M30 0H60V60H30Z', hoops: 'M0 12H60V22H0ZM0 32H60V42H0Z', sleeves: 'M0 0H15V60H0ZM45 0H60V60H45Z', plain: '' };
+const SHAPES: Record<SilkPattern, string> = { sash: 'M10 4H22L52 56H38Z', halves: 'M30 0H60V60H30Z', hoops: 'M0 12H60V22H0ZM0 32H60V42H0Z', sleeves: 'M0 0H15V60H0ZM45 0H60V60H45Z', stripes: 'M19 0H25V60H19ZM35 0H41V60H35ZM3 0H9V60H3ZM51 0H57V60H51Z', yoke: 'M0 0H60V19H45L30 25 15 19H0Z', quarters: 'M30 0H60V29H30ZM0 29H30V60H0Z', plain: '' };
 const BODY = 'M14 8 L22 5 Q30 10 38 5 L46 8 L58 24 L49 32 L45 27 L45 54 L15 54 L15 27 L11 32 L2 24 Z';
 
 export function Silks({ color }: { color: string | Colors }) {

@@ -8,6 +8,7 @@ import { predict } from '../engine/predict';
 import { behind, clock, margin, order, stretchCall, togo, WHIPS } from '../engine/race';
 import { ground, miles, MILE, type Layout } from '../engine/track';
 import { WEATHER, weatherName } from '../engine/weather';
+import { CircleScene } from '../tv/circle';
 import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
 import { Ranch } from '../tv/ranch';
@@ -18,10 +19,13 @@ import { goingOf, RaceScene } from '../tv/raceScene';
 import { RaceSound } from '../tv/raceSound';
 import { RaceHost } from './host';
 import { SeasonBoard } from './SeasonBoard';
+import { castOf } from './Winners';
 import { Arrow, Cloth, conditions, describe, Silks } from './pieces';
 
 /** Seconds the ranch picture stays with each stable. */
 const VISIT = 8;
+/** The finish stays up this long before the TV moves to the Winner's Circle by itself. */
+const FINISH = 12;
 const CODE_KEY = 'dynasty.room';
 
 export function TV({ onExit }: { onExit: () => void }) {
@@ -46,6 +50,7 @@ export function TV({ onExit }: { onExit: () => void }) {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const arrows = useRef<HTMLDivElement>(null);
+  const tags = useRef<HTMLDivElement>(null);
   const world = useRef<{ retro: Retro; scene: RaceScene | null; track: string; field: unknown } | null>(null);
   const [, beat] = useState(0);
   const [scale, setScale] = useState(1);
@@ -67,6 +72,32 @@ export function TV({ onExit }: { onExit: () => void }) {
     let hud = 0;
     let clockwork = 0;
     let rung = false;
+    const circle = { scene: null as CircleScene | null, place: '', cast: '', since: 0 };
+    /** The Winner's Circle: everyone's owners before a season, and the winners after a race. */
+    const winners = (): boolean => {
+      const lobby = host.phase === 'lobby' && host.mode === 'season', st = host.phase === 'season' && host.season?.now.step === 'results' && !host.season.over ? host.season : null;
+      if (!lobby && !st) return false;
+      const here = host.seats.filter((s) => s.here), won = st && castOf(st, host.podium);
+      if (st && !won) return false;
+      const place = won ? `${st.now.year} ${st.now.week} ${host.podium}` : 'lobby', cast = won ? place : `${host.greets} ${JSON.stringify(here.map((s) => [s.id, s.look, s.color]))}`;
+      if (circle.place !== place) {
+        circle.scene?.dispose();
+        circle.scene = new CircleScene(won ? won.weather : 'clear', won ? won.sign : ['Dynasty', 'Thoroughbred racing since 1990']);
+        circle.place = place;
+        circle.cast = '';
+      }
+      const scene = circle.scene!;
+      if (circle.cast !== cast) {
+        if (won) scene.crown(won);
+        else scene.line(here.map((s) => ({ look: s.look, role: 'owner', wears: colors(s.color) })), here.findIndex((s) => s.id === host.greets));
+        circle.cast = cast;
+        circle.since = clockwork;
+      }
+      if (!won && clockwork - circle.since > 2.5) scene.calm();
+      scene.draw(w.retro, clockwork, won ? [0.215, 0.03] : [0, here.length ? 0.17 : -0.2]);
+      if (!won) scene.spots().forEach((x, i) => { const el = tags.current?.children[i] as HTMLElement | undefined; if (el) el.style.left = `${x * 100}%`; });
+      return true;
+    };
     /** Between races: the ranch, or a horse in the ring. False when the track should show instead. */
     const home = (): boolean => {
       const st = host.phase === 'season' ? host.season : null;
@@ -110,7 +141,7 @@ export function TV({ onExit }: { onExit: () => void }) {
     };
     const draw = (seconds: number) => {
       clockwork += seconds;
-      if (home()) return;
+      if (winners() || home()) return;
       const course = `${host.track} ${host.weather}`;
       if (w.track !== course) {
         w.scene?.dispose();
@@ -165,6 +196,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       w.scene?.dispose();
       yard.ranch?.dispose();
       yard.ring?.dispose();
+      circle.scene?.dispose();
       w.retro.dispose();
     };
   }, [host, sound]);
@@ -208,7 +240,8 @@ export function TV({ onExit }: { onExit: () => void }) {
         <div className="arrows" ref={arrows}>
           {(host.phase === 'race' || host.phase === 'result') && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>
-        {host.phase === 'lobby' && <Lobby host={host} onStart={go} onExit={onExit} />}
+        {host.phase === 'lobby' && host.mode === 'season' && <><div className="tags" ref={tags}>{host.seats.filter((s) => s.here).map((s) => <div key={s.id}><Silks color={s.color} /><b>{s.farm}<small>{s.name}</small></b></div>)}</div><Opening host={host} onExit={onExit} /></>}
+        {host.phase === 'lobby' && host.mode === 'race' && <Lobby host={host} onStart={go} />}
         {host.phase === 'season' && host.season && <SeasonBoard host={host} />}
         {host.phase === 'race' && host.now && <RaceHud host={host} />}
         {host.phase === 'result' && <Result host={host} onStart={go} />}
@@ -217,19 +250,47 @@ export function TV({ onExit }: { onExit: () => void }) {
   );
 }
 
-function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void; onExit: () => void }) {
-  const [loud, setLoud] = useState(() => soundSettings().on);
+function useQr(code: string) {
   const [qr, setQr] = useState('');
-  const [replace, setReplace] = useState(false);
   useEffect(() => {
-    void QRCode.toString(joinUrl(host.code), { type: 'svg', margin: 1, color: { dark: '#0a1120', light: '#f4f1e8' } }).then(setQr);
-  }, [host.code]);
+    void QRCode.toString(joinUrl(code), { type: 'svg', margin: 1, color: { dark: '#0a1120', light: '#f4f1e8' } }).then(setQr);
+  }, [code]);
+  return qr;
+}
+function useLoud(): [boolean, () => void] {
+  const [loud, setLoud] = useState(() => soundSettings().on);
+  return [loud, () => { setSoundSettings({ ...soundSettings(), on: !loud }); setLoud(!loud); }];
+}
+
+/** Before a season: the owners stand together while everyone joins and picks their colors. */
+function Opening({ host, onExit }: { host: RaceHost; onExit: () => void }) {
+  const qr = useQr(host.code), [loud, setLoud] = useLoud(), [replace, setReplace] = useState(false);
+  const n = host.seats.filter((s) => s.here).length, rivals = Math.min(3, 8 - n), saved = RaceHost.saved();
+  return (
+    <section className="panel opening">
+      <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
+      <div className="room"><small>Room</small><strong>{host.code}</strong>{host.status !== 'ready' && <p className="status">{host.status}</p>}</div>
+      <div className="about">
+        <h1>Dynasty</h1>
+        <p>{n ? `${n} ${n === 1 ? 'stable' : 'stables'} so far. Pick your colors and your owner on your phone.` : 'Scan to join, then pick your colors and your owner on your phone.'}{n > 0 && rivals > 0 && ` ${['', 'One computer stable', 'Two computer stables', 'Three computer stables'][rivals]} will join.`}</p>
+        <div><button className="plain" onClick={() => host.setMode('race')}>Single race</button><button className="plain" role="switch" aria-checked={loud} onClick={setLoud}>Sound {loud ? 'on' : 'off'}</button><button className="plain" onClick={onExit}>Leave</button></div>
+      </div>
+      <div className="begin">
+        <button className="go" disabled={!n} onClick={() => (saved && !replace ? setReplace(true) : host.startSeason())}>{replace ? 'Replace the saved one' : 'Start a season'}</button>
+        {saved && <button className="plain" onClick={() => host.resume()}>Resume the saved one</button>}
+      </div>
+    </section>
+  );
+}
+
+function Lobby({ host, onStart }: { host: RaceHost; onStart: () => void }) {
+  const qr = useQr(host.code), [loud, setLoud] = useLoud();
   const keyboard = host.seats.some((s) => s.token === 'keyboard');
   return (
     <div className="lobby">
       <header className="panel title">
         <b>Dynasty</b>
-        <span>Early build</span>
+        <span>Single race</span>
       </header>
       <section className="panel join-box">
         <h2>Ride from your phone</h2>
@@ -260,15 +321,9 @@ function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void;
         ))}
         <button className="switch choice" onClick={() => host.setWeather(WEATHER[(WEATHER.findIndex((w) => w.id === host.weather) + 1) % WEATHER.length]!.id)}><b>Weather</b><span>{weatherName(host.weather)}</span></button>
         <button className="switch" role="switch" aria-checked={host.timing} onClick={() => host.setTiming(!host.timing)}><b>Whip timing</b><span>{host.timing ? 'On' : 'Off'}</span></button>
-        <button className="switch" role="switch" aria-checked={loud} onClick={() => { setSoundSettings({ ...soundSettings(), on: !loud }); setLoud(!loud); }}><b>Sound</b><span>{loud ? 'On' : 'Off'}</span></button>
+        <button className="switch" role="switch" aria-checked={loud} onClick={setLoud}><b>Sound</b><span>{loud ? 'On' : 'Off'}</span></button>
         <button className="go" onClick={onStart}>To the gate</button>
-        <button className="plain" onClick={onExit}>Leave</button>
-      </section>
-      <section className="panel season-box">
-        <h2>Season, early build</h2>
-        <p>Run a stable for ten years: buy, breed, train, hire and race. No scouting, tack or events yet.</p>
-        <button className="go" disabled={!host.seats.some((s) => s.here && s.token !== 'keyboard')} onClick={() => (RaceHost.saved() && !replace ? setReplace(true) : host.startSeason())}>{replace ? 'Replace the saved one' : 'Start a season'}</button>
-        {RaceHost.saved() && <button className="plain" onClick={() => host.resume()}>Resume the saved one</button>}
+        <button className="plain" onClick={() => host.setMode('season')}>Back to the season</button>
       </section>
     </div>
   );
@@ -366,6 +421,11 @@ function TrackMap({ host, layout }: { host: RaceHost; layout: Layout }) {
 }
 
 function Result({ host, onStart }: { host: RaceHost; onStart: () => void }) {
+  useEffect(() => {
+    if (!host.season) return;
+    const t = setTimeout(() => host.finishSeasonRace(), FINISH * 1000);
+    return () => clearTimeout(t);
+  }, [host]);
   const card = host.card();
   return (
     <section className="panel result">
@@ -385,7 +445,7 @@ function Result({ host, onStart }: { host: RaceHost; onStart: () => void }) {
         );
       })}
       <footer>
-        {host.season ? <button className="go" onClick={() => host.finishSeasonRace()}>To the results</button> : <>
+        {host.season ? <button className="go" onClick={() => host.finishSeasonRace()}>To the Winner’s Circle</button> : <>
           <button className="go" onClick={onStart}>Run it again</button>
           <button className="plain" onClick={() => host.lobby()}>Pick another race</button>
         </>}

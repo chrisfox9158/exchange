@@ -5,24 +5,29 @@ import { mood, ride, type RiderMood } from '../bots/rider';
 import { computers as computerStables, gather } from '../bots/season';
 import { answers, bidFor } from '../bots/stable';
 import { OPEN, START } from '../engine/buildings';
-import { cardsOf, type RaceCard } from '../engine/calendar';
+import { anyone, lookFrom, type Avatar } from '../engine/avatar';
+import { cardsOf, type RaceCard, type Slot } from '../engine/calendar';
 import { CIRCUIT, layoutOf, meeting, type TrackId } from '../engine/circuit';
 import { groundFor } from '../engine/conditions';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
 import { CARES } from '../engine/health';
 import { firstPeople, seatRiders } from '../engine/people';
-import { apply as applySeason, blank, JOBS, newSeason, nobody, stableOf, type Season, type SeasonAction } from '../engine/season';
+import { apply as applySeason, blank, JOBS, newSeason, nobody, ownerLook, paySheet, stableOf, type Season, type SeasonAction } from '../engine/season';
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
 import { nextBid, selling } from '../engine/market';
 import type { Weather } from '../engine/weather';
-import { COLORS, type Hide } from '../tv/looks';
+import { COLORS, mainOf, wearable, type Hide } from '../tv/looks';
 import { hideOf, seasonView, type SeasonView } from './seasonView';
 
 export const ROOM = 'dynasty-game-';
 const SAVE = 'dynasty.season.v2';
-const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
+/** Computer stables, and who owns them. */
+const RIVALS = [['Copper Creek', 'Dale Whitcomb'], ['Tall Pine Farm', 'Estelle Marchand'], ['Sorrell and Sons', 'Everett Sorrell']] as const;
+/** The longest name a stable can have. */
+export const FARM = 20;
+export const farmOf = (name: string) => `${name} Farm`;
 /** Strength became Agility and Heart became Grit. Older saves use the old names. */
 const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
@@ -51,12 +56,14 @@ export const LOT_SECONDS = 13;
 const BID_SECONDS = 7;
 /** How long a sale stays on screen before the next horse comes in. */
 const SOLD_SECONDS = 3;
+/** The Winner's Circle turns to the week's other race after this long, until someone picks one. */
+const PODIUM_SECONDS = 14;
 /** How long each name from Signing Day has the TV to itself. */
 const NAME_SECONDS = 4;
 
 /** What a phone may ask for in the season. The host fills in whose stable it is. */
 export type Ask = SeasonAction extends infer A ? (A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
-export type Say = { k: 'season'; ask: Ask } | { k: 'setup'; style?: Style; color?: string } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
+export type Say = { k: 'season'; ask: Ask } | { k: 'setup'; style?: Style; color?: string; farm?: string; look?: Avatar } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
 
 export interface Card {
   race: string;
@@ -76,7 +83,8 @@ export interface ResultRow {
   time: string;
 }
 export type See =
-  | { phase: 'lobby'; card: Card; style: Style; color: string; taken: string[]; players: { name: string; color: string }[] }
+  /** `taken` is the main colors other stables wear. */
+  | { phase: 'lobby'; mode: 'season' | 'race'; card: Card; style: Style; color: string; farm: string; look: Avatar; taken: string[] }
   | { phase: 'race'; card: Card; color: string; ride: RideView }
   | { phase: 'season'; color: string; view: SeasonView; why: string | null }
   | { phase: 'result'; card: Card; color: string; gate: number; rows: ResultRow[] };
@@ -87,6 +95,9 @@ export interface Seat {
   name: string;
   style: Style;
   color: string;
+  /** What its stable will be called, and how its owner looks. */
+  farm: string;
+  look: Avatar;
   here: boolean;
   gate: number | null;
   /** Race time when its phone last spoke. */
@@ -96,6 +107,13 @@ export interface Seat {
 export class RaceHost {
   phase: 'lobby' | 'season' | 'race' | 'result' = 'lobby';
   season: Season | null = null;
+  /** What the lobby is setting up. */
+  mode: 'season' | 'race' = 'season';
+  /** Who last changed how they look, so the TV can have them wave. */
+  greets: string | null = null;
+  /** The race whose winner stands in the Winner's Circle. */
+  podium: Slot = 'main';
+  private picked = false;
   /** Seconds left at the ranch, counted down by the TV. Null when nothing is timed. */
   left: number | null = null;
   held = false;
@@ -187,10 +205,17 @@ export class RaceHost {
     }
     if (this.phase === 'lobby') this.seats = this.seats.filter((s) => s.here);
     if (this.seats.length >= GATES) return { refuse: 'All eight gates are taken.' };
-    const free = COLORS.find((c) => !this.seats.some((s) => s.color === c.id))!;
-    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: free.id, here: true, gate: null, heard: 0 };
+    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: this.freeColors()[0]!, farm: farmOf(name || 'Rider'), look: anyone(Math.random), here: true, gate: null, heard: 0 };
     this.seats.push(seat);
+    this.greets = seat.id;
     return { playerId: seat.id };
+  }
+
+  private freeColors = () => COLORS.filter((c) => !this.seats.some((s) => mainOf(s.color) === mainOf(c)));
+  setMode(mode: 'season' | 'race') {
+    this.mode = mode;
+    if (mode === 'season') this.seats = this.seats.filter((s) => s.token !== 'keyboard');
+    this.changed();
   }
 
   /** A rider on the TV's own keyboard, for trying things out alone. */
@@ -213,9 +238,13 @@ export class RaceHost {
       return;
     }
     if (say.k === 'setup') {
-      if (this.phase === 'race') return;
+      if (this.phase === 'race' || this.season) return;
       if (say.style && PICKS.some((p) => p.style === say.style)) s.style = say.style;
-      if (say.color && COLORS.some((c) => c.id === say.color) && !this.seats.some((o) => o !== s && o.color === say.color)) s.color = say.color;
+      if (wearable(say.color) && !this.seats.some((o) => o !== s && o.here && mainOf(o.color) === mainOf(say.color!))) s.color = say.color;
+      const look = lookFrom(say.look), farm = typeof say.farm === 'string' ? say.farm.replace(/\s+/g, ' ').trim().slice(0, FARM) : '';
+      if (look) s.look = look;
+      if (farm) s.farm = farm;
+      if (!say.style) this.greets = s.id;
       this.changed();
     } else if (say.k === 'ride') this.act(s, { type: 'ride', gate: s.gate ?? -1, steer: say.steer === 1 ? 1 : say.steer === -1 ? -1 : 0, reins: !!say.reins });
     else if (say.k === 'whip') this.act(s, { type: 'whip', gate: s.gate ?? -1, ...(typeof say.seen === 'number' ? { seen: say.seen } : {}) });
@@ -286,9 +315,11 @@ export class RaceHost {
   /** Everyone at the table gets a stable, and up to three computer stables join them. */
   startSeason(seed = Math.floor(Math.random() * 2 ** 31)) {
     this.seats = this.seats.filter((s) => s.here && s.token !== 'keyboard');
-    const people = this.seats.map((s) => ({ id: s.id, name: `${s.name} Farm`, owner: s.name, color: s.color, cpu: false }));
-    const free = COLORS.filter((c) => !this.seats.some((s) => s.color === c.id));
-    const rivals = RIVALS.slice(0, Math.min(RIVALS.length, GATES - people.length)).map((name, i) => ({ id: `cpu${i}`, name, owner: 'Computer', color: free[i]!.id, cpu: true }));
+    const people = this.seats.map((s) => ({ id: s.id, name: s.farm, owner: s.name, color: s.color, look: s.look, cpu: false }));
+    // Two stables can't share a name.
+    for (const [i, p] of people.entries()) if (people.slice(0, i).some((o) => o.name.toLowerCase() === p.name.toLowerCase())) p.name = `${p.owner}’s ${p.name}`.slice(0, FARM);
+    const free = this.freeColors();
+    const rivals = RIVALS.slice(0, Math.min(RIVALS.length, GATES - people.length)).map(([name, owner], i) => ({ id: `cpu${i}`, name, owner, color: free[i]!, cpu: true }));
     this.season = newSeason([...people, ...rivals], seed);
     this.arrive();
   }
@@ -298,10 +329,14 @@ export class RaceHost {
   resume() {
     try {
       const { season, seats } = JSON.parse(updated(localStorage.getItem(SAVE)!)) as { season: Season; seats: Seat[] };
-      // Phones already in the lobby say hello again and are matched to their old stables.
-      this.seats = seats.map((s) => ({ ...s, here: false, gate: null, heard: 0 }));
       // Games saved before buildings could grow start from the basic ranch, and their horses start sound.
-      for (const s of season.stables) { s.levels ??= { ...START }; s.built ??= 0; }
+      for (const s of season.stables) {
+        s.levels ??= { ...START };
+        s.built ??= 0;
+        // Owners had no faces then, and the computers no names.
+        if (s.cpu && s.owner === 'Computer') s.owner = RIVALS.find(([name]) => name === s.name)?.[1] ?? 'Dale Whitcomb';
+        s.look ??= ownerLook(s);
+      }
       for (const h of Object.values(season.horses)) Object.assign(h, { ...blank(), ...h });
       season.scratched ??= [];
       // Games saved before anyone worked for them: each stable gets a plain jockey and trainer, as in a new game.
@@ -310,6 +345,10 @@ export class RaceHost {
         firstPeople(season);
         if (['gate', 'race', 'results'].includes(season.now.step)) seatRiders(season);
       }
+      // Phones already in the lobby say hello again and are matched to their old stables.
+      this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? farmOf(s.name), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), here: false, gate: null, heard: 0 }; });
+      season.paid ??= { main: [], minor: [] };
+      if (season.now.step === 'results' && !season.paid.main.length) for (const slot of ['main', 'minor'] as const) season.paid[slot] = paySheet(season, slot);
       this.season = season;
       this.arrive();
       this.link.drop(() => true);
@@ -438,6 +477,9 @@ export class RaceHost {
     this.save();
     this.shown = 0;
     if (step === 'signed') this.clock = setInterval(() => { if (!this.held && this.shown < this.season!.signed.length) { this.shown++; this.changed(); } }, NAME_SECONDS * 1000);
+    this.podium = 'main';
+    this.picked = false;
+    if (step === 'results') this.clock = setInterval(() => { if (!this.held && !this.picked) { this.podium = this.podium === 'main' ? 'minor' : 'main'; this.changed(); } }, PODIUM_SECONDS * 1000);
     if (selling(this.season)) this.auction();
     if (step === 'race') this.runSeasonRace();
     else this.changed();
@@ -445,6 +487,12 @@ export class RaceHost {
   /** The TV's own button. It waits a moment after a step begins, so a late press can't skip one. */
   moveOn() {
     if (Date.now() - this.since > 700) this.manage({ type: 'next' });
+  }
+  /** Puts one race's winner in the Winner's Circle and leaves it there. */
+  crown(slot: Slot) {
+    this.podium = slot;
+    this.picked = true;
+    this.changed();
   }
   hold(on: boolean) {
     this.held = on;
@@ -568,7 +616,7 @@ export class RaceHost {
       return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold, shown: this.shown }), why: this.whys.get(s.id) ?? null };
     const card = this.card();
     if (this.phase === 'lobby' || s.gate === null)
-      return { phase: 'lobby', card, style: s.style, color: s.color, taken: this.seats.filter((o) => o !== s).map((o) => o.color), players: this.seats.filter((o) => o.here).map((o) => ({ name: o.name, color: o.color })) };
+      return { phase: 'lobby', mode: this.mode, card, style: s.style, color: s.color, farm: s.farm, look: s.look, taken: this.seats.filter((o) => o !== s && o.here).map((o) => mainOf(o.color)) };
     if (this.phase === 'result') return { phase: 'result', card, color: s.color, gate: s.gate, rows: this.rows() };
     const ride = rideView(this.now!, s.gate);
     const names = new Map(this.seats.map((x) => [x.id, x.name]));

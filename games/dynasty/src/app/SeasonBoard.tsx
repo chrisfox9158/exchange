@@ -12,7 +12,8 @@ import { ABILITY } from './HorsePage';
 import { Cloth, money, short, Silks } from './pieces';
 import { Clock } from './Lists';
 import { seen } from './seasonView';
-import { Face } from './Staff';
+import { Face } from './Face';
+import { Winners } from './Winners';
 import { gradeOf, signings, talentOf } from './staffView';
 import { riderOf } from '../engine/people';
 
@@ -23,6 +24,7 @@ export function SeasonBoard({ host }: { host: RaceHost }) {
   const st = host.season!, { year, week, step } = st.now;
   const sub = st.over ? 'Final standings' : step === 'ceremony' ? 'Year end' : STEP_NAMES[step];
   if (step === 'ranch' && !st.over) return <RanchBoard host={host} />;
+  if (step === 'results' && !st.over) return <Winners host={host} office={<Office host={host} />} />;
   if (['signing', 'signed', 'auction'].includes(step) && !st.over) return <Winter host={host} />;
   return (
     <div className="board">
@@ -36,7 +38,7 @@ export function SeasonBoard({ host }: { host: RaceHost }) {
           {step === 'gate' && <div className="panel where big"><b className={st.weather}>{weatherName(st.weather)}</b></div>}
           {step === 'gate' && st.scratched.length > 0 && <div className="panel scratch">Scratched: {st.scratched.map((id) => st.tree[id]!.name).join(', ')}</div>}
           <Legend host={host} />
-          {step === 'gate' ? <><Field host={host} slot="main" /><Field host={host} slot="minor" /></> : step === 'results' ? <><Finish host={host} slot="main" /><Finish host={host} slot="minor" /></> : <Bulletin host={host} />}
+          {step === 'gate' ? <><Field host={host} slot="main" /><Field host={host} slot="minor" /></> : <Bulletin host={host} />}
           <Office host={host} />
       </>
     </div>
@@ -123,15 +125,6 @@ function Field({ host, slot }: { host: RaceHost; slot: Slot }) {
     <section className={`panel card8 ${slot}`}>
       <h2>{c.name}<em>{short(c.purse)}</em></h2>
       {st.field[slot].map((id, i) => { const h = st.horses[id]!, s = stableOf(st, h.owner); return <div key={id} className={s && !s.cpu ? 'bd top' : 'bd'}><Cloth gate={i} /><span>{h.life.name}<small>{riderOf(st, st.riders[slot][i]).name}</small></span>{s && <Silks color={s.color} />}<em>{st.odds[slot][i]}</em></div>; })}
-    </section>
-  );
-}
-function Finish({ host, slot }: { host: RaceHost; slot: Slot }) {
-  const st = host.season!, c = host.cards()[slot];
-  return (
-    <section className={`panel card8 ${slot}`}>
-      <h2>{c.name}<em>{short(c.purse)}</em></h2>
-      {st.finish[slot]!.map((id, i) => { const s = stableOf(st, st.horses[id]?.owner ?? null); return <div key={id} className={s && !s.cpu ? 'bd top' : 'bd'}><i>{i + 1}</i><Cloth gate={st.field[slot].indexOf(id)} /><span>{st.tree[id]?.name}</span>{s && <Silks color={s.color} />}</div>; })}
     </section>
   );
 }

@@ -1,5 +1,6 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
-import { cardsOf, type Moment, type RaceCard, type Slot } from '../engine/calendar';
+import type { Avatar } from '../engine/avatar';
+import { cardsOf, ENTRY, type Moment, type RaceCard, type Slot } from '../engine/calendar';
 import { healOf, stallsIn, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
@@ -8,7 +9,7 @@ import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Abi
 import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, habitsOf, likes, overall, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
 import { STYLE_NAMES } from '../engine/names';
-import { barred, horsesOf, JOBS, onBye, stableOf, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type Season } from '../engine/season';
+import { barred, horsesOf, JOBS, onBye, stableOf, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type PayRow, type Season } from '../engine/season';
 import type { Weather } from '../engine/weather';
 import { badHabit, personOf, riderOf, staffOf } from '../engine/people';
 import type { Project } from '../engine/staff';
@@ -131,6 +132,14 @@ export interface Branch {
   sire: string | null;
   dam: string | null;
 }
+export interface WinnerView {
+  name: string;
+  hide: Hide;
+  won: number;
+  owner: { name: string; stable: string; color: string; look: Avatar } | null;
+  rider: { id: string; name: string };
+  trainer: { id: string; name: string } | null;
+}
 export interface SeasonView {
   now: Moment;
   over: boolean;
@@ -156,8 +165,8 @@ export interface SeasonView {
   studs: StudView[];
   sale: { at: number; lots: (Seen & { start: number; sold: string | null })[]; high: { name: string; amount: number; mine: boolean } | null; next: number; steps: number[]; cant: string | null; live: boolean; left: number } | null;
   field: Record<Slot, Runner[]> | null;
-  /** The result of this stable's horses, and the first three of each race. */
-  results: { slot: Slot; top: { name: string; stable: string }[]; mine: { name: string; place: number; why: string | null }[] }[];
+  /** Each race's winner and its people, the next two, and what this stable's own horse did and earned. */
+  results: { slot: Slot; top: { name: string; stable: string }[]; winner: WinnerView | null; mine: (PayRow & { place: number; entry: number; why: string | null })[] }[];
   weather: Weather | null;
   rain: number;
   /** This stable's horses that the track vet pulled out. */
@@ -256,6 +265,14 @@ function studView(st: Season, x: Stud, mares: GameHorse[]): StudView {
   };
 }
 
+/** The people behind a race's winner. */
+function winnerOf(st: Season, slot: Slot): WinnerView | null {
+  const row = st.paid[slot][0], h = row && st.horses[row.horse];
+  if (!row || !h) return null;
+  const s = stableOf(st, row.stable);
+  return { name: row.name, hide: hideOf(h), won: row.won, owner: s ? { name: s.owner, stable: s.name, color: s.color, look: s.look } : null, rider: { id: row.rider.id, name: row.rider.name }, trainer: row.trainer && { id: row.trainer.id, name: row.trainer.name } };
+}
+
 export function seasonView(st: Season, id: string, { left, racing, lot = 0, live = false, shown = 99 }: { left: number | null; racing: boolean; lot?: number; live?: boolean; shown?: number }): SeasonView {
   const s = stableOf(st, id)!, order = standings(st), { step } = st.now;
   const own = horsesOf(st, id);
@@ -290,8 +307,9 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
       return { ...seen(st, h), color: stableOf(st, h.owner)?.color ?? null, mine: h.owner === id, rider: riderOf(st, st.riders[slot][i]).name, odds: st.odds[slot][i] ?? '', cant: price ? cantBuy(st, s, h, price) : 'Not a claiming race' };
     })])) as Record<Slot, Runner[]>),
     results: step !== 'results' ? [] : (['main', 'minor'] as Slot[]).map((slot) => ({
-      slot, top: st.finish[slot]!.slice(0, 3).map((x) => ({ name: st.tree[x]?.name ?? '', stable: stableOf(st, st.horses[x]?.owner ?? null)?.name ?? '' })),
-      mine: Object.entries(st.wants[id] ?? {}).filter(([k, h]) => k === slot && h).map(([, h]) => { const place = st.finish[slot]!.indexOf(h!) + 1; return { name: st.tree[h!]?.name ?? '', place, why: st.horses[h!]?.out ? `Came back with ${st.horses[h!]!.out!.name}` : st.horses[h!] ? reason(st, st.horses[h!]!, slot, place) : null }; }),
+      winner: winnerOf(st, slot),
+      slot, top: st.finish[slot]!.slice(1, 3).map((x) => ({ name: st.tree[x]?.name ?? '', stable: stableOf(st, st.horses[x]?.owner ?? null)?.name ?? '' })),
+      mine: Object.entries(st.wants[id] ?? {}).filter(([k, h]) => k === slot && h).map(([, h]) => { const place = st.finish[slot]!.indexOf(h!) + 1; return { ...st.paid[slot].find((r) => r.horse === h)!, place, entry: cardsOf(st.now.week)[slot].purse * ENTRY, why: st.horses[h!]?.out ? `Came back with ${st.horses[h!]!.out!.name}` : st.horses[h!] ? reason(st, st.horses[h!]!, slot, place) : null }; }),
     })),
     weather: ['gate', 'race', 'results'].includes(step) ? st.weather : null,
     scratched: st.scratched.filter((x) => st.horses[x]?.owner === id).map((x) => st.tree[x]!.name), rain: st.rain, riding: st.riding, racing, left, news: st.news, awards: st.awards,

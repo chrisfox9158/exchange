@@ -98,6 +98,26 @@ export function morning(): THREE.Scene {
   return scene;
 }
 
+/** A strip of people in hats and shirts, seen from the front. */
+export function crowd(x: number, y: number, z: number): THREE.Mesh {
+  const people = canvasTex(256, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 17; i++) {
+      const x = i * 15 + rnd(i) * 4, y = 8 + rnd(i * 3) * 5;
+      g.fillStyle = ['#7a3a34', '#e6dcc4', '#3f5d7a', '#c79a4a', '#5d6b3c', '#8a94a0'][Math.floor(rnd(i * 7) * 6)]!;
+      g.fillRect(x - 5, y + 9, 13, 55);
+      g.fillStyle = ['#e0ae84', '#b97c4f', '#8a5636', '#f1c9a5'][Math.floor(rnd(i * 11) * 4)]!;
+      g.fillRect(x - 1, y, 6, 9);
+      g.fillStyle = ['#2b1d14', '#d9c79a', '#f4f0e4', '#5a3a1e'][Math.floor(rnd(i * 5) * 4)]!;
+      g.fillRect(x - 2, y - 3, 8, 4);
+      if (rnd(i) > 0.5) g.fillRect(x - 5, y, 14, 2);
+    }
+  });
+  const c = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.7), new THREE.MeshLambertMaterial({ map: people, alphaTest: 0.5 }));
+  c.position.set(x, y, z);
+  return c;
+}
+
 /** The sale ring: sand under an open sky, with the bidders in the shade of a striped awning behind it. */
 export function ring(): THREE.Scene {
   const scene = new THREE.Scene();
@@ -127,24 +147,7 @@ export function ring(): THREE.Scene {
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(27, 0.6), cloth);
   skirt.position.set(0, 4.05, -7.55);
   scene.add(roof, skirt);
-  const people = canvasTex(256, 64, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 17; i++) {
-      const x = i * 15 + rnd(i) * 4, y = 8 + rnd(i * 3) * 5;
-      g.fillStyle = ['#7a3a34', '#e6dcc4', '#3f5d7a', '#c79a4a', '#5d6b3c', '#8a94a0'][Math.floor(rnd(i * 7) * 6)]!;
-      g.fillRect(x - 5, y + 9, 13, 55);
-      g.fillStyle = ['#e0ae84', '#b97c4f', '#8a5636', '#f1c9a5'][Math.floor(rnd(i * 11) * 4)]!;
-      g.fillRect(x - 1, y, 6, 9);
-      g.fillStyle = ['#2b1d14', '#d9c79a', '#f4f0e4', '#5a3a1e'][Math.floor(rnd(i * 5) * 4)]!;
-      g.fillRect(x - 2, y - 3, 8, 4);
-      if (rnd(i) > 0.5) g.fillRect(x - 5, y, 14, 2);
-    }
-  });
-  for (let row = 0; row < 3; row++) for (const x of [-8.6, 0, 8.6]) {
-    const c = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.7), new THREE.MeshLambertMaterial({ map: people, alphaTest: 0.5 }));
-    c.position.set(x + row * 0.35, 1.2 + row * 0.5, -8.9 - row * 1.3);
-    scene.add(c);
-  }
+  for (let row = 0; row < 3; row++) for (const x of [-8.6, 0, 8.6]) scene.add(crowd(x + row * 0.35, 1.2 + row * 0.5, -8.9 - row * 1.3));
   // The auctioneer's box
   box(scene, 2.4, 1.5, 1.2, -5.2, 0.75, -7.2, green);
   box(scene, 2.7, 0.12, 1.4, -5.2, 1.55, -7.2, white);

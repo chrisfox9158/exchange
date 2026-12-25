@@ -5,7 +5,9 @@ import { PICKS, STYLE_NAMES } from '../engine/names';
 import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
-import { COLORS, colors } from '../tv/looks';
+import { colors } from '../tv/looks';
+import { faces } from './Face';
+import { Maker, useKept } from './Maker';
 import { fetchRanch } from './Portrait';
 import { SeasonPhone } from './SeasonPhone';
 import { ROOM, type Say, type See } from './host';
@@ -45,16 +47,18 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
     return () => l.close();
   }, [code, name]);
   useAwake();
-  useEffect(fetchRanch, []);
+  useEffect(() => { fetchRanch(); void faces().catch(() => undefined); }, []);
   const say = useCallback((s: Say) => void link.current?.say(s), []);
+  useKept(see, say);
 
   if (refused) return <main className="phone form"><p>{refused}</p><button className="plain" onClick={onLeave}>Back</button></main>;
-  const trouble = status === 'connected' ? null : status === 'no-room' ? `No race with code ${code}. Is the TV on the race screen?` : status === 'lost' ? 'Lost the TV. Reconnecting…' : 'Connecting to the TV…';
+  const trouble = status === 'connected' ? null : status === 'no-room' ? `No race with code ${code}. Is the game open on the TV?` : status === 'lost' ? 'Lost the TV. Reconnecting…' : 'Connecting to the TV…';
   if (!see) return <main className="phone form"><h1>Dynasty</h1><p>{trouble ?? 'Finding your gate…'}</p><button className="plain" onClick={onLeave}>Leave</button></main>;
   return (
     <>
       {trouble && <div className="trouble">{trouble}</div>}
-      {see.phase === 'lobby' && <Paddock see={see} say={say} onLeave={onLeave} />}
+      {see.phase === 'lobby' && see.mode === 'season' && <Maker see={see} say={say} onLeave={onLeave} />}
+      {see.phase === 'lobby' && see.mode === 'race' && <Paddock see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'race' && <Ride see={see} say={say} />}
       {see.phase === 'season' && <SeasonPhone see={see} say={say} />}
       {see.phase === 'result' && <Done see={see} />}
@@ -78,6 +82,8 @@ function useAwake() {
 }
 
 function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>; say: (s: Say) => void; onLeave: () => void }) {
+  const [making, setMaking] = useState(false);
+  if (making) return <Maker see={see} say={say} onLeave={() => setMaking(false)} />;
   const pick = PICKS.find((p) => p.style === see.style)!;
   return (
     <main className="phone paddock">
@@ -93,11 +99,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       <p className="tip">{STYLE_TIPS[pick.style]}</p>
       <p className="tip">{[TEMPER_NAMES[pick.temper], wetName(pick.wet), ...pick.quirks.map((q) => QUIRK_NAMES[q])].join('. ')}. {TEMPER_TIPS[pick.temper]}</p>
       <h2>Your colors</h2>
-      <div className="wear">
-        {COLORS.map((c) => (
-          <button key={c.id} className={c.id === see.color ? 'on' : ''} aria-label={c.name} aria-pressed={c.id === see.color} disabled={see.taken.includes(c.id)} onClick={() => say({ k: 'setup', color: c.id })}><Silks color={c} /></button>
-        ))}
-      </div>
+      <button className="wear" onClick={() => setMaking(true)}><Silks color={see.color} /><b>{see.farm}</b><span>Change</span></button>
       <h2>How to ride</h2>
       <ul className="how">
         <li>Tap <b>Whip</b> the moment you hear the horn, then keep tapping until the line around the green button runs out. Those taps are free. Tapping before the horn costs you.</li>

@@ -10,8 +10,9 @@ import { ABILITY, CLOSE, Feeding, OwnHorse, Scene, State, stateOf, Tiers, Traini
 import { Clock, HorseRow, Market, Money, Name, Other, placeOf, Rivals, type Tell } from './Lists';
 import { money, short, Silks } from './pieces';
 import { Build } from './Build';
-import { Face, Looking, People, PersonPage } from './Staff';
-import { closeUp, livery, lots, mapOf, Portrait } from './Portrait';
+import { Face } from './Face';
+import { Looking, People, PersonPage } from './Staff';
+import { closeUp, lots, mapOf, Portrait, Tinted } from './Portrait';
 import { terms } from './SeasonPhone';
 import type { HorseView, SeasonView, StudView } from './seasonView';
 
@@ -192,7 +193,7 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
           <img src={back} alt="" />
           {lap && <Portrait key={lap.id} hide={lap.hide} shot="lap" rider={color} style={spot(RAIL, 0)} />}
           {near.map((src) => <img key={src} src={src} alt="" />)}
-          <img src={livery('map', color)} alt="" />
+          <Tinted name="livery-map" color={color} />
           {idle.slice(0, GRASS.length).map((h, i) => <Portrait key={h.id} hide={h.hide} shot="mini" foal={h.foal} style={spot(GRASS[i]!, i)} />)}
           {(Object.keys(SIGNS) as Sign[]).filter((s) => (s !== 'vet' || me.levels.vet > 0) && (s !== 'people' || me.levels.bunkhouse > 0)).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
         </div>

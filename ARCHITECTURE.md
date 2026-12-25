@@ -75,7 +75,7 @@ When something moves to `shared/`, it should take its tests with it and leave no
 
 ## Saved data
 
-Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Dynasty uses `dynasty.name`, `dynasty.token.*` and `dynasty.season.v2` (the saved season), plus `dynasty.room` for the length of a browser tab. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
+Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Dynasty uses `dynasty.name`, `dynasty.token.*`, `dynasty.stable` (the colors and owner a phone picked last) and `dynasty.season.v2` (the saved season), plus `dynasty.room` for the length of a browser tab. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
 
 ## Deploying
 
