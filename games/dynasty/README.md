@@ -26,6 +26,17 @@ The TV calls *Final stretch* about three seconds before the first rider's whip b
 
 Every rider's horse carries an arrow in their stable's main color. Names stay on the running order.
 
+### How hard is it?
+
+Computer riders use one to three of their six whips and get a clean break one time in five. Against them, with an even horse, simulated riders finish like this:
+
+| Ride | Average finish | Wins | Top three |
+| --- | --- | --- | --- |
+| Buttons left alone | 4th to 5th | 7% | 40% |
+| Casual: some clean breaks, 40% of whips in the gold | 3rd | 28% | 63% |
+| Decent: half clean breaks, 65% in the gold | 3rd or better | 37% | 71% |
+| Near perfect | 2nd | 55% | 90% |
+
 ## Tracks
 
 Races run in real time at real speeds. The shapes follow published measurements of American tracks, so the turns come where they should: the straights are given, and the turn radius is whatever closes the lap. A race whose start would fall on a turn begins on a chute.
