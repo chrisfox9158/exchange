@@ -1,10 +1,42 @@
-// A plain computer stable. It uses the same actions as a player and looks only at its own horses.
+// A plain computer stable. It uses the same actions as a player, and judges other people's horses only
+// by what a player could see: the tier, age, record and price.
 import { cardsOf, type Slot } from '../engine/calendar';
+import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
 import { ABILITIES } from '../engine/horse';
-import { abilitiesNow, tired } from '../engine/life';
-import { barred, horsesOf, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
+import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
+import { appraise, cantBid, nextBid } from '../engine/market';
+import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
 const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition);
+/** Every stable sees a horse a little differently, and sticks to its opinion: 0 to 1. */
+function opinion(id: string, h: GameHorse): number {
+  let x = 7;
+  for (const c of `${id} ${h.id} ${h.marks}`) x = (x * 31 + c.charCodeAt(0)) % 100_003;
+  return ((x * 7919) % 1009) / 1009;
+}
+/** What it would pay for a horse, before looking in the bank. */
+const fancy = (st: Season, id: string, h: GameHorse) => appraise(st, h) * (0.7 + opinion(id, h) * 0.65);
+/** Money it keeps back for upkeep. */
+const RESERVE = 45_000;
+
+/** The bid this stable would make on the horse in the ring, or null. */
+export function bidFor(st: Season, id: string): number | null {
+  const s = stableOf(st, id)!, lot = st.sale.lots[st.sale.at];
+  if (!lot) return null;
+  const amount = nextBid(st), h = st.horses[lot.horse]!;
+  if (cantBid(st, s, amount)) return null;
+  // A classic horse is worth stretching for when it has none.
+  const need = h.life.age === 3 && !horsesOf(st, id, 'racing').some((x) => x.life.age === 3) ? 1.25 : 1;
+  return amount <= Math.min(fancy(st, id, h) * need, s.cash - RESERVE) ? amount : null;
+}
+
+/** Answers to offers it has been made. It lets a horse go for a good price. */
+export function answers(st: Season, id: string): SeasonAction[] {
+  return st.offers.flatMap((o) => {
+    const h = st.horses[o.horse];
+    return h?.owner === id ? [{ type: 'answer', stable: id, horse: h.id, from: o.from, yes: o.amount >= appraise(st, h) * (1.1 + opinion(id, h) * 0.5) } as SeasonAction] : [];
+  });
+}
 
 /** Everything this stable wants to do in the current step, ending with Ready. */
 export function manage(st: Season, id: string): SeasonAction[] {
@@ -12,26 +44,47 @@ export function manage(st: Season, id: string): SeasonAction[] {
   const { step, week } = st.now;
   const racing = horsesOf(st, id, 'racing');
   const out: SeasonAction[] = [];
-  if (step === 'auction') {
-    // Old horses go, and the barn is kept at three or four with something for the classics.
-    const kept = racing.filter((h) => h.life.age < 8);
-    for (const h of racing) if (h.life.age >= 8) out.push({ type: 'retire', stable: id, horse: h.id, to: 'away' });
-    let free = s.stalls.racing - kept.length, cash = s.cash;
-    const buy = (age: 2 | 3) => {
-      if (free <= 0 || cash < PLAIN_PRICE * 2) return;
-      out.push({ type: 'buyPlain', stable: id, age });
-      free--;
-      cash -= PLAIN_PRICE;
-    };
-    if (!kept.some((h) => h.life.age === 3)) buy(3);
-    if (!kept.some((h) => h.life.age === 2)) buy(2);
+  let cash = s.cash;
+  if (step === 'auction' && st.sale.at < 0) {
+    // Old horses make way: the best to the breeding barn, the rest to the sale barn. A stable with
+    // money keeps a stall open for the ring.
+    let beds = freeStalls(st, s, 'breeding');
+    const best = horsesOf(st, id).filter((h) => h.place !== 'breeding' && h.life.age > 1).sort((x, y) => appraise(st, y) - appraise(st, x));
+    let kept = 0;
+    for (const h of best) {
+      const old = h.life.age >= 7 || (h.life.age >= 5 && h.life.sex === 'colt' && h.record.grand >= 2) || (h.life.age >= 5 && h.life.sex === 'filly' && beds > 0);
+      if (!old && kept < (cash > 150_000 ? 2 : 3)) { kept++; continue; }
+      if (h.life.age >= 3 && h.life.sex !== 'gelding' && beds > 0 && (h.life.sex === 'filly' || h.record.grand)) { out.push({ type: 'retire', stable: id, horse: h.id }); beds--; }
+      else out.push({ type: 'sell', stable: id, horse: h.id });
+    }
+    for (const h of horsesOf(st, id, 'breeding')) if (h.life.age > 12) out.push({ type: 'sell', stable: id, horse: h.id });
   }
+  const shopping = step === 'ranch' || (step === 'auction' && st.sale.at >= st.sale.lots.length);
+  if (shopping) {
+    let free = freeStalls(st, s);
+    const bargains = Object.values(st.horses).filter((h) => h.asking !== null && h.owner !== id && h.place === 'racing' && h.life.age <= 4 && h.asking < fancy(st, id, h)).sort((a, b) => appraise(st, b) - appraise(st, a));
+    for (const h of bargains) if (free > 0 && cash - h.asking! > RESERVE) { out.push({ type: 'buy', stable: id, target: h.id }); free--; cash -= h.asking!; }
+    const ready = racing.filter((h) => !inFoal(st, h));
+    const plain = (age: 2 | 3) => { if (free > 0 && cash > PLAIN_PRICE * 2) { out.push({ type: 'buyPlain', stable: id, age }); free--; cash -= PLAIN_PRICE; } };
+    if (week <= 3 && !ready.some((h) => h.life.age === 3)) plain(3);
+    if (ready.length < 2) plain(3);
+    if (!racing.length && cash <= PLAIN_PRICE * 2) out.push({ type: 'buyPlain', stable: id, age: 3 });
+  }
+  // In the red, it lets the least useful horse go.
+  if (step === 'ranch' && cash < 20_000 && racing.length > 2) out.push({ type: 'sell', stable: id, horse: [...racing].filter((h) => !st.matings.some((m) => m.mare === h.id)).sort((a, b) => worth(a) - worth(b))[0]?.id ?? '' });
   if (step === 'ranch') {
+    if (week <= BREEDING_WEEKS) for (const mare of horsesOf(st, id)) {
+      if (cantBreed(st, mare) || (mare.place === 'racing' && (mare.life.age < 5 || racing.length < 3))) continue;
+      const choice = studs(st, id).filter((x) => x.fee <= Math.max(6_000, cash * 0.1) && kinship(st, mare.id, x.id) !== 'close').sort((a, b) => (b.owner === id ? 20_000 : b.fee) - (a.owner === id ? 20_000 : a.fee))[0];
+      if (choice && cash - choice.fee > 10_000) { out.push({ type: 'breed', stable: id, horse: mare.id, stud: choice.id }); cash -= choice.fee; }
+    }
     const mean = racing.reduce((n, h) => n + h.life.condition, 0) / Math.max(1, racing.length);
     if (s.bye === null && week >= 2 && week < 6 && mean < 62) out.push({ type: 'bye', stable: id, on: true });
     else for (const h of racing) {
       const least = ABILITIES.reduce((a, b) => (h.life.trained[b] < h.life.trained[a] ? b : a));
       out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90 } });
+      // It pays for better feed only when there is money about.
+      out.push({ type: 'feed', stable: id, horse: h.id, feed: cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats' });
     }
   }
   if (step === 'prep') {
@@ -39,10 +92,17 @@ export function manage(st: Season, id: string): SeasonAction[] {
     for (const slot of (['main', 'minor'] as Slot[])) {
       if (slot === 'minor' && s.bye === week) break;
       const best = left.filter((h) => !barred(st, h, slot)).sort((a, b) => worth(b) - worth(a))[0];
-      if (!best || (slot === 'minor' && cardsOf(week).minor.claiming && worth(best) > 78)) continue; // don't risk a good one in a claimer
+      // Short of money, it enters only where it has a chance.
+      if (best && cash < 30_000 && slot === 'main' && cardsOf(week).main.prize === 'grand' && !['S', 'A', 'B'].includes(tierOf(overall(best.life), best.life.age))) continue;
+      if (!best || (slot === 'minor' && (cardsOf(week).minor.claiming ?? Infinity) < appraise(st, best))) continue; // don't risk a good one in a claimer
       out.push({ type: 'enter', stable: id, slot, horse: best.id });
       left = left.filter((h) => h !== best);
     }
+  }
+  if (step === 'gate') {
+    const price = cardsOf(week).minor.claiming;
+    const steal = price && freeStalls(st, s) > 0 && cash > price + RESERVE && st.field.minor.map((x) => st.horses[x]!).filter((h) => h.owner !== id && fancy(st, id, h) > price * 1.5 && tierOf(overall(h.life), h.life.age) !== 'F').sort((a, b) => fancy(st, id, b) - fancy(st, id, a))[0];
+    if (steal) out.push({ type: 'claim', stable: id, target: steal.id });
   }
   out.push({ type: 'ready', stable: id, on: true });
   return out;
