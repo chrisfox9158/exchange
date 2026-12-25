@@ -85,12 +85,14 @@ export class RaceSound {
   private hooves = (ctx: AudioContext, on: Going) => this.get(ctx, on, () => hoof(on), true);
   private whip = (ctx: AudioContext) => this.get(ctx, 'whip', () => { const [l, r] = whip(); return [l.map((v, i) => (v + r[i]!) / 2)]; }, true)[0]!;
 
-  /** The start, `after` seconds from now. The speakers' own delay is taken off, so the horn and the gate agree. */
+  /** Seconds the speakers take to be heard. Taken off every sound that has to match the picture. */
+  private lag = (ctx: AudioContext) => Math.min(0.2, ctx.outputLatency || ctx.baseLatency || 0);
+
+  /** The start, `after` seconds from now. */
   start(after: number) {
     const ctx = this.open();
     if (!ctx) return;
-    const lag = Math.min(0.2, ctx.outputLatency || ctx.baseLatency || 0);
-    this.play(ctx, this.horn(ctx), this.clear!, LEVEL.start, after - lag);
+    this.play(ctx, this.horn(ctx), this.clear!, LEVEL.start, after - this.lag(ctx));
   }
 
   /** The weather has no one place it comes from. Call every frame: it starts, changes and stops itself. */
@@ -138,12 +140,12 @@ export class RaceSound {
     if (!ctx || !v || !soundSettings().on) return;
     const set = this.hooves(ctx, on);
     this.next = (this.next + 5) % set.length;
-    this.play(ctx, set[this.next]!, v.dull, LEVEL.hoof * force * (0.85 + Math.random() * 0.3), after, 0.94 + Math.random() * 0.12);
+    this.play(ctx, set[this.next]!, v.dull, LEVEL.hoof * force * (0.85 + Math.random() * 0.3), after - this.lag(ctx), 0.94 + Math.random() * 0.12);
   }
   /** One horse's whip, with its snap `after` seconds from now. */
   strike(horse: number, after: number) {
     const ctx = this.ctx, v = this.voices[horse];
     if (!ctx || !v || !soundSettings().on) return;
-    this.play(ctx, this.whip(ctx), v.dull, LEVEL.whip, after - SNAP);
+    this.play(ctx, this.whip(ctx), v.dull, LEVEL.whip, after - SNAP - this.lag(ctx));
   }
 }
