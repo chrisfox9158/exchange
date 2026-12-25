@@ -77,6 +77,8 @@ export interface Show {
   lastAction?: number;
   /** Sounds for the TV, each timed to the animation it belongs to. */
   sounds?: { id: number; cue: Cue; at: number }[];
+  /** The last sound's number. Never reused, even once old sounds drop off the list, so the TV never mistakes a new one for one it already played. */
+  soundSeq?: number;
 }
 
 export interface HostSnapshot {
@@ -270,8 +272,8 @@ export class Host {
     let t = Math.max(now, show.paceUntil);
     // Sounds, timed to what they go with; old ones drop off.
     const sounds = (show.sounds ?? []).filter((x) => x.at > now - 10000);
-    let nextSound = (show.sounds?.at(-1)?.id ?? 0) + 1;
-    const sound = (cue: Cue, at: number) => sounds.push({ id: nextSound++, cue, at });
+    let seq = show.soundSeq ?? show.sounds?.at(-1)?.id ?? 0;
+    const sound = (cue: Cue, at: number) => sounds.push({ id: ++seq, cue, at });
     let landed = t;
     const queue = (s: Spotlight) => {
       // A new pop-up cuts the one before it short.
@@ -334,6 +336,7 @@ export class Host {
       }
     }
     show.sounds = sounds.slice(-12);
+    show.soundSeq = seq;
     show.paceUntil = Math.max(show.paceUntil, t);
     return show;
   }

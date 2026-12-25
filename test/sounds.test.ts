@@ -12,4 +12,31 @@ describe('TV sounds', () => {
     expect(dice.at + DICE_LAND_MS).toBe(show.dice!.at + TIMING.diceMs);
     host.dispose();
   });
+
+  it('never reuses a sound number, even after a quiet stretch clears the list', () => {
+    const host = Host.start([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 5);
+    const ids: number[] = [];
+    const realNow = Date.now;
+    let clock = realNow();
+    Date.now = () => clock;
+    try {
+      for (let turn = 0; turn < 6; turn++) {
+        const s = host.current.state;
+        const who = s.turnOrder[s.current]!;
+        if (s.phase.kind !== 'roll') host.dispatch({ type: 'skipTurn' }, 'host');
+        const p = host.current.state.turnOrder[host.current.state.current]!;
+        host.dispatch({ type: 'roll', player: p }, p);
+        ids.push(...(host.current.show.sounds ?? []).filter((x) => x.cue === 'dice').map((x) => x.id));
+        clock += 60000; // long enough for every old sound to drop off
+        host.dispatch({ type: 'skipTurn' }, 'host');
+        void who;
+      }
+    } finally {
+      Date.now = realNow;
+      host.dispose();
+    }
+    const dice = [...new Set(ids)];
+    expect(dice.length).toBeGreaterThanOrEqual(6);
+    expect(dice).toEqual([...dice].sort((x, y) => x - y));
+  });
 });
