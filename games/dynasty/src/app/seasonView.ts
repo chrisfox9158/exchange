@@ -46,7 +46,7 @@ const about = (h: GameHorse) => `${h.life.age}-year-old ${COATS[coatOf(h.life.ge
 const record = (h: GameHorse) => (h.record.starts ? `${h.record.starts} ${h.record.starts === 1 ? 'start' : 'starts'}, ${h.record.wins} ${h.record.wins === 1 ? 'win' : 'wins'}` : 'Unraced');
 /** Quarter-mile steps read the way racing people say them. */
 const span = ([a, b]: [number, number]) => {
-  const say = (m: number) => (m < 0.99 ? `${Math.round(m * 8)} furlongs` : ['1 mile', '1 1/8 miles', '1 1/4 miles', '1 3/8 miles', '1 1/2 miles'][Math.min(4, Math.round((m - 1) * 8))]!);
+  const say = (m: number) => (m < 0.9375 ? `${Math.round(m * 8)} furlongs` : ['1 mile', '1 1/8 miles', '1 1/4 miles', '1 3/8 miles', '1 1/2 miles'][Math.min(4, Math.round((m - 1) * 8))]!);
   return `${say(a)} to ${say(b)}`;
 };
 
