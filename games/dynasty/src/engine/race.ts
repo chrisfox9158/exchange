@@ -142,7 +142,7 @@ const PLAN: Record<Style, { early: number; middle: number }> = {
   front: { early: 1.02, middle: 1.002 },
   stalker: { early: 1.01, middle: 1.0 },
   midpack: { early: 1.0, middle: 0.996 },
-  closer: { early: 0.984, middle: 0.99 },
+  closer: { early: 0.99, middle: 0.995 },
 };
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -162,7 +162,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
   const base = layout.distance / (parTime(layout.distance) - 1.1); // 1.1 s goes on getting up to speed
   const runners = field.map((h, i): Runner => {
     const fit = (1 - long * 0.6) * (h.speed - 75) + (0.15 + long * 0.6) * (h.stamina - 75);
-    const even = base * (1 + fit * 0.00083 + (h.jockey - 75) * 0.0002 + (h.strength - 75) * 0.0002 + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
+    const even = base * (1 + fit * 0.00088 + (h.jockey - 75) * 0.0002 + (h.strength - 75) * 0.0002 + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
     return {
       ...h,
       s: 0,

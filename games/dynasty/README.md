@@ -34,11 +34,13 @@ Three steps, kept apart on purpose:
 2. **The race** (`race.ts`) starts from the same numbers and adds luck: how each horse feels that day, how it breaks and what traffic it meets. This is the race on the TV.
 3. **Riding** replaces the computer rider with you. It is tuned to change the result as little as possible.
 
-The luck is set to match real betting favorites, who win about 38% of races. Over 1,200 simulated races:
+The luck is set to match real betting favorites, who win about 38% of races. Over 1,500 simulated races:
 
 | Predicted | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Wins | 38% | 22% | 15% | 9% | 6% | 6% | 3% | 1% |
+| Wins | 39% | 22% | 14% | 9% | 7% | 4% | 3% | 2% |
+
+Each style wins 20 to 29% of races, where 25% would be even.
 
 ### What is a ride worth?
 
@@ -46,11 +48,11 @@ The horses you can pick are a cut above the field and usually start as the first
 
 | Ride | Average finish | Wins | Top three | Against a computer rider |
 | --- | --- | --- | --- | --- |
-| Computer rider | 3.2 | 22% | 65% | |
-| Buttons left alone | 4.0 | 13% | 46% | 1.2 lengths worse |
-| Casual: some clean breaks, loose timing | 3.3 | 24% | 61% | about even |
-| Decent: half clean breaks, mostly Great or better | 3.1 | 24% | 67% | about even |
-| Sharp: always a clean break, mostly Excellent | 2.1 | 44% | 87% | 2.2 lengths better |
+| Computer rider | 3.1 | 26% | 64% | |
+| Buttons left alone | 3.9 | 15% | 47% | 1.2 lengths worse |
+| Casual: some clean breaks, loose timing | 3.1 | 28% | 62% | about even |
+| Decent: half clean breaks, mostly Great or better | 2.9 | 28% | 65% | about even |
+| Sharp: always a clean break, mostly Excellent | 2.0 | 48% | 89% | 2.3 lengths better |
 
 ## Tracks
 
