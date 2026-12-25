@@ -16,6 +16,8 @@ const ranch = (change: Partial<GameHorse> = {}, vet = 0, seed = 11) => {
   st = structuredClone(st);
   const s = stableOf(st, 's0')!, h = horsesOf(st, 's0').find((x) => x.life.age === 4)!;
   s.levels = { ...START, vet };
+  // Its blood is ordinary, so every medicine does what it says.
+  h.life.genes = { ...h.life.genes, takes: ['breath', 'breath'], dull: [null, null], allergy: [null, null] };
   Object.assign(h, change);
   return { st, id: h.id };
 };

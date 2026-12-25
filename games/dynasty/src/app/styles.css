@@ -931,7 +931,8 @@ button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
 .payout .tests { padding: 7px 18px 9px; border-top: 2px solid var(--edge); font-size: 23px; line-height: 1.1; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The map keeps room for what matters most. */
 .knocks > :nth-child(n + 4) { display: none; }
-@media (max-height: 700px) { .knocks > :nth-child(n + 3) { display: none; } }
+/* A short phone has room for one at a time above the racing barn. The next shows once it is dealt with. */
+@media (max-height: 700px) { .knocks > :nth-child(n + 2) { display: none; } }
 
 /* Scouting ------------------------------------------------------------------- */
 .yard .tiers.known b { color: var(--leaf); font-variant-numeric: tabular-nums; }
@@ -1035,3 +1036,12 @@ button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
 .sums2 { display: grid; grid-template-columns: repeat(4, 1fr); margin: 14px 0 6px; }
 .sums2 p { font-size: 13.5px; color: var(--dim); }
 .sums2 b { display: block; font-size: 22px; color: var(--ink); }
+
+/* Tack and treatments */
+.choices.tiles { grid-template-columns: 1fr 1fr; }
+.choices.tiles button { padding: 8px 12px; }
+.choices.tiles em { align-self: start; font-size: 14px; }
+.choices.slim { gap: 6px; }
+.choices.slim button { min-height: 50px; padding-block: 6px; }
+.card.shoes { padding-block: 0; }
+.card.shoes .pickh { border: 0; }

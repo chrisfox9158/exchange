@@ -12,10 +12,10 @@ const LAYERS: Building[] = ['track', 'racing', 'breeding', 'vet', 'bunkhouse', '
 
 /** `mini` is a horse on the map, `lap` is one on its track, and `gallop` is one at work under a rider in the stable's colours. */
 export type Shot = 'head' | 'body' | 'mini' | 'lap' | 'gallop';
-export function Portrait({ hide, shot = 'head', foal, rider, style }: { hide: Hide; shot?: Shot; foal?: boolean; rider?: string; style?: CSSProperties }) {
+export function Portrait({ hide, shot = 'head', foal, rider, wears, style }: { hide: Hide; shot?: Shot; foal?: boolean; rider?: string; /** The stable's colors, to show its tack in. */ wears?: string; style?: CSSProperties }) {
   const { blaze, socks } = markings(hide.marks);
   const layers = [`${shot}-${hide.coat}`, ...(blaze && (shot === 'head' || shot === 'body') ? [`${shot}-blaze`] : []), ...(shot === 'body' ? socks.map((l) => `body-${l}`) : [])];
-  return <span className={`portrait ${shot}${foal ? ' foal' : ''}`} style={style} aria-hidden="true">{layers.map((l) => <img key={l} src={at(l)} alt="" />)}{rider && <Tinted name={`${shot === 'lap' ? 'lapper' : 'rider'}-${colors(rider).pattern}`} color={rider} />}</span>;
+  return <span className={`portrait ${shot}${foal ? ' foal' : ''}`} style={style} aria-hidden="true">{layers.map((l) => <img key={l} src={at(l)} alt="" />)}{rider && <Tinted name={`${shot === 'lap' ? 'lapper' : 'rider'}-${colors(rider).pattern}`} color={rider} />}{wears && hide.gear && shot === 'body' && <Tinted name={`gear-${hide.gear}`} color={wears} />}</span>;
 }
 export type Place = 'red' | 'white' | 'track' | 'gate' | 'ring';
 export const backdrop = (p: Place) => at(`bg-${p}`);

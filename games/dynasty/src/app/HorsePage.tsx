@@ -3,8 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { PAIRS_AT } from '../engine/buildings';
 import { ABILITIES, type Ability } from '../engine/horse';
-import { CARE, CARES, CHECK, LEGS } from '../engine/health';
-import { FEED, FEEDS } from '../engine/life';
+import { BLOODS, CARE, CARES, CHECK, LEGS, type Care } from '../engine/health';
+import { FAMILIES, FEED, FEEDS, type Answer } from '../engine/life';
+import { PIECE_COST, PIECES, TACK, type Piece } from '../engine/tack';
 import { JOB_NAMES, JOBS, type JobName } from '../engine/season';
 import { backdrop, useTint, Portrait, type Place } from './Portrait';
 import { money, short } from './pieces';
@@ -14,7 +15,7 @@ import type { Branch, HorseView, SeasonView, Seen } from './seasonView';
 
 export const ABILITY: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', agility: 'Agility', grit: 'Grit' };
 type Tell = (a: Ask) => void;
-export type Page = 'stats' | 'train' | 'feed' | 'vet' | 'family' | 'more';
+export type Page = 'stats' | 'train' | 'feed' | 'tack' | 'vet' | 'family' | 'more';
 
 const ICONS: Record<JobName, string> = {
   speed: 'M13 2 5 13h6l-2 9 9-12h-6z',
@@ -49,10 +50,10 @@ export function OwnHorse({ h, view, tell, onBack, onBreed, first = 'stats' }: { 
   const [page, setPage] = useState<Page>(first);
   const ranch = view.now.step === 'ranch';
   const works = h.place === 'racing';
-  const tabs: [Page, string][] = [['stats', 'Stats'], ...(works ? [['train', 'Training'], ['feed', 'Feed'], ['vet', 'Vet']] as [Page, string][] : []), ['family', 'Family'], ['more', 'Options']];
+  const tabs: [Page, string][] = [['stats', 'Stats'], ...(works ? [['train', 'Training'], ['feed', 'Feed'], ['tack', 'Tack'], ['vet', 'Vet']] as [Page, string][] : []), ['family', 'Family'], ['more', 'Options']];
   return (
     <>
-      <Scene place={h.place === 'breeding' ? 'white' : 'red'} onBack={onBack}><Portrait hide={h.hide} shot="body" foal={h.foal} /></Scene>
+      <Scene place={h.place === 'breeding' ? 'white' : 'red'} onBack={onBack}><Portrait hide={h.hide} shot="body" foal={h.foal} wears={view.table.find((s) => s.id === view.me.id)?.color} /></Scene>
       <div className="pane">
         <h1>{h.name}{!h.foal && <State h={h} />}</h1>
         <p className="sub">{h.about}. {h.foal ? `By ${h.sire}` : h.style}</p>
@@ -60,6 +61,7 @@ export function OwnHorse({ h, view, tell, onBack, onBreed, first = 'stats' }: { 
         {page === 'stats' && <Stats h={h} />}
         {page === 'train' && <Training h={h} view={view} tell={tell} />}
         {page === 'feed' && <Feeding h={h} tell={tell} ranch={ranch} />}
+        {page === 'tack' && <Harness h={h} view={view} tell={tell} />}
         {page === 'vet' && <Vet h={h} view={view} tell={tell} />}
         {page === 'family' && <Family h={h} view={view} tell={tell} onBreed={onBreed} />}
         {page === 'more' && <Options h={h} view={view} tell={tell} />}
@@ -132,36 +134,70 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
   );
 }
 
+const TASTES = { loves: 'Its favorite. Extra condition', fine: '', dislikes: 'Dislikes it. Loses condition', sick: 'Makes it ill. Never feed it this' };
 export function Feeding({ h, tell, ranch }: { h: HorseView; tell: Tell; ranch: boolean }) {
   return (
     <>
-      <div className="choices tall">
+      <div className="choices tall slim">
         {FEEDS.map((f) => (
           <button key={f} aria-pressed={h.feed === f} disabled={!ranch} onClick={() => tell({ type: 'feed', horse: h.id, feed: f })}>
-            <b>{FEED[f].name}<small>{h.favorite === f ? <span className="gold">Its favorite. Extra condition</span> : FEED[f].does}</small></b>
+            <b>{FEED[f].name}<small>{h.tastes[f] && h.tastes[f] !== 'fine' ? <span className={h.tastes[f] === 'loves' ? 'gold' : 'Tired'}>{TASTES[h.tastes[f]!]}</span> : FEED[f].does}</small></b>
             <em>{FEED[f].cost ? short(FEED[f].cost) : 'Free'}<small className={h.feeds[f].shape}>{h.feeds[f].shape}</small></em>
           </button>
         ))}
       </div>
-      <p className="fine">{h.favorite ? 'You know what it likes best.' : `Every horse has one favorite, which helps its condition more. You learn it by feeding it for a week. Tried so far: ${h.tried.map((f) => FEED[f].name.toLowerCase()).join(', ')}.`}</p>
+      <p className="fine">{h.fed && <b>{h.fed} </b>}{h.favorite && h.tried.length === FEEDS.length ? 'You know its stomach inside out.' : `Every horse has a favorite, and most have one they dislike. A few can’t handle a feed at all. A week on it tells you. Not tried yet: ${FEEDS.filter((f) => !h.tried.includes(f)).map((f) => FEED[f].name.toLowerCase()).join(', ')}.`}</p>
     </>
   );
 }
 
+/** What it wears to race. Tap a piece to see who it is for before paying for it. */
+function Harness({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell }) {
+  const [at, setAt] = useState<Piece | null>(h.tack), open = view.now.step === 'ranch' || view.now.step === 'prep';
+  const word = (p: Piece): [string, string] => {
+    const { raced, fit, guess } = h.fits[p];
+    if (fit !== null) return fit > 0 ? ['Suits it', 'Peak'] : fit < 0 ? ['Upsets it', 'Tired'] : ['No difference', 'dim'];
+    return raced || guess === null ? ['Not tried', 'dim'] : guess > 0 ? ['Should suit it', 'Fresh'] : guess < 0 ? ['May upset it', 'Tired'] : ['Not tried', 'dim'];
+  };
+  const t = at && TACK[at], own = at && h.kit.includes(at);
+  return (
+    <>
+      <div className="choices slim tiles">
+        <button aria-pressed={at === null} onClick={() => { setAt(null); if (open && h.tack) tell({ type: 'tack', horse: h.id, piece: null }); }}><b>Plain bridle<small>{h.tack ? 'Take it all off' : 'Nothing extra'}</small></b><em>{h.tack ? '' : 'On'}</em></button>
+        {PIECES.map((p) => <button key={p} aria-pressed={at === p} onClick={() => setAt(p)}><b>{TACK[p].name}<small className={word(p)[1]}>{word(p)[0]}</small></b><em>{h.tack === p ? 'On' : h.kit.includes(p) ? 'Yours' : short(PIECE_COST)}</em></button>)}
+      </div>
+      {t && at ? (
+        <div className="box">
+          <p>{t.does}.</p>
+          <Rows rows={[['Helps', t.good], ['Bothers', t.bad], ['Works on', `${ABILITY[t.on[0]]}, ${ABILITY[t.on[1]]}`]]} />
+          {h.tack !== at && <button className="main" disabled={!open || (!own && view.me.cash < PIECE_COST)} onClick={() => tell({ type: 'tack', horse: h.id, piece: at })}>{!open ? 'Tack is declared with the entries' : own ? 'Put it on' : `Buy it for ${money(PIECE_COST)}`}</button>}
+          {h.tack === at && !h.fits[at].raced && <p className="fine">Its first race in it is a trial, at half the effect. Then you’ll know for sure.</p>}
+        </div>
+      ) : <p className="fine">A piece that suits a horse adds a point to two abilities, or hides a bad habit. The wrong one does the opposite. Its temper and habits tell you which.</p>}
+    </>
+  );
+}
+
+const ANSWERS: Record<Answer, string> = { best: 'It answers best to this', fine: '', weak: 'Hardly works on this horse', allergic: 'It is allergic to this' };
+const TONE: Record<Answer, string> = { best: 'Peak', fine: '', weak: 'Tired', allergic: 'Exhausted' };
 /** What the vet sees, and what can be done about it this week. */
 function Vet({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell }) {
   const { me, now } = view, half = view.costs.vet;
   if (h.out?.startsWith('Suspended')) return <><Rows rows={[['Drug test', 'Failed'], ['Ban', h.out]]} /><p className="fine">It can’t race or train until the ban is over.</p></>;
   if (h.out) return <><Rows rows={[['Injury', h.hurt![0]!.toUpperCase() + h.hurt!.slice(1)], ['Back', h.out]]} /><p className="fine">{h.out === 'Racing days are over' ? h.sex === 'gelding' ? 'You can sell it under Options, to a quiet home.' : 'It can still have foals. Retire it to your breeding barn under Options.' : 'It rests until it heals. Only time helps now.'}</p></>;
-  const ranch = now.step === 'ranch', known = h.legs !== null, done = !!h.care;
+  const ranch = now.step === 'ranch', known = h.legs !== null, done = !!h.care, tested = FAMILIES.every((f) => h.meds[f]);
+  const care = (c: Care) => {
+    const { name, does, cost, family } = CARE[c], how = family ? h.meds[family] : undefined, n = h.doses[c] ?? 0, legs = c === 'ice' || c === 'inject' || c === 'bute';
+    const says = how && how !== 'fine' ? ANSWERS[how] : !legs && n > 0 ? `${does}. Weaker each time in a year` : does;
+    return <button key={c} aria-pressed={h.care === c} disabled={!ranch || done || how === 'allergic' || me.cash < cost * half || (legs && h.legs === 0)} onClick={() => tell({ type: 'vet', horse: h.id, care: c })}><b>{name}<small className={how && TONE[how]}>{c === 'inject' && how === 'best' ? 'Works best. Sound, and it can still race' : says}</small></b><em>{h.care === c ? 'Done' : money(cost * half)}</em></button>;
+  };
   return (
     <>
       <Rows rows={[['Legs', known ? LEGS[h.legs!] : 'Nothing shows', known && h.legs ? (h.legs === 2 ? 'Tired' : 'Fair') : undefined], ['Condition', h.points === null ? h.shape : `${h.shape}, ${h.points}`, h.shape], ...(h.dope ? [['On the quiet', h.dope] as [string, string]] : [])]} />
       {!known && <button className="act" disabled={!ranch || me.cash < CHECK * half} onClick={() => tell({ type: 'vet', horse: h.id, care: 'check' })}><b>Have the vet look<small>Finds soreness before it shows</small></b><em>{money(CHECK * half)}</em></button>}
-      <div className="choices">
-        {CARES.map((c) => <button key={c} aria-pressed={h.care === c} disabled={!ranch || done || me.cash < CARE[c].cost * half || (h.legs === 0)} onClick={() => tell({ type: 'vet', horse: h.id, care: c })}><b>{CARE[c].name}<small>{CARE[c].does}</small></b><em>{h.care === c ? 'Done' : money(CARE[c].cost * half)}</em></button>)}
-      </div>
-      <p className="fine">{done && !(h.legs && h.care === 'bute') ? h.legs ? 'Treated for this week. Rest helps too.' : 'Treated, and sound again.' : h.legs === 2 && h.care !== 'bute' ? 'Racing it like this risks a bad injury, and the track vet may not let it run.' : h.legs === 0 ? 'Its legs are fine, so it needs nothing.' : 'One treatment a week. A week of rest also takes soreness down a step, for free.'}</p>
+      <div className="choices slim">{CARES.map(care)}</div>
+      <p className="fine">{done ? 'Treated for this week.' : tested && h.legs !== 2 ? `Its blood is tested. ${FAMILIES.some((f) => h.meds[f] === 'allergic') ? 'It is allergic to anything marked' : 'It has no allergies'}. One treatment a week.` : h.legs === 2 ? 'Racing it like this risks a bad injury, and the track vet may not let it run.' : 'One treatment a week. A week of rest also takes soreness down a step, for free.'}</p>
+      {!tested && <button className="act" disabled={!ranch || me.cash < BLOODS * half} onClick={() => tell({ type: 'vet', horse: h.id, care: 'blood' })}><b>Test its blood<small>Allergies, and which medicines suit it, for good</small></b><em>{money(BLOODS * half)}</em></button>}
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve all seven buildings. Horses get sore and hurt, and a vet can help. A sponsor pays you each year, and a man named Ray Poole sells things you shouldn't buy. Scouts tell you what a horse is before you pay for it. A headline changes one rule each year, and after ten years every stable gets its story told. Tack is still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve all seven buildings. Horses get sore and hurt, and a vet can help. A sponsor pays you each year, and a man named Ray Poole sells things you shouldn't buy. Scouts tell you what a horse is before you pay for it. A headline changes one rule each year, and after ten years every stable gets its story told. Each horse has its own taste in feed, its own answer to medicine, and tack that suits or upsets it.
 
 ## Play the race test
 
@@ -246,8 +246,16 @@ A hard week builds twice as much as an easy one and tires the horse.
 | Sweet feed | $500 | A little condition (4 points) |
 | Bran mash | $1,000 | More condition (8 points) |
 | Protein mix | $1,500 | Training counts for 30% more |
+| Alfalfa | $1,000 | A 35% chance to take sore legs down a step |
+| Bran and salts | $1,000 | This week's race tires it 15% less |
 
-Each horse inherits one favorite, which adds 6 points of condition a week. You find it by feeding it. The phone shows what each choice should do, but never gives away an untried favorite.
+Every horse's stomach is its own, and it inherits all of it:
+
+- **A favorite** adds 6 points of condition a week, on top of what the feed does.
+- **A dislike**, which most horses have, does nothing and costs it 4 points.
+- **A feed it can't handle** makes it ill and costs it 12. About one horse in 17 has one. It takes the same dislike from both parents.
+
+Hay and oats agree with everyone, and a favorite is never a dislike. A week on a feed tells you. The phone never gives away what you haven't tried, but it does tell you what a parent in your own stable made of a feed.
 
 ### Sore legs, injuries and the vet
 
@@ -271,10 +279,51 @@ No horse ever dies. Everything but a career injury clears by the new year. Buyer
 | Ice and wraps | $2,000 | One step better at once. No hard work that week |
 | Joint injection | $8,000 | Sound at once. Can't race that week |
 | Painkiller | $1,500 | Races as if sound, but is 30% likelier to get hurt |
+| Vitamin drip | $4,000 | 15 points of condition at once |
+| Breathing syrup | $3,000 | This week's race tires it a third less |
+| Test its blood (doesn't use up the treatment) | $2,500 | How it answers to every medicine, for good |
+
+A drip or a syrup does 60% as much the second time in a year, 30% the third, and nothing after that.
+
+**No two horses answer alike.** Medicines come in four families, and what Ray Poole sells belongs to them too.
+
+| Family | From the vet | From Ray |
+| --- | --- | --- |
+| Hormones | Joint injection | Steroids, EPO |
+| Painkillers | Painkiller | Nerve block |
+| Breathing | Breathing syrup | Stimulant |
+| Fluids | Vitamin drip | Milkshake |
+
+- **Best:** each horse has one family that does 40% more for it. An injection still lets it race that week, and a painkiller adds no risk.
+- **Weak:** many have one that does half. An injection takes soreness down only a step.
+- **Allergic:** about one in four horses. The medicine does nothing, the horse loses 15 condition and it stays home that week. One parent is enough to pass it on.
+
+Treating a horse shows how it answers to that family. A blood test shows all four before anything goes wrong.
 
 The track vet pulls out about one very sore horse in three before its race, or one in eight on a painkiller. Its owner loses the entry fee, and another barn's horse takes the gate, so there are always eight runners.
 
 In ten-year games between computer stables, a stable has a short injury every two or three years. One that raced its best horses every week it could had about one a year. A whole game sees one or two season injuries among the stables, and career injuries are close to never.
+
+### Tack
+
+A horse races in one piece at most. Each costs $2,000 for that horse, once, and it's settled with the entries. Whether a piece helps depends on the horse:
+
+| Piece | Works on | Helps | Bothers |
+| --- | --- | --- | --- |
+| Blinkers | Speed, Acceleration | Stubborn; loafs in front | Timid; loves a fight |
+| Shadow roll | Agility, Grit | Timid; hates the rail | Bold; handles tight turns |
+| Ear plugs | Stamina, Grit | Fiery; slow from the gate | Stubborn; quick from the gate |
+| Goggles | Acceleration, Grit | Hates dirt in the face | Fiery; relaxes early |
+| Ring bit | Stamina, Agility | Bold | Calm; relaxes early |
+
+- A piece that suits its temperament adds a point to both abilities. One that bothers it takes a point from both.
+- A bad habit it helps doesn't show while it's on. A good habit it gets in the way of is lost.
+- Goggles also keep a third of flying dirt and mud off any horse.
+- The first race in a new piece is a trial: half the effect, and habits stay as they were. After that you know for sure.
+
+**Mud shoes** are the one late change. When rain has made a dirt track wet, you can have them put on at the gate for $1,500. The horse feels 20% less of the mud, but is 40% likelier to come back sore.
+
+You can see what a horse is wearing on the TV and on its page. In 160 simulated ten-year games, a computer stable that used no tack finished with 209 Legend on average, against 261 with it.
 
 ### Scouting
 
@@ -418,13 +467,13 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-Tack, feed a horse can't handle, and how a horse responds to medicine.
+Betting, and taking a saved stable into a new game.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `sponsors.ts` (offers, goals and hosting), `scouting.ts` (scouts, reports, watching a stable, closed gates), `shady.ts` (what Ray sells, suspicion, tests and penalties), `headlines.ts` (the year's headline and its rule), `perks.ts` (founding perks), `saga.ts` (each stable's history and its story at the end), `placing.ts` (what a finish is worth, and how to undo one), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `sponsors.ts` (offers, goals and hosting), `scouting.ts` (scouts, reports, watching a stable, closed gates), `shady.ts` (what Ray sells, suspicion, tests and penalties), `headlines.ts` (the year's headline and its rule), `perks.ts` (founding perks), `tack.ts` (what each piece does, and for which horses), `saga.ts` (each stable's history and its story at the end), `placing.ts` (what a finish is worth, and how to undo one), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring, `circle.ts` for the Winner's Circle, and `human.ts` for people, whose portraits come from `faces.ts`. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
 | `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers), `Office.tsx` (sponsors, money and Ray), `Scouts.tsx` (reports and rivals), `scoutView.ts` (what a report may say) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Paper.tsx` the front page, `Recap.tsx` the end of ten years, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |

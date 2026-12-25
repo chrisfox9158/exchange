@@ -8,9 +8,9 @@ import { meeting } from './circuit';
 import { groundFor } from './conditions';
 import { pick, roll } from './dice';
 import { LONGEST } from './horseNames';
-import { afterRun, ailing, billFor, CARE, CHECK, mend, misses, scratchOdds, settleLegs, type Care } from './health';
+import { afterRun, ailing, billFor, BLOODS, CARE, CHECK, mend, misses, scratchOdds, settleLegs, treat, type Care } from './health';
 import type { Ability, Horse } from './horse';
-import { overall, afterRace, afterWeek, birthday, FEED, geld, raceDay, tired, type Feed, type Week } from './life';
+import { answerTo, FAMILIES, overall, afterRace, afterWeek, tub, birthday, FEED, geld, raceDay, tired, type Feed, type Week } from './life';
 import { print, WETTER, year } from './headlines';
 import { appraise, buy, buyPlain, cantBid, cantBuy, cantTrade, hammer, openingSale, quickSell, selling, settleClaims, stockBarn, trade } from './market';
 import { coach, badHabit, firstPeople, mount, personOf, riderOf, seatRiders, staffOf, trainerOf } from './people';
@@ -26,6 +26,7 @@ import {
   barred, buildCost, buildsIn, clean, fillPool, first, freeStalls, GATES, horsesOf, nextSire, nobody, onBye, pay, PLAIN_PRICE, pruneTree, publicSires, racesOf,
   stableOf, upkeep, START_CASH, type GameHorse, type Job, type Season, type Stable,
 } from './state';
+import { MUD_SHOES, PIECE_COST, TACK, wear, type Piece } from './tack';
 import { layoutFor } from './track';
 import type { Weather } from './weather';
 
@@ -58,7 +59,10 @@ export type SeasonAction =
   | { type: 'rename'; stable: string; horse: string; name: string }
   | { type: 'name'; stable: string; name: string }
   /** Calls the vet to look at a horse, or to treat it. */
-  | { type: 'vet'; stable: string; horse: string; care: Care | 'check' }
+  | { type: 'vet'; stable: string; horse: string; care: Care | 'check' | 'blood' }
+  /** Buys a piece of tack, puts one on or takes it off, or has mud shoes put on for the day. */
+  | { type: 'tack'; stable: string; horse: string; piece: Piece | null }
+  | { type: 'shoes'; stable: string; horse: string; on: boolean }
   /** Adds a level to a building. */
   | { type: 'build'; stable: string; what: Building }
   /** An offer on Signing Day, or null to take it back. */
@@ -399,17 +403,42 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       break;
     }
     case 'vet': {
-      const care = action.care, check = care === 'check', bill = billFor(st, s, check ? CHECK : CARE[care].cost);
+      const care = action.care, check = care === 'check', blood = care === 'blood', bill = billFor(st, s, check ? CHECK : blood ? BLOODS : CARE[care as Care].cost);
       if (step !== 'ranch') return no('The vet comes to the ranch');
       if (mine!.place !== 'racing') return no('The vet sees horses in racing stalls');
       if (mine!.out) return no('It only needs rest now');
-      if (check ? mine!.checked : mine!.care) return no('Already seen this week');
+      if (check ? mine!.checked : blood ? mine!.reacts.length === FAMILIES.length : mine!.care) return no(blood ? 'Its blood has been tested' : 'Already seen this week');
+      if (!check && !blood && CARE[care].family && mine!.reacts.includes(CARE[care].family) && answerTo(mine!.life.genes, CARE[care].family) === 'allergic') return no('It is allergic to that');
       if (s.cash < bill) return no('Not enough cash');
-      if (care === 'ice') { mine!.sore = Math.max(0, mine!.sore - 1) as 0 | 1; mine!.job.hard = false; }
-      if (care === 'inject') mine!.sore = 0;
       if (check) mine!.checked = true;
-      else mine!.care = care;
+      else if (blood) mine!.reacts = [...FAMILIES];
+      else {
+        if (care === 'ice') mine!.job.hard = false;
+        treat(mine!, care);
+      }
       pay(st, s, `Vet, ${mine!.life.name}`, -bill);
+      break;
+    }
+    case 'tack': {
+      const { piece } = action;
+      if (step !== 'ranch' && step !== 'prep') return no('Tack is declared with the entries');
+      if (mine!.place !== 'racing') return no('Only racehorses wear it');
+      if (piece && !mine!.kit.includes(piece)) {
+        if (s.cash < PIECE_COST) return no('Not enough cash');
+        pay(st, s, `${TACK[piece].name}, ${mine!.life.name}`, -PIECE_COST);
+        mine!.kit.push(piece);
+      }
+      mine!.tack = piece;
+      break;
+    }
+    case 'shoes': {
+      const slot = (['main', 'minor'] as Slot[]).find((x) => st.field[x].includes(mine!.id));
+      if (step !== 'gate' || !slot) return no('The blacksmith waits for the weather');
+      if (!muddy(st, slot)) return no('Mud shoes are only for a wet dirt track');
+      if (mine!.shod === action.on) break;
+      if (action.on && s.cash < MUD_SHOES) return no('Not enough cash');
+      pay(st, s, action.on ? `Mud shoes, ${mine!.life.name}` : 'The blacksmith takes them back', action.on ? -MUD_SHOES : MUD_SHOES);
+      mine!.shod = action.on;
       break;
     }
     case 'build': {
@@ -580,7 +609,7 @@ function arrive(st: Season) {
     st.news = [];
     for (const h of Object.values(st.horses)) {
       h.life = birthday(h.life);
-      Object.assign(h, { sore: 0, pushed: 0, care: null, checked: false, out: h.out?.kind === 'career' || h.out?.kind === 'ban' ? h.out : null });
+      Object.assign(h, { sore: 0, pushed: 0, care: null, checked: false, doses: {}, clears: 0, shod: false, out: h.out?.kind === 'career' || h.out?.kind === 'ban' ? h.out : null });
       h.record.year = 0;
       h.covers = 0;
       h.dope = null;
@@ -616,7 +645,7 @@ function arrive(st: Season) {
     st.wants = {};
     st.switched = [];
     st.projects = {};
-    for (const h of Object.values(st.horses)) Object.assign(h, { care: null, checked: false });
+    for (const h of Object.values(st.horses)) Object.assign(h, { care: null, checked: false, clears: 0, shod: false });
     if (week > 1) stockBarn(st);
     if (week === FOAL_WEEK) foaling(st);
     fillPool(st);
@@ -690,13 +719,16 @@ function draw(st: Season) {
     st.odds[slot] = predict(runners(st, slot, false), layoutFor(meeting(card.track).shape, card.distance), groundFor(st.weather, card.turf)).map((f) => f.odds);
   }
 }
+/** Whether a race will be run in mud, where mud shoes are allowed. */
+export const muddy = (st: Season, slot: Slot) => (st.weather === 'light' || st.weather === 'heavy') && !cardsOf(st.now.week)[slot].turf;
 const class_ = (h: GameHorse) => overall(h.life) - tired(h.life.condition) - ailing(h);
 /** The field as it goes to the gate, riders up. The track board can only go by what people can see, so it asks for
  *  the horses without whatever is in them. */
 export const runners = (st: Season, slot: Slot, whole = true): Horse[] =>
   st.field[slot].map((id, i) => {
     const h = st.horses[id]!, [skill, gift] = mount(st, st.riders[slot][i], h);
-    return raceDay(h.life, h.owner, skill, ailing(whole ? h : { ...h, dope: null }), gift, (a) => { if (whole) lifted(h, a); });
+    const horse = raceDay(h.life, h.owner, skill, ailing(whole ? h : { ...h, dope: null }), gift, (a) => { if (whole) lifted(h, a); }), dressed = h.tack ? wear(horse, h.tack, h.worn[h.tack] ?? 0) : horse;
+    return h.shod ? { ...dressed, grips: true } : dressed;
   });
 /** Only stables with a horse in the main race have a say, and chance settles a tie. */
 function vote(st: Season) {
@@ -715,7 +747,8 @@ function settle(st: Season, slot: Slot): string[] {
     const s = stableOf(st, h.owner);
     const injury = afterRun(st, h, slot, s ?? null);
     if (injury && s) hurt.push(`${h.life.name} of ${s.name} came back with ${injury.name}. ${misses(injury)}.`);
-    h.life = afterRace(h.life, slot, s ? easeOf(s.levels) : 1);
+    h.life = afterRace(h.life, slot, s ? easeOf(s.levels) * tub(h.life.genes, h.feed).eases * (1 - h.clears) : 1);
+    if (h.tack) h.worn[h.tack] = (h.worn[h.tack] ?? 0) + 1;
     h.record.starts++;
     if (at === 0) st.news.unshift(`${h.life.name} won ${card.name}${s ? ` for ${s.name}` : ''}.`);
     const more = place(st, slot, h, h.owner, at);

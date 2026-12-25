@@ -5,14 +5,15 @@ import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
 import { OPEN, PAIRS_AT, type Building } from '../engine/buildings';
 import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
-import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
+import { abilitiesNow, answerTo, FAMILIES, habitsOf, likes, overall, tasteOf, tierOf, tired, type Feed } from '../engine/life';
+import { fit, PIECES, type Piece } from '../engine/tack';
 import { appraise, cantBid, nextBid, POINTS, round } from '../engine/market';
 import { atOnce, cantScout, freeTrips } from '../engine/scouting';
 import { cantDope, heatOf, priceFrom, tipCost, type Cheat } from '../engine/shady';
 import { badHabit, staffOf, trainerOf, type Role } from '../engine/people';
 import { HOSTS_AT } from '../engine/sponsors';
 import { CREDIT, OFFERS, seats, wants } from '../engine/staff';
-import { barred, buildCost, buildsIn, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, stallsOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
+import { barred, buildCost, buildsIn, freeStalls, horsesOf, inFoal, muddy, PLAIN_PRICE, stableOf, stallsOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
 const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition) - ailing(h);
 /** Every stable sees a horse a little differently, and sticks to its opinion: 0 to 1. */
@@ -107,6 +108,21 @@ function shady(st: Season, id: string, racing: GameHorse[], cash: number): Seaso
   return best && what ? [{ type: 'deal', stable: id, horse: best.id, what }] : no;
 }
 
+/** Its favorite when that is known, and never a feed it is known to leave. Better feed waits for money. */
+function tubFor(h: GameHorse, cash: number): Feed {
+  const g = h.life.genes, bad = (f: Feed) => h.tried.includes(f) && ['dislikes', 'sick'].includes(tasteOf(g, f)), want: Feed = cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats';
+  if (cash > 60_000 && h.life.condition < 80 && h.tried.includes(likes(g))) return likes(g);
+  return bad(want) ? 'oats' : want;
+}
+const mudOf = (h: GameHorse) => (h.life.genes.wet[0] + h.life.genes.wet[1]) / 2;
+/** The piece that should suit it best, going by its temperament and habits once those are plain to see. */
+function pieceFor(h: GameHorse): Piece | null {
+  if (h.life.seasoning < 0.18) return h.tack;
+  const quirks = habitsOf(h.life), score = (p: Piece) => fit(h.life.genes.temper[0], quirks, p) + (h.kit.includes(p) ? 0.5 : 0);
+  const best = [...PIECES].sort((a, b) => score(b) - score(a))[0]!;
+  return fit(h.life.genes.temper[0], quirks, best) > 0 ? best : null;
+}
+
 /** Everything this stable wants to do in the current step, ending with Ready. */
 export function manage(st: Season, id: string): SeasonAction[] {
   const s = stableOf(st, id)!;
@@ -181,7 +197,13 @@ export function manage(st: Season, id: string): SeasonAction[] {
       const [least, next] = [...ABILITIES].sort((a, b) => h.life.trained[a] - h.life.trained[b]) as [Ability, Ability];
       out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 || legs ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
       // It pays for better feed only when there is money about.
-      out.push({ type: 'feed', stable: id, horse: h.id, feed: cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats' });
+      out.push({ type: 'feed', stable: id, horse: h.id, feed: tubFor(h, cash) });
+      if (h.kit.length || cash > 80_000) { const piece = pieceFor(h); if (piece !== h.tack) out.push({ type: 'tack', stable: id, horse: h.id, piece }); }
+      // A good horse is worth a blood test, and a tired one a drip, once there is money for both.
+      if (cash > 200_000 && 'SAB'.includes(tierOf(overall(h.life), h.life.age))) {
+        if (h.reacts.length < FAMILIES.length) out.push({ type: 'vet', stable: id, horse: h.id, care: 'blood' });
+        if (!legs && h.life.condition < 65 && h.life.condition > 35 && answerTo(h.life.genes, 'fluid') !== 'allergic' && !h.doses.drip) out.push({ type: 'vet', stable: id, horse: h.id, care: 'drip' });
+      }
     }
   }
   if (step === 'prep') {
@@ -210,6 +232,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     }
   }
   if (step === 'gate') {
+    if (cash > 100_000) for (const slot of ['main', 'minor'] as Slot[]) for (const h of st.field[slot].map((x) => st.horses[x]!)) if (h.owner === id && muddy(st, slot) && !h.sore && mudOf(h) < 0.35) out.push({ type: 'shoes', stable: id, horse: h.id, on: true });
     // Once in a while one pays to have the horse to beat tested, more often when its stable has been caught before.
     const rival = st.field.main.map((x) => st.horses[x]!).filter((h) => h.owner && h.owner !== id).sort((a, b) => worth(b) - worth(a))[0];
     if (rival && cash > 150_000 + tipCost(st) && opinion(`${id}${st.now.year}${week}`, rival) > (stableOf(st, rival.owner)!.caught ? 0.95 : 0.993)) out.push({ type: 'tipOff', stable: id, target: rival.id });

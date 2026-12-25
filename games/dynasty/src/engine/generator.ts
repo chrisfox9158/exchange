@@ -4,7 +4,7 @@
 import { bell, pick, roll, type Dice } from './dice';
 import { ABILITIES, type Ability, type Quirk, type Style, type Temper } from './horse';
 import { newName, SIRES, type Grade } from './horseNames';
-import { breed, FEEDS, type Genes, type Life, type Pair, type Sex } from './life';
+import { breed, FEEDS, FAMILIES, type Genes, type Life, type Pair, type Sex } from './life';
 
 export type { Grade } from './horseNames';
 
@@ -42,6 +42,12 @@ export function newGrade(d: Dice, from: 'country' | 'barn' = 'country'): Grade {
   return 'plain';
 }
 
+/** Its stomach, and how it takes to medicine. Hay and oats agree with everyone. */
+export function insides(d: Dice): Pick<Genes, 'gut' | 'takes' | 'dull' | 'allergy'> {
+  const two = <T>(f: () => T): Pair<T> => [f(), f()], some = <T>(p: number, from: readonly T[]) => () => (roll(d) < p ? pick(d, from) : null);
+  return { gut: two(some(0.6, FEEDS.filter((f) => f !== 'oats'))), takes: two(() => pick(d, FAMILIES)), dull: two(some(0.5, FAMILIES)), allergy: two(some(0.14, FAMILIES)) };
+}
+
 export function newGenes(d: Dice, mid = 75, lean: Partial<Record<Ability, number>> = {}): Genes {
   const two = <T>(f: () => T): Pair<T> => [f(), f()];
   const near = (m: number, spread: number) => () => m + bell(d) * spread;
@@ -55,6 +61,7 @@ export function newGenes(d: Dice, mid = 75, lean: Partial<Record<Ability, number
     style: two(() => pick(d, STYLES)),
     quirks: two(() => (roll(d) < 0.25 ? pick(d, QUIRKS) : null)),
     feed: two(() => pick(d, FEEDS)),
+    ...insides(d),
     coat: { black: two(chance(0.5)), bay: two(chance(0.8)), grey: two(chance(0.04)), dark: two(chance(0.45)) },
   };
 }

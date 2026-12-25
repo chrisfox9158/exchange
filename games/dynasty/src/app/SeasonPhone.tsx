@@ -7,6 +7,7 @@ import { distanceName } from '../engine/track';
 import { weatherName } from '../engine/weather';
 import type { Say, See } from './host';
 import { ABILITIES } from '../engine/horse';
+import { MUD_SHOES, TACK } from '../engine/tack';
 import { ABILITY, OwnHorse, State, Tiers, type Page } from './HorsePage';
 import { Clock, free, Market, Money, Other, Rivals, SeenRow, Stable, type Open, type Tell } from './Lists';
 import { Cloth, money, ordinal, short, Silks } from './pieces';
@@ -147,7 +148,7 @@ function Entries({ view, tell }: { view: SeasonView; tell: Tell }) {
           <div key={slot} className="card">
             <h3>{c.name}<em>Entry {money(c.purse * ENTRY)}</em></h3>
             <p className="fine">{terms(view, slot)}{c.claiming ? `. Any runner can be bought for ${short(c.claiming)}` : ''}</p>
-            {racing.map((h) => h.barred[slot] ? null : <button key={h.id} className="pickh" aria-pressed={me.wants[slot] === h.id} onClick={() => tell({ type: 'enter', slot, horse: me.wants[slot] === h.id ? null : h.id })}><Portrait hide={h.hide} /><b>{h.name}<small>{`Best at ${h.best}`}</small></b><State h={h} /></button>)}
+            {racing.map((h) => h.barred[slot] ? null : <button key={h.id} className="pickh" aria-pressed={me.wants[slot] === h.id} onClick={() => tell({ type: 'enter', slot, horse: me.wants[slot] === h.id ? null : h.id })}><Portrait hide={h.hide} /><b>{h.name}<small>{`Best at ${h.best}${h.tack ? `. ${TACK[h.tack].name}` : ''}`}</small></b><State h={h} /></button>)}
             {racing.some((h) => h.id === me.wants[slot] && h.legs === 2) && <p className="fine Tired">Racing it very sore risks a bad injury, and the track vet may not let it run.</p>}
             <p className="fine">{racing.filter((h) => h.barred[slot]).map((h) => `${h.name}: ${h.barred[slot]!.toLowerCase()}`).join('. ')}</p>
             {view.rides[slot] && <Rider view={view} slot={slot} tell={tell} />}
@@ -172,6 +173,7 @@ function Gate({ view, tell, open }: { view: SeasonView; tell: Tell; open: Open }
       {view.scratched.map((n) => <p key={n} className="say">The track vet wouldn’t let {n} run.</p>)}
       <div className="pick2 seg">{(['main', 'minor'] as Slot[]).map((s) => <button key={s} aria-pressed={slot === s} onClick={() => setSlot(s)}>{cards[s].name.replace(/^The /, '')}</button>)}</div>
       <div className="field">{view.field![slot].map((r, i) => <button key={r.id} className={r.mine ? 'mine' : ''} onClick={() => open(r.id)}><Cloth gate={i} /><b>{r.name}<small>{r.rider.length > 13 ? lastName(r.rider) : r.rider}</small></b>{r.color && <Silks color={r.color} />}<i className={`tier t${r.tier}`}>{r.tier}</i><em>{r.odds}</em></button>)}</div>
+      {view.shoes.filter((x) => x.slot === slot).map((x) => <div key={x.id} className="card shoes"><button className="pickh" aria-pressed={x.on} disabled={!x.on && me.cash < MUD_SHOES} onClick={() => tell({ type: 'shoes', horse: x.id, on: !x.on })}><b>Mud shoes for {x.name}<small>20% less of the mud, but hard on its legs</small></b><em>{x.on ? 'On' : money(MUD_SHOES)}</em></button></div>)}
       {claiming ? <p className="fine">Any of these can be claimed for {money(claiming)}. {me.claim ? `You have a claim in for ${view.field!.minor.find((r) => r.id === me.claim)?.name}.` : 'Tap one to look it over.'}</p> : null}
       {slot === 'main' && me.wants.main && <div className="card"><h3>Ride the main race?<em>Watching shows the last half mile</em></h3><div className="pick2"><button aria-pressed={me.vote} onClick={() => tell({ type: 'vote', ride: true })}>Ride</button><button aria-pressed={!me.vote} onClick={() => tell({ type: 'vote', ride: false })}>Just watch</button></div></div>}
     </>

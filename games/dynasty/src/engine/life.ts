@@ -10,16 +10,25 @@ export type Bloom = 'early' | 'normal' | 'late';
 export type CoatColor = 'bay' | 'darkbay' | 'black' | 'chestnut' | 'liver' | 'grey';
 
 /** What goes in the tub. `condition` is points a week on top of the week's work, `gain` multiplies training. */
-export const FEEDS = ['oats', 'sweet', 'mash', 'protein'] as const;
+export const FEEDS = ['oats', 'sweet', 'mash', 'protein', 'alfalfa', 'salts'] as const;
 export type Feed = (typeof FEEDS)[number];
-export const FEED: Record<Feed, { name: string; does: string; cost: number; condition: number; gain: number }> = {
+/** `legs` is a chance to take soreness down a step, and `eases` what the week's race leaves in the horse. */
+export const FEED: Record<Feed, { name: string; does: string; cost: number; condition: number; gain: number; legs?: number; eases?: number }> = {
   oats: { name: 'Hay and oats', does: 'The usual. Nothing extra', cost: 0, condition: 0, gain: 1 },
   sweet: { name: 'Sweet feed', does: 'A little more condition', cost: 500, condition: 4, gain: 1 },
   mash: { name: 'Bran mash', does: 'A lot more condition', cost: 1_000, condition: 8, gain: 1 },
   protein: { name: 'Protein mix', does: 'Training counts for 30% more', cost: 1_500, condition: 0, gain: 1.3 },
+  alfalfa: { name: 'Alfalfa', does: 'Sore legs mend sooner', cost: 1_000, condition: 0, gain: 1, legs: 0.35 },
+  salts: { name: 'Bran and salts', does: 'This week’s race tires it 15% less', cost: 1_000, condition: 0, gain: 1, eases: 0.85 },
 };
 /** A horse on its favorite feed gets this much more condition a week. */
 export const FAVORITE = 6;
+/** What a feed it leaves in the tub costs it, and one its stomach can't handle. */
+export const LEFT = 4, SICK = 12;
+
+/** Medicines come in four families, legal or not, and a horse answers to a family. */
+export const FAMILIES = ['hormone', 'pain', 'breath', 'fluid'] as const;
+export type Family = (typeof FAMILIES)[number];
 
 export interface Genes {
   /** The ceiling for each ability is the average of its pair. */
@@ -34,6 +43,14 @@ export interface Genes {
   quirks: Pair<Quirk | null>;
   /** The first is its favorite. */
   feed: Pair<Feed>;
+  /** The first is a feed it dislikes. Two alike, and its stomach can't handle it at all. */
+  gut: Pair<Feed | null>;
+  /** The first is the family of medicine it answers to best. */
+  takes: Pair<Family>;
+  /** The first is one that hardly works on it. */
+  dull: Pair<Family | null>;
+  /** It takes only one parent to pass on an allergy. */
+  allergy: Pair<Family | null>;
   /** Real coat rules: red hides under black, bay needs its own gene, grey shows whenever it is there. */
   coat: { black: Pair<boolean>; bay: Pair<boolean>; grey: Pair<boolean>; dark: Pair<boolean> };
 }
@@ -99,6 +116,10 @@ export function breed(sire: Genes, dam: Genes, seed: number): { genes: Genes; se
     style: both(sire.style, dam.style),
     quirks: both(sire.quirks, dam.quirks),
     feed: both(sire.feed, dam.feed),
+    gut: both(sire.gut, dam.gut),
+    takes: both(sire.takes, dam.takes),
+    dull: both(sire.dull, dam.dull),
+    allergy: both(sire.allergy, dam.allergy),
     coat: { black: c('black'), bay: c('bay'), grey: c('grey'), dark: c('dark') },
   };
   return { genes, sex: rnd() < 0.5 ? 'colt' : 'filly', seed: s };
@@ -154,6 +175,19 @@ export function afterRace(l: Life, race: 'main' | 'minor', ease = 1): Life {
   return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes) * ease, 0, 100), seasoning: learn(l, 0.06) };
 }
 export const likes = (g: Genes): Feed => g.feed[0];
+export type Taste = 'loves' | 'fine' | 'dislikes' | 'sick';
+/** How a horse takes to a feed. Its favorite always agrees with it. */
+export const tasteOf = (g: Genes, f: Feed): Taste => (likes(g) === f ? 'loves' : g.gut[0] !== f ? 'fine' : g.gut[1] === f ? 'sick' : 'dislikes');
+/** What the tub does for this horse. A feed it won't finish does nothing but cost it. */
+export function tub(g: Genes, f: Feed) {
+  const t = tasteOf(g, f), feed = FEED[f];
+  return t === 'dislikes' || t === 'sick' ? { condition: t === 'sick' ? -SICK : -LEFT, gain: 1, legs: 0, eases: 1 } : { condition: feed.condition + (t === 'loves' ? FAVORITE : 0), gain: feed.gain, legs: feed.legs ?? 0, eases: feed.eases ?? 1 };
+}
+export type Answer = 'best' | 'fine' | 'weak' | 'allergic';
+/** How a horse answers to a family of medicines. */
+export const answerTo = (g: Genes, f: Family): Answer => (g.allergy.includes(f) ? 'allergic' : g.takes[0] === f ? 'best' : g.dull[0] === f ? 'weak' : 'fine');
+/** How much of a medicine's work gets done. */
+export const DOSE: Record<Answer, number> = { best: 1.4, fine: 1, weak: 0.5, allergic: 0 };
 /** What the training track and the trainer make of a week. */
 export interface Track {
   /** Multiplies training gains, and how far they can go: 1 is the horse's natural best. */
@@ -173,11 +207,11 @@ export interface Track {
  *  Schooling builds no ability, but teaches four times as much. A better track makes training count for more, and
  *  `reach` is how far it can go: 1 is the horse's natural best. */
 export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track: Track = { drill: 1, reach: 1 }, heal = 1): Life {
-  const gain = GAINS[week], tub = FEED[feed];
-  const condition = clamp(l.condition + (gain > 0 ? (gain * heal) / frail(l.genes) : gain * frail(l.genes)) + (week === 'rest' ? track.rests ?? 0 : track.eases ?? 0) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
+  const gain = GAINS[week], fed = tub(l.genes, feed);
+  const condition = clamp(l.condition + (gain > 0 ? (gain * heal) / frail(l.genes) : gain * frail(l.genes)) + (week === 'rest' ? track.rests ?? 0 : track.eases ?? 0) + fed.condition, 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
-  for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * tub.gain * track.drill * (track.each?.[k] ?? 1) * (week === 'hard' ? track.hard ?? 1 : 1));
+  for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * fed.gain * track.drill * (track.each?.[k] ?? 1) * (week === 'hard' ? track.hard ?? 1 : 1));
   return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1) * (track.learns ?? 1)) };
 }
 /** Experience comes quickly at first. A gelding is easier to teach. */

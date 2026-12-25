@@ -5,11 +5,12 @@ import { healOf, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
 import { legsOf, outFor, type Care, type Sore } from '../engine/health';
-import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Ability } from '../engine/horse';
-import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, habitsOf, likes, overall, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
+import { fit, PIECES, TACK, type Piece } from '../engine/tack';
+import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Ability, type Temper } from '../engine/horse';
+import { answerTo, FEED, tasteOf, type Answer, type Family, type Taste, abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, habitsOf, likes, overall, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
 import { STYLE_NAMES } from '../engine/names';
-import { barred, horsesOf, JOBS, onBye, racesOf, buildCost, buildsIn, stableOf, stallsOf, upkeep, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type PayRow, type Season, type Stable } from '../engine/season';
+import { barred, horsesOf, JOBS, muddy, onBye, racesOf, buildCost, buildsIn, stableOf, stallsOf, upkeep, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type PayRow, type Season, type Stable } from '../engine/season';
 import type { Weather } from '../engine/weather';
 import { badHabit, personOf, riderOf, staffOf } from '../engine/people';
 import type { Project } from '../engine/staff';
@@ -77,6 +78,17 @@ export interface HorseView extends Seen {
   /** Known only once it has been tried. */
   favorite: Feed | null;
   tried: Feed[];
+  /** What it thinks of each feed it has tried. */
+  tastes: Partial<Record<Feed, Taste>>;
+  /** A line about its stomach, from a parent this stable has fed. */
+  fed: string | null;
+  tack: Piece | null;
+  kit: Piece[];
+  /** For each piece: how it took to it once it has raced in it, and what this stable would guess from what it knows. */
+  fits: Record<Piece, { raced: number; fit: number | null; guess: number | null }>;
+  /** How it answers to each medicine and each family, where that is known. */
+  meds: Partial<Record<Family, Answer>>;
+  doses: Partial<Record<Care, number>>;
   jobs: Record<JobName, { easy: Guess; hard: Guess }>;
   feeds: Record<Feed, Guess>;
   earned: number;
@@ -189,6 +201,8 @@ export interface SeasonView {
   sale: { at: number; lots: (Seen & { start: number; sold: string | null })[]; high: { name: string; amount: number; mine: boolean } | null; next: number; steps: number[]; cant: string | null; live: boolean; left: number } | null;
   field: Record<Slot, Runner[]> | null;
   /** Each race's winner and its people, the next two, and what this stable's own horse did and earned. */
+  /** This stable's runners that could wear mud shoes today. */
+  shoes: { slot: Slot; id: string; name: string; on: boolean }[];
   results: { slot: Slot; top: { name: string; stable: string }[]; winner: WinnerView | null; mine: (PayRow & { place: number; entry: number; why: string | null })[] }[];
   weather: Weather | null;
   rain: number;
@@ -214,7 +228,7 @@ const COATS = { bay: 'Bay', darkbay: 'Dark bay', black: 'Black', chestnut: 'Ches
 const WORDS: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', agility: 'Agility', grit: 'Grit' };
 const kind = (h: GameHorse) => (h.life.sex === 'gelding' ? 'gelding' : h.life.age >= 5 ? (h.life.sex === 'colt' ? 'horse' : 'mare') : h.life.sex);
 export const about = (h: GameHorse) => `${COATS[coatOf(h.life.genes)]} ${kind(h)}${h.life.age < 2 ? ' foal' : `, ${h.life.age}`}`;
-export const hideOf = (h: GameHorse): Hide => ({ coat: coatOf(h.life.genes), marks: h.marks });
+export const hideOf = (h: GameHorse): Hide => ({ coat: coatOf(h.life.genes), marks: h.marks, ...(h.tack && { gear: h.tack }) });
 const record = (h: GameHorse) => (h.record.starts ? `${h.record.starts} ${h.record.starts === 1 ? 'start' : 'starts'}, ${h.record.wins} ${h.record.wins === 1 ? 'win' : 'wins'}` : 'Unraced') + (h.asterisk ? '*' : '');
 /** Quarter-mile steps read the way racing people say them. */
 const span = ([a, b]: [number, number]) => {
@@ -233,6 +247,14 @@ export function seen(st: Season, h: GameHorse, by?: Stable): Seen {
   };
 }
 
+/** What its mother or father, if you own them, made of a feed it hasn't tried. Half of that is in it somewhere. */
+function parents(st: Season, h: GameHorse): string | null {
+  for (const id of [h.dam, h.sire]) {
+    const p = st.horses[id], f = p?.owner === h.owner && p.tried.find((x) => !h.tried.includes(x) && tasteOf(p.life.genes, x) !== 'fine');
+    if (p && f) return `${p.life.name}, its ${id === h.dam ? 'dam' : 'sire'}, ${{ loves: 'loves', dislikes: 'dislikes', sick: 'can’t handle', fine: '' }[tasteOf(p.life.genes, f)]} ${FEED[f].name.toLowerCase()}.`;
+  }
+  return null;
+}
 function mine(st: Season, h: GameHorse): HorseView {
   const owner = stableOf(st, h.owner)!;
   const l = h.life, g = l.genes, a = abilitiesNow(l), known = l.seasoning;
@@ -240,7 +262,7 @@ function mine(st: Season, h: GameHorse): HorseView {
   const favorite = h.tried.includes(likes(g)) ? likes(g) : null;
   /** A guess uses only what the owner knows, so an untried favorite stays a surprise. */
   const guess = (job: Job, feed: Feed): Guess => {
-    const plain = { ...l, genes: { ...g, feed: (h.tried.includes(feed) || likes(g) !== feed ? g.feed : ['none', 'none']) as typeof g.feed } };
+    const plain = { ...l, genes: h.tried.includes(feed) ? g : { ...g, feed: ['none', 'none'] as unknown as typeof g.feed, gut: [null, null] as typeof g.gut } };
     const next = afterWeek(plain, ...workOf(job), feed, trackFor(st, owner, h), healOf(owner.levels) * (h.dope?.what === 'roids' ? JUICE : 1));
     const was = abilitiesNow(l), now = abilitiesNow(next);
     return { gain: ABILITIES.reduce((n, k) => n + now[k] - was[k], 0), shape: shapeOf(next.condition) };
@@ -251,6 +273,9 @@ function mine(st: Season, h: GameHorse): HorseView {
     ...seen(st, h), sex: l.sex, age: l.age, place: h.place, seen: whereabouts(st, h), abilities: a, best: span(bestAt(a)), shape: shapeOf(l.condition), points: owner.levels.vet > 0 ? Math.round(l.condition) : null, legs: legsOf(h, owner), care: h.care, checked: h.checked,
     temper: known >= 0.05 || h.told.includes('temper') ? TEMPER_NAMES[g.temper[0]] : null, mud: known >= 0.12 || h.told.includes('mud') ? wetName((g.wet[0] + g.wet[1]) / 2) : null, quirks: known >= 0.18 || h.told.includes('quirks') ? quirks.join(', ') || 'None' : null,
     job: h.job, feed: h.feed, favorite, tried: h.tried,
+    tastes: Object.fromEntries(h.tried.map((f) => [f, tasteOf(g, f)])), fed: parents(st, h),
+    tack: h.tack, kit: h.kit, meds: Object.fromEntries(h.reacts.map((f) => [f, answerTo(g, f)])), doses: h.doses,
+    fits: Object.fromEntries(PIECES.map((p) => { const kt = known >= 0.05 || h.told.includes('temper'), kq = known >= 0.18 || h.told.includes('quirks'), n = h.worn[p] ?? 0; return [p, { raced: n, fit: n ? fit(g.temper[0], habitsOf(l), p) : null, guess: kt || kq ? fit(kt ? g.temper[0] : ('' as Temper), kq ? habitsOf(l) : [], p) : null }]; })) as HorseView['fits'],
     jobs: Object.fromEntries(JOBS.map((name) => [name, { easy: guess({ name, hard: false }, h.feed), hard: guess({ name, hard: name !== 'rest' }, h.feed) }])) as HorseView['jobs'],
     feeds: Object.fromEntries(FEEDS.map((f) => [f, guess(onBye(st, owner) || h.out ? { name: 'rest', hard: false } : h.job, f)])) as HorseView['feeds'],
     earned: h.record.earned, barred: { main: barred(st, h, 'main'), minor: barred(st, h, 'minor') }, quick: quickPrice(st, h), asking: h.asking, consigned: h.consigned,
@@ -269,6 +294,7 @@ function reason(st: Season, h: GameHorse, slot: Slot, place: number): string | n
   const card = cardsOf(st.now.week)[slot], miles = card.distance / 1609.344, [low, high] = bestAt(abilitiesNow(h.life));
   const wet = (h.life.genes.wet[0] + h.life.genes.wet[1]) / 2;
   if (h.life.condition < 25) return 'Badly tired';
+  if (h.tack && fit(h.life.genes.temper[0], habitsOf(h.life), h.tack) < 0) return `It hated the ${TACK[h.tack].name.toLowerCase()}`;
   if (miles > high + 0.1) return 'The race was too long for it';
   if (miles < low - 0.1) return 'The race was too short for it';
   if ((st.weather === 'heavy' || st.weather === 'light') && wet < -0.2) return 'It doesn’t like mud';
@@ -352,6 +378,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
       const h = st.horses[x]!, price = cardsOf(st.now.week)[slot].claiming;
       return { ...seen(st, h, s), color: stableOf(st, h.owner)?.color ?? null, mine: h.owner === id, rider: riderOf(st, st.riders[slot][i]).name, odds: st.odds[slot][i] ?? '', cant: price ? cantBuy(st, s, h, price) : 'Not a claiming race' };
     })])) as Record<Slot, Runner[]>),
+    shoes: step !== 'gate' ? [] : (['main', 'minor'] as Slot[]).flatMap((slot) => (muddy(st, slot) ? st.field[slot].map((x) => st.horses[x]!).filter((h) => h.owner === s.id).map((h) => ({ slot, id: h.id, name: h.life.name, on: h.shod })) : [])),
     results: step !== 'results' ? [] : (['main', 'minor'] as Slot[]).map((slot) => ({
       winner: winnerOf(st, slot),
       slot, top: st.finish[slot]!.slice(1, 3).map((x) => ({ name: st.tree[x]?.name ?? '', stable: stableOf(st, st.horses[x]?.owner ?? null)?.name ?? '' })),

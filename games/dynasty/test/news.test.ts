@@ -46,7 +46,9 @@ describe('the front page', () => {
     expect(appraise(under(st, 'slump'), h)).toBeLessThan(appraise(plain, h) * 0.75);
     expect(quickPrice(under(st, 'buyer'), h)).toBe(appraise(plain, h));
     const young = { ...h, life: { ...h.life, age: 2 } };
-    expect(appraise(under(st, 'craze'), young) / appraise(plain, young)).toBeCloseTo(1.5, 1);
+    const dearer = appraise(under(st, 'craze'), young) / appraise(plain, young); // prices are round numbers
+    expect(dearer).toBeGreaterThan(1.4);
+    expect(dearer).toBeLessThan(1.6);
     expect(buildCost(under(st, 'builders'), 1)).toBe(buildCost(plain, 1)! * 0.75);
     expect(buildsIn(under(st, 'builders'))).toBe(buildsIn(plain) + 1);
     expect(tipCost(under(st, 'tests'))).toBe(0);

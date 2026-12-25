@@ -4,8 +4,9 @@ import { BUILDS, priceOf, stallsIn, type Levels } from './buildings';
 import { cardsOf, type Moment, type RaceCard, type Slot } from './calendar';
 import { bell, roll } from './dice';
 import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
-import { overall, promise, type Feed, type Life, type Sex } from './life';
-import type { Care, Injury, Sore } from './health';
+import { overall, promise, type Family, type Feed, type Life, type Sex } from './life';
+import { sidelined, type Care, type Injury, type Sore } from './health';
+import type { Piece } from './tack';
 import type { Ability } from './horse';
 import type { Known, Person } from './people';
 import type { Project, Visit } from './staff';
@@ -81,6 +82,15 @@ export interface GameHorse {
   /** This week's treatment, and whether a vet has looked at it this week. */
   care: Care | null;
   checked: boolean;
+  /** Families of medicine its owner has seen it take, the doses it has had this year, and what syrup takes off this week's race. */
+  reacts: Family[];
+  doses: Partial<Record<Care, number>>;
+  clears: number;
+  /** What it races in, the pieces it has, its races in each, and mud shoes for this week. */
+  tack: Piece | null;
+  kit: Piece[];
+  worn: Partial<Record<Piece, number>>;
+  shod: boolean;
   /** What its jockey has told its owner about it. */
   told: Known[];
   /** Something it shouldn't have in it, and whether it was ever on steroids. */
@@ -310,7 +320,7 @@ export function barred(st: Season, h: GameHorse, slot: Slot): string | null {
   if (h.place === 'breeding') return 'Retired';
   if (h.place === 'field') return 'Needs a stall';
   if (h.out) return h.out.kind === 'ban' ? 'Suspended' : h.out.kind === 'career' ? 'Racing days are over' : h.out.weeks > 6 ? 'Out for the year' : 'Injured';
-  if (h.care === 'inject') return 'Treated this week';
+  if (sidelined(h)) return 'Treated this week';
   if (inFoal(st, h)) return 'Bred this year';
   if (h.life.age < low) return 'Too young';
   if (h.life.age > high) return 'Too old';
@@ -332,8 +342,8 @@ export const progress = (st: Season) => (st.now.year - 1) * 0.5;
 export function namesTaken(st: Season): Set<string> {
   return new Set([...Object.values(st.tree).map((k) => k.name), ...Object.values(st.horses).map((h) => h.life.name)]);
 }
-export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'books' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked' | 'told' | 'dope' | 'juiced' | 'asterisk'> => ({
-  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, books: false, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, told: [], dope: null, juiced: false, asterisk: 0,
+export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'books' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked' | 'reacts' | 'doses' | 'clears' | 'tack' | 'kit' | 'worn' | 'shod' | 'told' | 'dope' | 'juiced' | 'asterisk'> => ({
+  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, books: false, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, reacts: [], doses: {}, clears: 0, tack: null, kit: [], worn: {}, shod: false, told: [], dope: null, juiced: false, asterisk: 0,
 });
 /** Everything about people, before there are any. */
 export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects' | 'samples' | 'report' | 'tips' | 'calls' | 'rumor' | 'hints' | 'spotted' | 'host' | 'headline' | 'told'> => ({ headline: null, told: [], spotted: {}, samples: [], report: [], tips: {}, calls: {}, rumor: null, hints: {}, host: null, people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
