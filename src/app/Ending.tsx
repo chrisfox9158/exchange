@@ -17,11 +17,11 @@ const GOAL_MAX = 60000;
 const GOAL_STEP = 2000;
 
 /**
- * Roughly how many rounds a cash goal takes, from bot games: about 28 rounds for $8m, plus
+ * Roughly how many rounds a cash goal takes, from bot games: about 26 rounds for $8m, plus
  * 7½ more each time the goal doubles (late-game inflation lifts everyone's wealth fast).
  */
 function roundsFor(target: number): number {
-  return Math.min(CLOSING_BELL, Math.round(28 + 7.5 * Math.log2(target / 8000)));
+  return Math.min(CLOSING_BELL, Math.round(26 + 7.5 * Math.log2(target / 8000)));
 }
 
 /** One line saying how this game is won. */

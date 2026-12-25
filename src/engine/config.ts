@@ -52,6 +52,8 @@ export interface Config {
   immunityStake: number;
   /** Company tolls by stage, as a multiple of the lot's private toll. */
   stageTollMultiplier: Record<Stage, number>;
+  /** Lots a company needs to be called a Corporation, and a Conglomerate (a merger also makes one). */
+  stageLots?: { corporation: number; conglomerate: number };
   /** Every lot a company owns beyond its first three adds this much to all its tolls. The bigger it is, the more it hurts. */
   tollPerExtraLot: number;
   /** Earnings paid each round per company lot, by stage. */
@@ -180,8 +182,9 @@ export const DEFAULT_CONFIG: Config = {
   priceImpactPerShare: 0.005,
   immunityStake: 0.2,
   stageTollMultiplier: { startup: 3, corporation: 7, conglomerate: 12 },
+  stageLots: { corporation: 5, conglomerate: 10 },
   tollPerExtraLot: 0.1,
-  earningsPerLot: { startup: 20, corporation: 35, conglomerate: 55 },
+  earningsPerLot: { startup: 20, corporation: 26, conglomerate: 34 },
   hqDiscount: 0.2,
   captureMultiple: 3,
   buyoutMultiple: 3,

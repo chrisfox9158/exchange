@@ -128,10 +128,20 @@ export function ownsBlock(state: GameState, ticker: Ticker, block: string): bool
   return lotsOnBlock(BOARD, block).every((l) => state.lots[l.id]!.company === ticker);
 }
 
+/**
+ * How far a company has grown: a Startup, then a Corporation once it holds a solid footprint (or a
+ * whole block), then a Conglomerate once it has swallowed a rival or grown huge. The stage sets
+ * its earnings and the floor on its HQ toll; lot tolls follow their own rules (whole blocks and
+ * mergers), in companyToll.
+ */
 export function companyStage(state: GameState, ticker: Ticker): Stage {
   const c = state.companies[ticker];
   if (c.conglomerate) return 'conglomerate';
-  const blocks = new Set(companyLotIds(state, ticker).map((id) => (getSquare(BOARD, id) as LotSquare).block));
+  const lots = companyLotIds(state, ticker);
+  const at = state.config.stageLots;
+  if (at && lots.length >= at.conglomerate) return 'conglomerate';
+  if (at && lots.length >= at.corporation) return 'corporation';
+  const blocks = new Set(lots.map((id) => (getSquare(BOARD, id) as LotSquare).block));
   for (const b of blocks) if (lotsOnBlock(BOARD, b).length === 6 && ownsBlock(state, ticker, b)) return 'corporation';
   return 'startup';
 }

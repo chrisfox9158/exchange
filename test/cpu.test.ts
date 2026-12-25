@@ -26,6 +26,13 @@ function play(seed: number, rounds: number) {
       } catch (e) {
         if (!(e instanceof GameError)) throw e;
         refused++;
+        // As the host's driver does: a deal that can't go through (the CPU can't see the other
+        // side's cash) is declined instead.
+        if (a.type === 'respondDeal' && a.accept) {
+          s = apply(s, { ...a, accept: false }).state;
+          acted = true;
+          break;
+        }
         if (s.phase.kind === 'end-turn') {
           s = apply(s, { type: 'endTurn', player: cur }).state;
           acted = true;

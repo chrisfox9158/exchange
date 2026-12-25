@@ -18,5 +18,6 @@ export const FIXED: Config = {
   marginCallAll: false,
   immunityEndsAt: 0,
   tollBreaks: undefined,
+  stageLots: undefined,
   inflation: undefined,
 };
