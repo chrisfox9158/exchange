@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { joinUrl, newRoomCode } from '@shared/net';
 import { CIRCUIT, layoutOf, meeting } from '../engine/circuit';
-import { behind, clock, margin, order, togo, WHIPS } from '../engine/race';
+import { behind, clock, margin, order, stretchCall, togo, WHIPS } from '../engine/race';
 import { ground, miles, MILE, type Layout } from '../engine/track';
 import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf } from '../tv/looks';
@@ -200,6 +200,7 @@ function RaceHud({ host }: { host: RaceHost }) {
         <b>{st.t < 0 ? 'At the gate' : won ? clock(lead.finish!) : TOGO(left)}</b>
         <span>{st.t < 0 ? describe(card) : won ? 'Winning time' : left > MILE / 32 ? 'to go' : behind(st, o[1]!) < 0.6 ? 'Photo finish' : 'Coming home'}</span>
       </div>
+      {stretchCall(st) && <div className="call" role="status">Final stretch</div>}
       <section className="panel running">
         <h2>Running order</h2>
         <div className="rows">

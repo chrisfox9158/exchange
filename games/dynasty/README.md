@@ -22,6 +22,8 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 - Your jockey steers whenever you leave the pad alone. After you let go, they keep your path for two seconds, then go back to finding the best one.
 - Leave the buttons alone and the jockey rides a steady race. A good ride is worth a few lengths; it won't turn a slow horse into a fast one.
 
+The TV calls *Final stretch* about three seconds before the first rider's whip button can light up.
+
 Every rider's horse carries an arrow in their stable's main color. Names stay on the running order.
 
 ## Tracks

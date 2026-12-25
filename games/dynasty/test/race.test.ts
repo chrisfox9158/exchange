@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runRace, type Plan } from '../src/bots/simulate';
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { fillField, PICKS } from '../src/engine/names';
-import { apply, clock, LENGTH, margin, parTime, rideView, startRace, type RaceState } from '../src/engine/race';
+import { apply, clock, LENGTH, margin, parTime, rideView, startRace, stretchCall, type RaceState } from '../src/engine/race';
 
 const field = (seed: number) => fillField([], seed).field;
 const run = (st: RaceState, seconds: number) => {
@@ -145,6 +145,22 @@ describe('riding', () => {
     while (st.t < began + to + 0.1) st = apply(st, { type: 'tick' }).state;
     expect(apply(st, { type: 'whip', gate: 6, seen: to - 0.02 }).state.runners[6]!.whipped).toBe('sharp');
     expect(apply(st, { type: 'whip', gate: 6, seen: -5 }).state.runners[6]!.whipped).toBe('good');
+  });
+
+  it('calls the final stretch shortly before the first prompt, for a few seconds', () => {
+    const { field: f } = fillField([{ ...PICKS[3]!, owner: 'x' }], 12);
+    const g = f.findIndex((h) => h.owner);
+    let st = startRace(layoutOf('grange'), f, 12, [g]);
+    const called: number[] = [];
+    let prompted = 0;
+    while (!prompted || st.t < prompted + 5) {
+      st = apply(st, { type: 'tick' }).state;
+      if (stretchCall(st)) called.push(st.t);
+      if (st.runners[g]!.cue && !prompted) prompted = st.t;
+    }
+    const lead = prompted - called[0]!;
+    expect(lead).toBeGreaterThan(2);
+    expect(called.at(-1)! - called[0]!).toBeLessThan(5);
   });
 
   it('saves stamina on the reins', () => {

@@ -447,6 +447,14 @@ export interface RideView {
   me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; lit: boolean; /** Taps are still free after the gate. */ free: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
 }
 
+/** The big screen calls the final stretch about three seconds before the first player's whip can
+ *  light up, and holds the call until it does. */
+export function stretchCall(st: RaceState): boolean {
+  const riders = st.runners.filter((r) => r.owner);
+  const first = Math.min(...(riders.length ? riders : st.runners).map((r) => togo(st, r)));
+  return st.t > SETTLE && first < SAVE_UNTIL + 50 && first > SAVE_UNTIL - 10;
+}
+
 export function rideView(st: RaceState, gate: number): RideView {
   const o = order(st);
   const r = st.runners[gate]!;
