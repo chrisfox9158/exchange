@@ -72,12 +72,12 @@ describe('what buildings do', () => {
     expect(foal(5)).toBeCloseTo(0.32);
   });
   it('training track: more from the same work, and two abilities at level 5', () => {
-    const at = (track: number, also?: 'heart') => { const st = rich(ranch(fresh()), { track }); return { st, job: { type: 'job', stable: 's0', horse: 'h1', job: { name: 'speed', hard: true, ...(also && { also }) } } as SeasonAction }; };
-    const gain = (track: number, also?: 'heart') => { const { st, job } = at(track, also), was = abilitiesNow(st.horses.h1!.life), now = abilitiesNow(act(st, job, { type: 'next' }).horses.h1!.life); return [now.speed - was.speed, now.heart - was.heart]; };
+    const at = (track: number, also?: 'grit') => { const st = rich(ranch(fresh()), { track }); return { st, job: { type: 'job', stable: 's0', horse: 'h1', job: { name: 'speed', hard: true, ...(also && { also }) } } as SeasonAction }; };
+    const gain = (track: number, also?: 'grit') => { const { st, job } = at(track, also), was = abilitiesNow(st.horses.h1!.life), now = abilitiesNow(act(st, job, { type: 'next' }).horses.h1!.life); return [now.speed - was.speed, now.grit - was.grit]; };
     expect(gain(4)[0]).toBeGreaterThan(gain(1)[0]!);
-    const { st, job } = at(4, 'heart');
+    const { st, job } = at(4, 'grit');
     expect(why(st, job)).toMatch(/better training track/);
-    expect(gain(5, 'heart')[1]).toBeGreaterThan(1);
+    expect(gain(5, 'grit')[1]).toBeGreaterThan(1);
   });
   it('great track: a young horse passes its natural best, keeps it, and is never set back', () => {
     let l = life();

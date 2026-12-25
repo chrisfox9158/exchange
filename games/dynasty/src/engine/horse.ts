@@ -7,9 +7,10 @@ export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
 export type Temper = 'calm' | 'fiery' | 'stubborn' | 'timid' | 'bold';
 export type Quirk = 'quick' | 'slow' | 'railshy' | 'corners' | 'company' | 'idles' | 'kickback' | 'settles';
 
-export const ABILITIES = ['speed', 'accel', 'stamina', 'strength', 'heart'] as const;
+export const ABILITIES = ['speed', 'accel', 'stamina', 'agility', 'grit'] as const;
 export type Ability = (typeof ABILITIES)[number];
-/** Each 0 to 100. An average racehorse is 75. */
+/** Agility is turns, changing lanes and slipping through gaps. Grit is mud, nerve in a crowd and the late rally.
+ *  Each 0 to 100. An average racehorse is 75. */
 export type Abilities = Record<Ability, number>;
 
 export interface Horse extends Abilities {

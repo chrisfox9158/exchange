@@ -230,7 +230,7 @@ function Breeding({ view, onBack, open, go, improve }: { view: SeasonView; impro
   );
 }
 
-const SHORT = { speed: 'Spd', accel: 'Acc', stamina: 'Sta', strength: 'Str', heart: 'Hrt' };
+const SHORT = { speed: 'Spd', accel: 'Acc', stamina: 'Sta', agility: 'Agi', grit: 'Grit' };
 function Stallions({ view, mare, onBack, open }: { view: SeasonView; mare: HorseView | undefined; onBack: () => void; open: (id: string) => void }) {
   return (
     <>

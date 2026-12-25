@@ -31,7 +31,7 @@ export interface Job {
   /** A second ability to work on, once the training track is good enough. */
   also?: Ability;
 }
-export const JOB_NAMES: Record<JobName, string> = { speed: 'Fast work', accel: 'Gate practice', stamina: 'Long gallops', strength: 'Hill work', heart: 'Paired work', school: 'Schooling', rest: 'Rest' };
+export const JOB_NAMES: Record<JobName, string> = { speed: 'Fast work', accel: 'Gate practice', stamina: 'Long gallops', agility: 'Corner work', grit: 'Paired work', school: 'Schooling', rest: 'Rest' };
 export const JOBS = Object.keys(JOB_NAMES) as JobName[];
 
 export interface GameHorse {

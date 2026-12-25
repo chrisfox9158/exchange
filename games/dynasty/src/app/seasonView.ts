@@ -153,7 +153,7 @@ export interface SeasonView {
 }
 
 const COATS = { bay: 'Bay', darkbay: 'Dark bay', black: 'Black', chestnut: 'Chestnut', liver: 'Liver chestnut', grey: 'Gray' };
-const WORDS: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', strength: 'Strength', heart: 'Heart' };
+const WORDS: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', agility: 'Agility', grit: 'Grit' };
 const kind = (h: GameHorse) => (h.life.sex === 'gelding' ? 'gelding' : h.life.age >= 5 ? (h.life.sex === 'colt' ? 'horse' : 'mare') : h.life.sex);
 export const about = (h: GameHorse) => `${COATS[coatOf(h.life.genes)]} ${kind(h)}${h.life.age < 2 ? ' foal' : `, ${h.life.age}`}`;
 export const hideOf = (h: GameHorse): Hide => ({ coat: coatOf(h.life.genes), marks: h.marks });

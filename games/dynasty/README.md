@@ -84,7 +84,7 @@ Little-known barns, which fill the empty gates, hardly ever have a good horse an
 
 | Work | Builds |
 | --- | --- |
-| Fast work, Gate practice, Long gallops, Hill work, Paired work | Speed, Acceleration, Stamina, Strength, Heart |
+| Fast work, Gate practice, Long gallops, Corner work, Paired work | Speed, Acceleration, Stamina, Agility, Grit |
 | Schooling | Experience, four times as fast |
 | Rest | Condition |
 
@@ -163,22 +163,26 @@ Every rider's horse carries an arrow in their stable's main color. Names stay on
 
 Five abilities, 0 to 100, where 75 is an average racehorse. This is how often a midpack horse beats seven average horses when one ability is ten points higher (180 races each):
 
-| Ten more points of | What it does | 6 furlongs | 1 1/4 miles | 1 1/2 miles |
-| --- | --- | --- | --- | --- |
-| Nothing | | 8% | 13% | 13% |
-| Speed | Top pace | 47% | 31% | 26% |
-| Acceleration | Leaving the gate and sprinting | 37% | 22% | 21% |
-| Stamina | How long the pace holds | 19% | 31% | 40% |
-| Strength | Traffic, and coping with deep mud | 21% | 20% | 19% |
-| Heart | Coping with traffic and slick mud, and a late rally when stamina runs low | 21% | 17% | 18% |
+| Ten more points of | What it does | 6 furlongs | 1 1/4 miles | 1 1/2 miles | 1 1/4 miles, heavy mud |
+| --- | --- | --- | --- | --- | --- |
+| Nothing | | 11% | 12% | 11% | 11% |
+| Speed | Top pace | 54% | 34% | 27% | 39% |
+| Acceleration | Leaving the gate and sprinting | 39% | 23% | 21% | 26% |
+| Stamina | How long the pace holds | 19% | 36% | 46% | 40% |
+| Agility | Turns, changing lanes and slipping through gaps | 22% | 23% | 27% | 26% |
+| Grit | Mud, nerve in a crowd and a late rally | 26% | 22% | 24% | 37% |
 
-**Conditions limit abilities; they never add to them** (`conditions.ts`). Light rain makes light mud: slick, so it mostly takes Acceleration, and Heart helps a horse cope. Heavy rain makes heavy mud: deep, so it also takes Speed, Stamina and Heart, and Strength helps most. A horse that loves mud is limited least, one that hates it most, and experience takes off up to half of the hate. Turf suffers less. Horses running behind others get mud in the face, which costs stamina for as long as they stay there.
+**Agility** works only where a horse has to turn or move over. It holds its speed round the bends and loses less ground out wide. It also changes lanes up to 40% faster, and its jockey can take a tighter gap and get out of a box sooner. It counts most where turns are a big share of the race, such as the mile at Pine Lake, and least at a one-turn sprint. On an empty straight it does nothing.
+
+**Grit** decides how heavily mud and a crowd sit on a horse, and how much it finds late: it rallies in the last quarter mile, most of all when it is running dry or has a rival alongside.
+
+**Conditions limit abilities; they never add to them** (`conditions.ts`). Light rain makes light mud: slick, so it mostly takes Acceleration. Heavy rain makes heavy mud: deep, so it also takes Speed, Stamina and Grit. Grit helps a horse cope with both. A horse that loves mud is limited least, one that hates it most, and experience takes off up to half of the hate. Turf suffers less. Horses running behind others get mud in the face, which costs stamina for as long as they stay there.
 
 | Track | Front-runner wins | Stalker | Midpack | Closer | Loves mud | Fine | Hates mud |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Dry | 11% | 14% | 12% | 11% | 11% | 12% | 13% |
-| Light mud | 13% | 15% | 11% | 10% | 17% | 12% | 8% |
-| Heavy mud | 15% | 14% | 10% | 9% | 22% | 11% | 6% |
+| Dry | 11% | 14% | 13% | 12% | 11% | 12% | 14% |
+| Light mud | 13% | 15% | 11% | 11% | 18% | 12% | 8% |
+| Heavy mud | 14% | 15% | 10% | 10% | 24% | 11% | 6% |
 
 An even share is 12.5%. Each row is 2,160 simulated races.
 
@@ -198,7 +202,9 @@ The luck is set to match real betting favorites, who win about 38% of races. Ove
 
 | Predicted | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Wins | 39% | 22% | 13% | 10% | 6% | 5% | 3% | 1% |
+| Wins | 42% | 23% | 13% | 9% | 5% | 4% | 2% | 1% |
+
+Mud sorts a field out, so favorites win about 36% on a dry track, 41% in light mud and 51% in heavy mud.
 
 ### What is a ride worth?
 

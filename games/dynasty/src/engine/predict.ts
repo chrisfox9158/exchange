@@ -7,6 +7,7 @@
 // they drift.
 import { crowdHurts, DRY, onGround, sprayHurts, type Ground } from './conditions';
 import type { Horse, Quirk, Style } from './horse';
+import { turnsOf, type Layout } from './track';
 
 export interface Forecast {
   /** Expected lengths better than an average horse, before luck. */
@@ -21,18 +22,19 @@ export interface Forecast {
 const SHAPE: Record<Style, [number, number]> = { front: [0, 0], stalker: [-0.09, 0.32], midpack: [0.16, -0.16], closer: [0.06, 0.16] };
 /** How far back a style sits, so how much mud and traffic it meets. */
 const BACK: Record<Style, number> = { front: 0, stalker: 0.45, midpack: 0.8, closer: 1 };
-const HABIT: Partial<Record<Quirk, number>> = { quick: 0.55, slow: -0.9, railshy: -1.23, corners: 0.69, settles: 0.57, idles: -0.23 };
+const HABIT: Partial<Record<Quirk, number>> = { quick: 0.75, slow: -0.98, railshy: -1.39, corners: 0.7, settles: 0.62, idles: -0.13 };
 /** How sharply a length turns into a better chance. */
 const SHARP = 0.43;
 
 /** Every runner's forecast, in gate order. */
-export function predict(field: Horse[], metres: number, on: Ground = DRY): Forecast[] {
+export function predict(field: Horse[], layout: Layout, on: Ground = DRY): Forecast[] {
+  const metres = layout.distance, turns = turnsOf(layout);
   const long = Math.min(1, Math.max(0, (metres / 1609.344 - 0.75) / 0.75)); // 0 for a sprint, 1 for a mile and a half
   const lengths = field.map((h, gate) => {
     const a = onGround(h, on);
     const [sprint, extra] = SHAPE[h.style];
-    const abilities = (a.speed - 75) * (0.318 - 0.04 * long) + (a.accel - 75) * 0.21 + (a.stamina - 75) * (0.048 + 0.414 * long) + (a.strength - 75) * 0.129 + (a.heart - 75) * 0.124 + (h.jockey - 75) * 0.137;
-    const trip = sprint + extra * long - BACK[h.style] * sprayHurts(h, on) * 1.06 - (h.style === 'front' ? 0.4 : 1) * crowdHurts(h) * 0.07 - gate * 0.328;
+    const abilities = (a.speed - 75) * (0.32 - 0.03 * long) + (a.accel - 75) * 0.214 + (a.stamina - 75) * (0.039 + 0.461 * long) + (a.agility - 75) * (0.045 + 0.077 * turns) + (a.grit - 75) * 0.192 + (h.jockey - 75) * 0.132;
+    const trip = sprint + extra * long - BACK[h.style] * sprayHurts(h, on) * 1.07 - (h.style === 'front' ? 0.4 : 1) * crowdHurts(h) * 0.07 - gate * 0.323;
     return abilities + trip + h.quirks.reduce((sum, q) => sum + (HABIT[q] ?? 0), 0);
   });
   const weights = lengths.map((l) => Math.exp(l * SHARP));

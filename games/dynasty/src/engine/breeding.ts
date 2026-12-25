@@ -86,7 +86,7 @@ export function foaling(st: Season) {
     const ahead = headStart(stableOf(st, mare.owner)!.levels);
     const foal: GameHorse = {
       id: `h${st.nextId++}`, owner: mare.owner, place: 'field', sire: stud, dam: id, breeder: mare.owner, marks: Math.floor(roll(st) * 9973), ...blank(),
-      life: { name, sex, genes, age: 1, trained: { speed: ahead, accel: ahead, stamina: ahead, strength: ahead, heart: ahead }, seasoning: 0, condition: 100 },
+      life: { name, sex, genes, age: 1, trained: { speed: ahead, accel: ahead, stamina: ahead, agility: ahead, grit: ahead }, seasoning: 0, condition: 100 },
     };
     st.horses[foal.id] = foal;
     st.tree[foal.id] = { name, sex, sire: stud, dam: id, wins: 0 };

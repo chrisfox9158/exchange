@@ -3,6 +3,7 @@
 import { after, cardsOf, CROWN, ENTRY, LEGEND, OPENING, SEASONS, SPLIT, TEAM, WEEKS, type Moment, type Slot } from './calendar';
 import { BUILDING_NAMES, BUILDS, drillOf, easeOf, healOf, OPEN, PAIRS_AT, priceOf, reachOf, STEPS, START, type Building } from './buildings';
 import { bringIn, cantBreed, fairFee, foaling, FOAL_WEEK, mate, studs } from './breeding';
+import { meeting } from './circuit';
 import { groundFor } from './conditions';
 import { pick, roll } from './dice';
 import { LONGEST } from './horseNames';
@@ -15,6 +16,7 @@ import {
   barred, DAY_RIDER, fillPool, first, freeStalls, GATES, horsesOf, isCrown, nextSire, onBye, pay, PLAIN_PRICE, pruneTree, publicSires,
   STALL_COST, stableOf, START_CASH, type GameHorse, type Job, type Season, type Stable,
 } from './state';
+import { layoutFor } from './track';
 import type { Weather } from './weather';
 
 export * from './state';
@@ -474,7 +476,7 @@ function draw(st: Season) {
       [field[i], field[j]] = [field[j]!, field[i]!];
     }
     st.field[slot] = field;
-    st.odds[slot] = predict(field.map((id) => raceDay(st.horses[id]!.life, null, DAY_RIDER, ailing(st.horses[id]!))), card.distance, groundFor(st.weather, card.turf)).map((f) => f.odds);
+    st.odds[slot] = predict(field.map((id) => raceDay(st.horses[id]!.life, null, DAY_RIDER, ailing(st.horses[id]!))), layoutFor(meeting(card.track).shape, card.distance), groundFor(st.weather, card.turf)).map((f) => f.odds);
   }
 }
 /** Only stables with a horse in the main race have a say, and chance settles a tie. */
