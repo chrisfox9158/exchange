@@ -169,7 +169,7 @@ export class Retro {
 }
 
 /** Frees everything a scene put on the graphics card. */
-export function disposeScene(scene: THREE.Scene) {
+export function disposeScene(scene: THREE.Object3D) {
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     m.geometry?.dispose();

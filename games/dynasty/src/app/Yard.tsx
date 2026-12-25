@@ -2,23 +2,26 @@
 // A red dot on a building means something in it needs its owner.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { WEEKS, type Slot } from '../engine/calendar';
+import { START } from '../engine/buildings';
 import { ABILITIES } from '../engine/horse';
 import { JOB_NAMES } from '../engine/season';
 import type { Say, See } from './host';
 import { ABILITY, CLOSE, Feeding, OwnHorse, Scene, Tiers, Training, type Page } from './HorsePage';
 import { Clock, HorseRow, Market, Money, Name, Other, placeOf, Rivals, type Tell } from './Lists';
 import { money, short, Silks } from './pieces';
-import { livery, mapOf, Portrait } from './Portrait';
+import { livery, lots, mapOf, Portrait } from './Portrait';
 import { terms } from './SeasonPhone';
 import type { HorseView, SeasonView, StudView } from './seasonView';
 
 type Spot = 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
+/** The money page opens from the cash at the top, until a stable has a front office. */
+type Sign = Exclude<Spot, 'office'>;
 type At = { at: Spot | 'rivals' } | { at: 'horse'; id: string; page: Page } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
 /** Where each sign stands on the picture, in hundredths of its width and height. */
-const SIGNS: Record<Spot, [number, number]> = { track: [33, 30.5], barn: [6, 64], breeding: [66, 63], paddock: [6, 87], gate: [36, 88.5], office: [81, 84] };
+const SIGNS: Record<Sign, [number, number]> = { track: [16, 27.5], barn: [1.5, 46.5], breeding: [59, 54], paddock: [7, 69], gate: [63, 84] };
 /** Where horses stand on it. */
-const GRASS: [number, number][] = [[22, 74], [39, 77.5], [12, 78], [30, 80.5], [47, 73], [17, 81.5], [42, 71.5], [8, 74]];
-const RAIL: [number, number] = [70, 44.6];
+const GRASS: [number, number][] = [[24, 62], [37, 65], [15, 65.5], [32, 59], [41, 60], [17, 60], [28, 66.5], [41, 67]];
+const RAIL: [number, number] = [56, 43.2];
 
 export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say: (s: Say) => void }) {
   const { view } = see, { me } = view;
@@ -94,7 +97,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
           </div>
         </>
       );
-      case 'office': return <><Scene place="office" color={see.color} onBack={back} /><div className="pane"><Money view={view} /><Name name={me.name} tell={tell} /></div></>;
+      case 'office': return <><Scene place="gate" color={see.color} onBack={back} /><div className="pane"><Money view={view} /><Name name={me.name} tell={tell} /></div></>;
       case 'studs': return <Stallions view={view} mare={me.horses.find((h) => h.id === here.mare)} onBack={back} open={(id) => go({ at: 'stud', id, mare: here.mare })} />;
       case 'stud': {
         const stud = view.studs.find((s) => s.id === here.id);
@@ -114,7 +117,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
       <header>
         {!shown && <><Silks color={see.color} /><b>{me.name}<small>{me.legend} Legend</small></b></>}
         {view.left !== null && <Clock left={view.left} />}
-        <button onClick={() => visit('office')} className={me.cash < 0 ? 'owed' : ''} aria-label={`Money, ${money(me.cash)}`}>{short(me.cash)}</button>
+        <button onClick={() => visit('office')} className={me.cash < 0 ? 'owed' : ''} aria-label={`Money, ${money(me.cash)}`}>{short(me.cash)}{!shown && me.cash < 0 && !visited.includes('office') && <i className="dot" />}</button>
       </header>
       {see.why && <p className="why" role="alert">{see.why}.</p>}
       {shown ? <section className="body" key={JSON.stringify(here)}>{shown}</section> : <Map view={view} color={see.color} visited={visited} visit={visit} open={open} tell={tell} />}
@@ -144,23 +147,25 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
   const racing = me.horses.filter((h) => h.place === 'racing'), foals = me.horses.filter((h) => h.foal), idle = me.horses.filter((h) => h.seen === 'paddock'), out = idle.length - foals.length;
   const working = me.onBye ? [] : racing.filter((h) => h.job.name !== 'rest'), lap = me.horses.find((h) => h.seen === 'track');
   const ready = me.horses.filter((h) => h.place === 'breeding' && h.sex === 'filly' && !h.breed && !h.carrying).length;
-  const said: Record<Spot, [string, string]> = {
+  const said: Record<Sign, [string, string]> = {
     track: ['Training track', me.onBye ? 'Bye week' : working.length ? `${working.length} working` : 'All resting'],
     barn: ['Racing barn', `${racing.length} of ${me.stalls.racing} stalls`],
     breeding: ['Breeding barn', now.week > 3 ? 'Closed for now' : now.week === 3 ? 'Last week' : ready ? `${ready} ready` : `Open to week 3`],
     paddock: ['Paddock', [foals.length && `${foals.length} ${foals.length === 1 ? 'foal' : 'foals'}`, out && `${out} resting`].filter(Boolean).join(', ') || 'Empty'],
     gate: ['Front gate', `${view.market.length} for sale`],
-    office: ['Office', me.cash < 0 ? 'In debt' : 'Money'],
   };
-  const spot = ([x, y]: [number, number], n: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, zIndex: Math.round(y), transform: n % 2 ? 'scaleX(-1)' : undefined });
+  const [back, ...near] = lots(START); // the track, then everything in front of it
+  const spot = ([x, y]: [number, number], n: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, transform: n % 2 ? 'scaleX(-1)' : undefined });
   return (
     <>
       <div className="map-box">
         <div className="map-in" style={{ backgroundImage: `url(${mapOf(now.week > 4)})` }}>
+          <img src={back} alt="" />
           {lap && <Portrait key={lap.id} hide={lap.hide} shot="lap" rider={color} style={spot(RAIL, 0)} />}
+          {near.map((src) => <img key={src} src={src} alt="" />)}
           <img src={livery('map', color)} alt="" />
           {idle.slice(0, GRASS.length).map((h, i) => <Portrait key={h.id} hide={h.hide} shot="mini" foal={h.foal} style={spot(GRASS[i]!, i)} />)}
-          {(Object.keys(SIGNS) as Spot[]).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
+          {(Object.keys(SIGNS) as Sign[]).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
         </div>
       </div>
       <div className="dash">

@@ -12,6 +12,7 @@ import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
 import { Ranch } from '../tv/ranch';
 import { SaleScene } from '../tv/yard';
+import { START } from '../engine/buildings';
 import { horsesOf, whereabouts } from '../engine/season';
 import { hideOf } from './seasonView';
 import { goingOf, RaceScene } from '../tv/raceScene';
@@ -21,7 +22,7 @@ import { SeasonBoard } from './SeasonBoard';
 import { Arrow, Cloth, conditions, describe, Silks } from './pieces';
 
 /** Seconds the ranch picture stays with each stable. */
-const VISIT = 7;
+const VISIT = 8;
 const CODE_KEY = 'dynasty.room';
 
 export function TV({ onExit }: { onExit: () => void }) {
@@ -72,6 +73,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       const st = host.phase === 'season' ? host.season : null;
       if (!st || !['ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
       if (st.now.step === 'ranch') {
+        const visit = Math.floor(clockwork / VISIT);
         const late = st.now.week > 4;
         if (!yard.ranch || yard.late !== late) {
           yard.ranch?.dispose();
@@ -79,16 +81,18 @@ export function TV({ onExit }: { onExit: () => void }) {
           yard.late = late;
           yard.shown = '';
         }
-        const at = st.stables[Math.floor(clockwork / VISIT) % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
+        const at = st.stables[visit % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
         const out = own.flatMap((h) => { const spot = whereabouts(st, h); return spot === 'barn' ? [] : [{ h, works: spot === 'track' }]; }), { main, trim } = colors(at.color);
         const key = `${at.id} ${out.map(({ h, works }) => `${h.id}${works}`).join()}`;
         if (yard.shown !== key) {
+          yard.ranch.build(START);
           yard.ranch.show(main, trim, out.map(({ h, works }) => ({ look: wears(hideOf(h)), foal: h.life.age < 2, works })));
           yard.shown = key;
           host.featured = at.id;
           beat((n) => n + 1);
         }
-        yard.ranch.draw(w.retro, clockwork);
+        // The camera takes a different path on each visit.
+        yard.ranch.film(w.retro, clockwork, visit + Math.floor(visit / st.stables.length), (clockwork / VISIT) % 1);
         return true;
       }
       yard.ring ??= new SaleScene();

@@ -17,6 +17,7 @@ import { morning, pasture } from './yard';
 import { Ranch } from './ranch';
 import { COLORS } from './looks';
 import { Retro } from './kit';
+import { BUILDINGS, GROWS, START } from '../engine/buildings';
 const SHOTS = { body: [216, 162, 17.5, [-0.1, 1.5, 8.4], [0, 1.08, 0], -0.5], head: [72, 72, 7.3, [2.4, 1.9, 7], [0.74, 1.7, 0], -0.55], gallop: [150, 100, 13.5, [-0.4, 1.9, 13], [-0.05, 1.2, 0], 0], lap: [30, 24, 12, [0, 9, 12], [0, 1.2, 0], 0], mini: [30, 24, 10.5, [0, 9, 12], [0, 0.95, 0], 0.15] };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 function shoot(shot, look) {
@@ -53,10 +54,17 @@ window.make = () => {
   out['bg-white'] = ground(pasture('white'), 24, [-1.1, 1.6, 9], [0.6, 1.5, 0]);
   out['bg-track'] = ground(morning(), 20, [-0.6, 1.8, 11], [-0.2, 1.45, 0]);
   const plain = {}, spring = new Ranch(false), autumn = new Ranch(true);
-  for (const v of ['gate', 'office']) out['bg-' + v] = png(plain[v] = place(260, 130, (retro) => spring.draw(retro, 0, v)));
-  out['map-spring'] = png(plain.map = place(260, 400, (retro) => spring.draw(retro, 0, 'map')));
-  out['map-autumn'] = png(place(260, 400, (retro) => autumn.draw(retro, 0, 'map')));
-  for (const c of COLORS) { spring.show(c.main, c.trim, []); for (const v of ['map', 'gate', 'office']) out['livery-' + v + '-' + c.id] = png(only(plain[v], place(260, v === 'map' ? 400 : 130, (retro) => spring.draw(retro, 0, v)), 0)); }
+  const none = Object.fromEntries(BUILDINGS.map((b) => [b, 0])), still = (ranch, v) => place(260, v === 'map' ? 400 : 130, (retro) => ranch.still(retro, v));
+  spring.build(START);
+  out['bg-gate'] = png(plain.gate = still(spring, 'gate'));
+  spring.build(none);
+  autumn.build(none);
+  out['map-spring'] = png(plain.map = still(spring, 'map'));
+  out['map-autumn'] = png(still(autumn, 'map'));
+  // Each building at each stage by itself, to lay over the empty ranch from the back to the front.
+  for (const b of BUILDINGS) if (b !== 'office') GROWS[b].forEach((level, i) => { spring.build({ ...none, [b]: level }); out['lot-' + b + '-' + (i + 1)] = png(only(plain.map, still(spring, 'map'), 0)); });
+  const lots = { map: none, gate: START };
+  for (const c of COLORS) { spring.show(c.main, c.trim, []); for (const v of ['map', 'gate']) { spring.build(lots[v]); out['livery-' + v + '-' + c.id] = png(only(plain[v], still(spring, v), 0)); } }
   return out;
 };`;
 const { outputFiles } = await build({ stdin: { contents: page, resolveDir: here('../src/tv'), loader: 'ts' }, bundle: true, write: false, format: 'iife' });

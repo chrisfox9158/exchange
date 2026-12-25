@@ -27,7 +27,7 @@ const Icon = ({ name }: { name: JobName }) => <svg className="icon" viewBox="0 0
 /** The picture across the top of every page at the ranch, with the way back. */
 export function Scene({ place, color, onBack, children }: { place: Place; color?: string; onBack: () => void; children?: ReactNode }) {
   return (
-    <div className="scene" style={{ backgroundImage: [...(color && (place === 'gate' || place === 'office') ? [livery(place, color)] : []), backdrop(place)].map((u) => `url(${u})`).join() }}>
+    <div className="scene" style={{ backgroundImage: [...(color && place === 'gate' ? [livery(place, color)] : []), backdrop(place)].map((u) => `url(${u})`).join() }}>
       <button className="back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg></button>
       {children}
     </div>
