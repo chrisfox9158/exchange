@@ -15,6 +15,7 @@ import { sideValue } from '../../engine/deals';
 import { Co, LotName, Rich, lotRef } from '../Rich';
 import { pendingMerger, previewMerger, type MergerPreview } from '../../engine/preview';
 import { GameSummary } from '../Summary';
+import { canBuzz, useBuzz } from './buzz';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
@@ -31,6 +32,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
   const now = useClock(snap.show.paceUntil);
   const paced = now < snap.show.paceUntil;
   const held = useHeld(snap, paced);
+  const [buzz, setBuzz] = useBuzz(state, me, paced);
 
   useEffect(() => {
     if (!error) return;
@@ -100,6 +102,13 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
           <DealMaker state={state} me={me} act={act} />
           <Holdings state={state} me={me} />
         </fieldset>
+      )}
+
+      {tab === 'play' && canBuzz() && (
+        <label className="buzz-toggle">
+          <input type="checkbox" checked={buzz} onChange={(e) => setBuzz(e.target.checked)} />
+          Buzz when it's your move
+        </label>
       )}
     </div>
   );

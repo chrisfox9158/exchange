@@ -3843,3 +3843,12 @@ button.danger {
 .side-give h4 {
   color: #a32020;
 }
+
+.buzz-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0.2rem 1rem;
+  font-size: 0.9rem;
+  color: var(--mint-text);
+}
