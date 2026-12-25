@@ -1,5 +1,10 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow/latin-700.css';
+import '@fontsource/besley/latin-600.css';
+import '@fontsource/besley/latin-800.css';
 import '@fontsource/barlow-condensed/600';
 import '@fontsource/barlow-condensed/700';
 import '@fontsource/barlow-condensed/800';

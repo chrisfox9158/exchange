@@ -32,7 +32,9 @@
   },
   "dependencies": {
     "@fontsource/archivo": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/besley": "^5.3.1",
     "@fontsource/big-shoulders-display": "^5.3.1",
     "@fontsource/old-standard-tt": "^5.3.1",
     "peerjs": "^1.5.5",

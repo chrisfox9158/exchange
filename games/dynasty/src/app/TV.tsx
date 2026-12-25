@@ -10,8 +10,10 @@ import { ground, miles, MILE, type Layout } from '../engine/track';
 import { WEATHER, weatherName } from '../engine/weather';
 import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
-import { RanchScene, SaleScene } from '../tv/yard';
-import { horsesOf } from '../engine/season';
+import { Ranch } from '../tv/ranch';
+import { SaleScene } from '../tv/yard';
+import { START } from '../engine/buildings';
+import { horsesOf, whereabouts } from '../engine/season';
 import { hideOf } from './seasonView';
 import { goingOf, RaceScene } from '../tv/raceScene';
 import { RaceSound } from '../tv/raceSound';
@@ -19,6 +21,8 @@ import { RaceHost } from './host';
 import { SeasonBoard } from './SeasonBoard';
 import { Arrow, Cloth, conditions, describe, Silks } from './pieces';
 
+/** Seconds the ranch picture stays with each stable. */
+const VISIT = 8;
 const CODE_KEY = 'dynasty.room';
 
 export function TV({ onExit }: { onExit: () => void }) {
@@ -57,7 +61,7 @@ export function TV({ onExit }: { onExit: () => void }) {
   // The picture: one loop drives the rules and the scene together.
   useEffect(() => {
     const w = (world.current = { retro: new Retro(canvas.current!), scene: null as RaceScene | null, track: '', field: null as unknown });
-    const yard = { ranch: null as RanchScene | null, late: false, ring: null as SaleScene | null, shown: '' };
+    const yard = { ranch: null as Ranch | null, late: false, ring: null as SaleScene | null, shown: '' };
     const wears = (h: Hide) => ({ coat: h.coat, ...markings(h.marks) });
     let raf = 0;
     let last = performance.now();
@@ -69,22 +73,26 @@ export function TV({ onExit }: { onExit: () => void }) {
       const st = host.phase === 'season' ? host.season : null;
       if (!st || !['ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
       if (st.now.step === 'ranch') {
+        const visit = Math.floor(clockwork / VISIT);
         const late = st.now.week > 4;
         if (!yard.ranch || yard.late !== late) {
           yard.ranch?.dispose();
-          yard.ranch = new RanchScene(late);
+          yard.ranch = new Ranch(late);
           yard.late = late;
           yard.shown = '';
         }
-        const at = st.stables[Math.floor(clockwork / 18) % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
-        const key = `${at.id} ${own.map((h) => h.id).join()}`;
+        const at = st.stables[visit % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
+        const out = own.flatMap((h) => { const spot = whereabouts(st, h); return spot === 'barn' ? [] : [{ h, works: spot === 'track' }]; }), { main, trim } = colors(at.color);
+        const key = `${at.id} ${out.map(({ h, works }) => `${h.id}${works}`).join()}`;
         if (yard.shown !== key) {
-          yard.ranch.show(own.map((h) => ({ look: wears(hideOf(h)), foal: h.life.age < 2 })));
+          yard.ranch.build(START);
+          yard.ranch.show(main, trim, out.map(({ h, works }) => ({ look: wears(hideOf(h)), foal: h.life.age < 2, works })));
           yard.shown = key;
           host.featured = at.id;
           beat((n) => n + 1);
         }
-        yard.ranch.draw(w.retro, clockwork);
+        // The camera takes a different path on each visit.
+        yard.ranch.film(w.retro, clockwork, visit + Math.floor(visit / st.stables.length), (clockwork / VISIT) % 1);
         return true;
       }
       yard.ring ??= new SaleScene();
@@ -197,7 +205,7 @@ export function TV({ onExit }: { onExit: () => void }) {
   return (
     <div className="tv-frame">
       <div className="tv" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <canvas ref={canvas} />
+        <canvas ref={canvas} className={host.phase === 'season' && host.season?.now.step === 'ranch' && !host.season.over ? 'peek' : ''} />
         <div className="arrows" ref={arrows}>
           {(host.phase === 'race' || host.phase === 'result') && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>

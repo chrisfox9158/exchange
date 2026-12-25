@@ -5,7 +5,7 @@ import { after, CARDS, OPENING, WEEKS, type Moment, type Step } from '../src/eng
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { overall } from '../src/engine/life';
 import { selling } from '../src/engine/market';
-import { apply, barred, horsesOf, newSeason, PLAIN_PRICE, stableOf, STALL_COST, START_CASH, TOO_TIRED, type Season, type SeasonAction } from '../src/engine/season';
+import { apply, barred, horsesOf, newSeason, PLAIN_PRICE, stableOf, STALL_COST, START_CASH, TOO_TIRED, whereabouts, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
 const fresh = (n = 3) => newSeason(people(n), 11);
@@ -204,3 +204,21 @@ it('survives anything a table of players might press, for three years', () => {
   }
   expect(kinds.size).toBeGreaterThanOrEqual(15);
 }, 60_000);
+
+describe('where the horses are', () => {
+  const work = (st: Season, n: number) => { const st2 = structuredClone(st); horsesOf(st2, 's0', 'racing').slice(0, n).forEach((h) => { h.job = { name: 'speed', hard: false }; }); return st2; };
+  const spots = (st: Season) => horsesOf(st, 's0').map((h) => whereabouts(st, h));
+  const four = () => { const st = to(fresh(), 'ranch', 1); st.stables[0]!.cash = 500000; return act(st, { type: 'buyPlain', stable: 's0', age: 2 }, { type: 'buyPlain', stable: 's0', age: 3 }); };
+  it('puts resting horses in the paddock', () => {
+    const st = four();
+    expect(spots(st).length).toBeGreaterThan(2);
+    expect(spots(st).every((s) => s === 'paddock')).toBe(true);
+  });
+  it('shows one working horse on the track and leaves the others in the barn', () => {
+    const st = work(four(), 3), all = spots(st);
+    expect(all.filter((s) => s === 'track')).toHaveLength(1);
+    expect(all.filter((s) => s === 'barn')).toHaveLength(2);
+    const picks = new Set([1, 2, 3, 4, 5, 6].map((week) => horsesOf({ ...st, now: { ...st.now, week } }, 's0').findIndex((h) => whereabouts({ ...st, now: { ...st.now, week } }, h) === 'track')));
+    expect(picks.size).toBeGreaterThan(1);
+  });
+});

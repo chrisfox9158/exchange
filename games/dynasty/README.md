@@ -42,6 +42,14 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 - Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
 - You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.
 
+### The ranch
+
+The phone's menu is the ranch from above. Tap a building to work there: the training track (work and feed), racing barn (your stalls and the bye), breeding barn, paddock, or front gate (horses for sale and the other stables). Money and your stable's name open from the cash at the top. A red dot marks a building that needs you. Dots go out once you've looked, except for offers, which stay until answered.
+
+Resting horses and foals are out in the paddock. One horse in work, a different one from week to week, is on the track with a rider. The rest are in the barn. The gate wears the stable's racing colors. The TV's camera flies over every stable in turn, beside the news and who is ready.
+
+A new ranch is mostly open grass. `buildings.ts` lists all seven buildings, and `ranch.ts` can already draw each at every stage of its growth, on a lot big enough for the last one. The vet clinic, scouting office, bunkhouse and front office can't be built yet, and nothing can be upgraded yet.
+
 ### Horses and their families
 
 Every horse comes from the generator (`generator.ts`). It is a real foal of one of eight public stallions, bred by the same rules as a foal of your own, so families share strengths, coats, habits and often a word in their names. One stallion retires each year.
@@ -85,6 +93,7 @@ Each horse inherits one favorite, which adds 6 points of condition a week. You f
 ### Breeding
 
 - Send a mare or any filly of three or more to a stallion in weeks 1 to 3. She can't race again that year. The foal arrives in week 4, belongs to the mare's owner, costs nothing to keep, and joins the stable at two.
+- A stallion's letters are his own, at his best age. They never depend on his foals. His page also shows how his grown foals turned out, and a likely range for a foal with your mare. The range uses only what a breeder could know, and is right about four times in five.
 - A shared grandparent makes a foal less tough, and a shared parent or a parent and child much less so.
 - A retired stallion stands for a fee you set, for up to three outside mares a year.
 - **Legend from bloodlines:** a winner you bred and still own earns half again. One you bred or sired for somebody else earns you a quarter.
@@ -193,10 +202,10 @@ Jockeys, trainers, buildings, medicine, injuries, tack, scouting, events, shady 
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `breeding.ts` (stallions, foals, relatives), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings and when they grow), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
-| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain and `yard.ts` for the ranch and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `SeasonPhone.tsx` and `HorsePage.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's horse pictures in `src/pictures/` are drawn from the TV's own 3D horse by `scripts/portraits.mjs`. Phones never download three.js. |
+| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `SeasonPhone.tsx` (race week), `HorsePage.tsx` and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. Phones never download three.js. |
 | `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop
