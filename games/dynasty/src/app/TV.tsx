@@ -70,10 +70,10 @@ export function TV({ onExit }: { onExit: () => void }) {
     /** Between races: the ranch, or a horse in the ring. False when the track should show instead. */
     const home = (): boolean => {
       const st = host.phase === 'season' ? host.season : null;
-      if (!st || !['ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
-      if (st.now.step === 'ranch') {
+      if (!st || !['signing', 'signed', 'ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
+      if (['signing', 'signed', 'ranch'].includes(st.now.step)) {
         const visit = Math.floor(clockwork / VISIT);
-        const late = st.now.week > 4;
+        const late = st.now.week > 4 || st.now.week === 0;
         if (!yard.ranch || yard.late !== late) {
           yard.ranch?.dispose();
           yard.ranch = new Ranch(late);
@@ -105,7 +105,7 @@ export function TV({ onExit }: { onExit: () => void }) {
         host.eyed = eyed;
         beat((n) => n + 1);
       }
-      yard.ring.draw(w.retro, clockwork, live ? 1 : -0.4);
+      yard.ring.draw(w.retro, clockwork, st.now.step === 'auction' ? 0 : -0.4);
       return true;
     };
     const draw = (seconds: number) => {
@@ -204,7 +204,7 @@ export function TV({ onExit }: { onExit: () => void }) {
   return (
     <div className="tv-frame">
       <div className="tv" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <canvas ref={canvas} className={host.phase === 'season' && host.season?.now.step === 'ranch' && !host.season.over ? 'peek' : ''} />
+        <canvas ref={canvas} className={host.phase === 'season' && ['signing', 'ranch', 'auction'].includes(host.season?.now.step ?? '') && !host.season?.over ? 'peek' : ''} />
         <div className="arrows" ref={arrows}>
           {(host.phase === 'race' || host.phase === 'result') && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>
@@ -266,7 +266,7 @@ function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void;
       </section>
       <section className="panel season-box">
         <h2>Season, early build</h2>
-        <p>Run a stable for ten years: buy, breed, train and race. No staff, medicine or events yet.</p>
+        <p>Run a stable for ten years: buy, breed, train, hire and race. No scouting, tack or events yet.</p>
         <button className="go" disabled={!host.seats.some((s) => s.here && s.token !== 'keyboard')} onClick={() => (RaceHost.saved() && !replace ? setReplace(true) : host.startSeason())}>{replace ? 'Replace the saved one' : 'Start a season'}</button>
         {RaceHost.saved() && <button className="plain" onClick={() => host.resume()}>Resume the saved one</button>}
       </section>

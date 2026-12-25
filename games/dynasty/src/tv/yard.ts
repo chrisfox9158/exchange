@@ -98,45 +98,62 @@ export function morning(): THREE.Scene {
   return scene;
 }
 
-function ring(): THREE.Scene {
+/** The sale ring: sand under an open sky, with the bidders in the shade of a striped awning behind it. */
+export function ring(): THREE.Scene {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07101f);
-  scene.fog = new THREE.Fog(0x07101f, 14, 34);
-  scene.add(new THREE.HemisphereLight(0x8fa6c8, 0x4a3524, 0.9));
-  const spot = (x: number, y: number, z: number, i: number, c = 0xffe9c4) => { const s = new THREE.SpotLight(c, i, 40, 0.5, 0.6, 1.2); s.position.set(x, y, z); s.target.position.set(0, 0.6, 0); scene.add(s, s.target); };
-  spot(-4, 8.5, 6, 74);
-  spot(5, 8.5, 5, 50);
-  spot(0, 9, -5, 60, 0xbfd4ff);
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(5.4, 40), new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => speckle(g, w, h, '#a07c52', ['#93704a', '#ad895d', '#8a6843', '#b59468'], 1700, 3, 2), [3, 3]) }));
+  scene.fog = new THREE.Fog(0xd9d8cc, 40, 260);
+  scene.add(new THREE.HemisphereLight(0xcfe0f2, 0x8a7a58, 1.5));
+  const sun = new THREE.DirectionalLight(0xffe0ac, 2.9);
+  sun.position.set(-5, 6, 7);
+  scene.add(sun, heavens(), grass());
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(6.2, 40), new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (g, w, h) => speckle(g, w, h, '#cbb084', ['#bfa377', '#d6bd93', '#b99b6e', '#dcc6a0'], 1700, 3, 2), [3, 3]) }));
   sand.rotation.x = -Math.PI / 2;
+  sand.position.y = 0.03;
   scene.add(sand);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), flat(0x1d1712));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.02;
-  scene.add(floor);
-  // Ring rail, back half only, so it never crosses the horse
-  const brass = new THREE.MeshPhongMaterial({ color: 0xb98a2f, shininess: 60, specular: 0xffe0a0 });
-  for (const y of [0.55, 1.05]) { const r = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.045, 5, 40, Math.PI), brass); r.rotation.x = -Math.PI / 2; r.position.y = y; scene.add(r); }
-  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI; box(scene, 0.07, 1.1, 0.07, Math.cos(a) * 5.5, 0.55, -Math.sin(a) * 5.5, brass); }
-  // Panelled wall and curtain
-  const wood = canvasTex(64, 64, (g, w, h) => { speckle(g, w, h, '#4a2f1c', ['#43290f', '#533621', '#3d2616'], 300, 2, 14); g.fillStyle = '#2a190e'; g.fillRect(0, 0, 3, 64); g.fillRect(0, 0, 64, 3); g.fillStyle = '#6b4a2f'; g.fillRect(3, 3, 2, 61); g.fillRect(3, 3, 61, 1); }, [16, 2]);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 4), new THREE.MeshLambertMaterial({ map: wood }));
-  wall.position.set(0, 2, -9);
-  scene.add(wall);
-  const cur = new THREE.PlaneGeometry(34, 7, 150, 1), cp = cur.attributes.position!;
-  for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 5.2) * 0.16 + Math.sin(cp.getX(i) * 2.1) * 0.08);
-  cur.computeVertexNormals();
-  const curtain = new THREE.Mesh(cur, flat(0x1c3a72));
-  curtain.position.set(0, 7.4, -8.8);
-  scene.add(curtain);
-  box(scene, 34, 0.18, 0.2, 0, 4, -8.8, brass);
-  // The bidders, in shadow behind the rail
-  const crowd = canvasTex(256, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let r = 0; r < 2; r++) for (let i = 0; i < 17; i++) { const x = i * 15 + r * 7 + rnd(i + r * 40) * 4, y = 12 + r * 14 + rnd(i * 3 + r) * 4; g.fillStyle = ['#26262c', '#33303a', '#2b3a4e', '#4a3b2f', '#3f2a2c'][Math.floor(rnd(i * 7 + r) * 5)]!; g.fillRect(x - 5, y + 8, 12, 50); g.fillStyle = '#8a6650'; g.fillRect(x - 1, y, 6, 8); g.fillStyle = ['#201814', '#5b4a35', '#c9bfa8', '#2f2018'][Math.floor(rnd(i * 5 + r) * 4)]!; g.fillRect(x - 2, y - 2, 8, 3); if (rnd(i + r) > 0.6) g.fillRect(x - 5, y, 14, 1); } }, [1, 1]);
-  for (const x of [-8, 0, 8]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.1), new THREE.MeshLambertMaterial({ map: crowd, alphaTest: 0.5 })); c.position.set(x, 1.1, -7.6 + Math.abs(x) * 0.02); scene.add(c); }
+  // The rail goes round the back half only, so it never crosses the horse.
+  const white = flat(0xf2efe6), green = flat(0x2f5a44);
+  for (const y of [0.6, 1.1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.055, 5, 40, Math.PI), white); r.rotation.x = -Math.PI / 2; r.position.y = y; scene.add(r); }
+  for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI; box(scene, 0.11, 1.15, 0.11, Math.cos(a) * 6.2, 0.57, -Math.sin(a) * 6.2, white); }
+  // A stand of three steps, its back wall, and the awning over it.
+  const planks = boards('#a5794c', ['#997044', '#b18557', '#8f6840'], 'rgba(60,30,10,.4)');
+  for (let i = 0; i < 3; i++) box(scene, 26, 0.55 + i * 0.5, 1.3, 0, (0.55 + i * 0.5) / 2, -9 - i * 1.3, planks);
+  box(scene, 26, 4.6, 0.2, 0, 2.3, -12.6, barnWhite());
+  for (let x = -13; x <= 13; x += 5.2) box(scene, 0.2, 4.3, 0.2, x, 2.15, -8, white);
+  const stripes = canvasTex(64, 16, (g, w, h) => { g.fillStyle = '#f2ead6'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f6b4c'; g.fillRect(0, 0, w / 2, h); }, [15, 1]);
+  const cloth = new THREE.MeshLambertMaterial({ map: stripes, side: THREE.DoubleSide });
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(27, 5.4), cloth);
+  roof.rotation.x = -Math.PI / 2 + 0.24;
+  roof.position.set(0, 4.95, -10.2);
+  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(27, 0.6), cloth);
+  skirt.position.set(0, 4.05, -7.55);
+  scene.add(roof, skirt);
+  const people = canvasTex(256, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 17; i++) {
+      const x = i * 15 + rnd(i) * 4, y = 8 + rnd(i * 3) * 5;
+      g.fillStyle = ['#7a3a34', '#e6dcc4', '#3f5d7a', '#c79a4a', '#5d6b3c', '#8a94a0'][Math.floor(rnd(i * 7) * 6)]!;
+      g.fillRect(x - 5, y + 9, 13, 55);
+      g.fillStyle = ['#e0ae84', '#b97c4f', '#8a5636', '#f1c9a5'][Math.floor(rnd(i * 11) * 4)]!;
+      g.fillRect(x - 1, y, 6, 9);
+      g.fillStyle = ['#2b1d14', '#d9c79a', '#f4f0e4', '#5a3a1e'][Math.floor(rnd(i * 5) * 4)]!;
+      g.fillRect(x - 2, y - 3, 8, 4);
+      if (rnd(i) > 0.5) g.fillRect(x - 5, y, 14, 2);
+    }
+  });
+  for (let row = 0; row < 3; row++) for (const x of [-8.6, 0, 8.6]) {
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.7), new THREE.MeshLambertMaterial({ map: people, alphaTest: 0.5 }));
+    c.position.set(x + row * 0.35, 1.2 + row * 0.5, -8.9 - row * 1.3);
+    scene.add(c);
+  }
+  // The auctioneer's box
+  box(scene, 2.4, 1.5, 1.2, -5.2, 0.75, -7.2, green);
+  box(scene, 2.7, 0.12, 1.4, -5.2, 1.55, -7.2, white);
+  const T = SPRING.map((tones, i) => treeTex('oak', 1 + i * 45, tones));
+  trees(scene, Array.from({ length: 50 }, (_, i): [number, number, number] => [-90 + i * 3.8, -40 - rnd(i) * 40, 10 + rnd(i * 7) * 7]), T);
   return scene;
 }
 
-/** The sale ring, with one horse under the lights. */
+/** The sale ring, with one horse in it. */
 export class SaleScene {
   private scene = ring();
   private cam = new THREE.PerspectiveCamera(27, W / H, 0.1, 80);

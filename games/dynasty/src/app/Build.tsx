@@ -14,7 +14,7 @@ export function Build({ what, view: { me }, choose, onBack, tell }: { what: Buil
     <>
       <Scene place="red" key={closeUp(what, level)} picture={closeUp(what, level)} onBack={onBack} />
       <div className="pane build">
-        <div className="seg3 four">{OPEN.map((b) => <button key={b} aria-pressed={b === what} onClick={() => choose(b)}>{BUILDING_NAMES[b]}<small>{me.levels[b] ? `Level ${me.levels[b]}` : 'Not built'}</small></button>)}</div>
+        <div className="seg3 five">{OPEN.map((b) => <button key={b} aria-pressed={b === what} onClick={() => choose(b)}>{BUILDING_NAMES[b].replace('Training track', 'Track').replace('Racing barn', 'Racing').replace('Breeding barn', 'Breeding').replace('Vet clinic', 'Vet')}<small>{me.levels[b] ? `Level ${me.levels[b]}` : 'Not built'}</small></button>)}</div>
         <div className="ladder" role="img" aria-label={`Level ${level} of ${TOP}`}>{Array.from({ length: TOP }, (_, i) => <i key={i} className={`${i < level ? 'on' : i === level ? 'next' : ''}${steps[i + 1] ? ' big' : ''}`}>{i + 1}</i>)}</div>
         {price !== null && (
           <div className="offer">

@@ -52,6 +52,7 @@ export function buy(st: Season, s: Stable, h: GameHorse, price: number) {
   pay(st, s, `Bought ${h.life.name}`, -price);
   if (from) pay(st, from, `Sold ${h.life.name} to ${s.name}`, price);
   if (from) st.news.unshift(`${s.name} bought ${h.life.name} from ${from.name}.`);
+  h.told = [];
   hand(st, h, s);
 }
 export function quickSell(st: Season, s: Stable, h: GameHorse) {

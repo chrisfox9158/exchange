@@ -1,5 +1,5 @@
 // Horse names. Mostly dry and believable, sometimes a joke, and families share a word.
-// Real racing allows 18 characters, spaces included, and so does this.
+// Real racing allows 18 characters, spaces included, and so does this. A filly never gets a gentleman's name.
 import { pick, roll, type Dice } from './dice';
 import type { Sex } from './life';
 
@@ -28,7 +28,26 @@ const LAST = [
 const WHO = ["Preacher's", "Widow's", "Sheriff's", "Butcher's", "Banker's", "Teacher's", "Sailor's", "Grandpa's", "Barber's", "Judge's", "Mayor's", "Miller's", "Drummer's", "Aunt Pearl's"];
 const WHAT = ['Boots', 'Walk', 'Sale', 'Bluff', 'Lament', 'Holiday', 'Share', 'Shadow', 'Secret', 'Fiddle', 'Hat', 'Wager', 'Daughter', 'Alibi'];
 const PLACE = ['Tulsa', 'Abilene', 'Duluth', 'Macon', 'Laramie', 'Toledo', 'Paducah', 'Amarillo', 'Biloxi', 'Yuma', 'Wichita', 'Savannah', 'Omaha', 'Natchez', 'Cheyenne', 'Saginaw'];
-const THING = ['Ticket', 'Overcoat', 'Telegram', 'Local', 'Alibi', 'Handshake', 'Moonlight', 'Freight', 'Sunday', 'Gentleman', 'Serenade', 'Detour', 'Regular', 'Farewell'];
+const THING = ['Ticket', 'Overcoat', 'Telegram', 'Local', 'Alibi', 'Handshake', 'Moonlight', 'Freight', 'Sunday', 'Gentleman', 'Serenade', 'Detour', 'Regular', 'Farewell', 'Songbird', 'Duchess'];
+
+/** Names from the lists above that only suit one sex, and the words that make a pair suit only one. */
+const HIS = new Set([
+  'Mister Vale', 'Marshal Law', 'Undersheriff', 'Quartermaster', 'Vestryman', 'Longshoreman', 'Man of Letters', 'Barrister', 'Postmaster', 'Tollkeeper',
+  'Gentleman', 'Dad Bod', 'Back Seat Romeo', 'Ex Wife Paid', 'Mywifethinksitsold', 'Hecantbeserious', 'Repo Man Cometh', 'Harder Than I Look', 'Lunch Break Lover', '@ and Sons',
+]);
+const HERS = new Set(['Daughter', 'Songbird', 'Duchess', 'She Said Maybe']);
+/** Plain names for fillies and mares only. */
+const LADIES = [
+  'Church Soprano', 'Best Bonnet', 'Dowager', 'Night Nurse', 'Head Mistress', 'Madam Chairman', 'Sunday Hat', 'Leading Lady', 'Rummage Queen', 'Prairie Widow',
+  'Miss Demeanor', 'Aunt Philippa', 'Ladies Auxiliary', 'Cotillion', 'Seamstress', 'Calamity June', 'Second Soprano', 'Her Own Money', 'Debutante Ball', 'Maid of the Mill',
+  'Governess', 'Queen of Ruin', 'Lady of Leisure', 'Mother Superior', 'Belle of Dayton',
+].filter((n) => n.length <= LONGEST);
+const LADY_JOKES = ['Hers in the Split', 'Shes Not Yours', 'Mother in Law Suite', 'Alimony Annie', 'Hell Hath No Furry', 'Shewantsthebarn', 'Sheknowswhereyouat', 'Momsaidno'].filter((n) => n.length <= LONGEST);
+/** Whether a name from any list suits this horse. */
+export const suits = (name: string, sex: Sex) => {
+  const not = sex === 'filly' ? HIS : HERS;
+  return !not.has(name) && !not.has(name.split(' ').pop()!) && !(sex !== 'filly' && (LADIES.includes(name) || LADY_JOKES.includes(name)));
+};
 
 /** Cheap horses get the jokes, often with the spaces squeezed out. */
 const JOKES = [
@@ -61,14 +80,16 @@ export function newName(d: Dice, taken: Set<string>, sex: Sex = 'colt', grade: G
   for (let tries = 0; ; tries++) {
     const joke = roll(d) < JOKE[grade];
     const kin = !!word && roll(d) < 0.33;
-    const how = roll(d);
-    const name =
-      kin ? squeeze(pick(d, joke ? KIN_JOKES : how < 0.55 ? KIN : sex === 'filly' ? DAUGHTERS : SONS))
-      : joke ? pick(d, JOKES)
-      : how < (grade === 'cheap' ? 0.2 : 0.42) ? pick(d, PLAIN)
+    const how = roll(d), lady = sex === 'filly' && roll(d) < 0.3;
+    const form =
+      kin ? pick(d, joke ? KIN_JOKES : how < 0.55 ? KIN : sex === 'filly' ? DAUGHTERS : SONS)
+      : joke ? pick(d, lady ? LADY_JOKES : JOKES)
+      : how < (grade === 'cheap' ? 0.2 : 0.42) ? pick(d, lady ? LADIES : PLAIN)
       : how < 0.72 ? `${pick(d, FIRST)} ${pick(d, LAST)}`
       : how < 0.87 ? `${pick(d, PLACE)} ${pick(d, THING)}`
       : `${pick(d, WHO)} ${pick(d, WHAT)}`;
+    const name = kin ? squeeze(form) : form;
+    if (!suits(form, sex) && tries <= 60) continue;
     if (name.length <= LONGEST && !taken.has(name)) return name;
     if (tries > 60) return `${name.slice(0, LONGEST - 4).trim()} ${pick(d, ['II', 'III', 'IV'])}`;
   }

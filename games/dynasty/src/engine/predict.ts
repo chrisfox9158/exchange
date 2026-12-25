@@ -6,7 +6,7 @@
 // them again after any change to race.ts that moves results; the test in predict.test.ts fails when
 // they drift.
 import { crowdHurts, DRY, onGround, sprayHurts, type Ground } from './conditions';
-import type { Horse, Quirk, Style } from './horse';
+import type { Gift, Horse, Quirk, Style } from './horse';
 import { turnsOf, type Layout } from './track';
 
 export interface Forecast {
@@ -23,6 +23,8 @@ const SHAPE: Record<Style, [number, number]> = { front: [0, 0], stalker: [-0.09,
 /** How far back a style sits, so how much mud and traffic it meets. */
 const BACK: Record<Style, number> = { front: 0, stalker: 0.45, midpack: 0.8, closer: 1 };
 const HABIT: Partial<Record<Quirk, number>> = { quick: 0.75, slow: -0.98, railshy: -1.39, corners: 0.7, settles: 0.62, idles: -0.13 };
+/** What a jockey's specialty is worth beyond their skill. */
+const RIDER: Record<Gift, number> = { gate: 0.65, finish: 0.42, mud: 0.3, gaps: 0.27, hands: 0.3 };
 /** How sharply a length turns into a better chance. */
 const SHARP = 0.43;
 
@@ -33,7 +35,7 @@ export function predict(field: Horse[], layout: Layout, on: Ground = DRY): Forec
   const lengths = field.map((h, gate) => {
     const a = onGround(h, on);
     const [sprint, extra] = SHAPE[h.style];
-    const abilities = (a.speed - 75) * (0.32 - 0.03 * long) + (a.accel - 75) * 0.214 + (a.stamina - 75) * (0.039 + 0.461 * long) + (a.agility - 75) * (0.045 + 0.077 * turns) + (a.grit - 75) * 0.192 + (h.jockey - 75) * 0.132;
+    const abilities = (a.speed - 75) * (0.32 - 0.03 * long) + (a.accel - 75) * 0.214 + (a.stamina - 75) * (0.039 + 0.461 * long) + (a.agility - 75) * (0.045 + 0.077 * turns) + (a.grit - 75) * 0.192 + (h.jockey - 75) * 0.163 + (h.gift ? RIDER[h.gift] : 0);
     const trip = sprint + extra * long - BACK[h.style] * sprayHurts(h, on) * 1.07 - (h.style === 'front' ? 0.4 : 1) * crowdHurts(h) * 0.07 - gate * 0.323;
     return abilities + trip + h.quirks.reduce((sum, q) => sum + (HABIT[q] ?? 0), 0);
   });

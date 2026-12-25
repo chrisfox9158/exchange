@@ -1,14 +1,16 @@
 // The phone between races. One slim header, one screen for the moment, and tabs for everything else.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { agesName, ENTRY, STEP_NAMES, WEEKS, yearName, type Slot } from '../engine/calendar';
+import { lastName } from '../engine/peopleNames';
 import { distanceName } from '../engine/track';
 import { weatherName } from '../engine/weather';
 import type { Say, See } from './host';
 import { OwnHorse, State, Tiers, type Page } from './HorsePage';
 import { Clock, free, Market, Money, Other, Rivals, SeenRow, Stable, type Open, type Tell } from './Lists';
 import { Cloth, money, ordinal, short, Silks } from './pieces';
-import { Portrait } from './Portrait';
+import { backdrop, Portrait, type Place } from './Portrait';
 import type { SeasonView } from './seasonView';
+import { PersonPage, Signings, SigningDay } from './Staff';
 import { Yard } from './Yard';
 
 type Tab = 'now' | 'stable' | 'market' | 'rivals';
@@ -29,15 +31,18 @@ function RaceWeek({ see, say }: Props) {
   const go = (t: Tab) => { setTab(t); setOpen(null); setPurse(false); };
   useEffect(() => go('now'), [step, live]);
   const show: Open = (id, page = 'stats') => { setOpen({ id, page }); setPurse(false); };
+  const person = open && view.people.find((p) => p.id === open.id);
   const own = open && me.horses.find((h) => h.id === open.id);
-  const other = open && !own && [...view.market, ...view.table.flatMap((s) => s.horses), ...(view.sale?.lots ?? []), ...(view.field ? [...view.field.main, ...view.field.minor] : [])].find((h) => h.id === open.id);
+  const other = open && !own && !person && [...view.market, ...view.table.flatMap((s) => s.horses), ...(view.sale?.lots ?? []), ...(view.field ? [...view.field.main, ...view.field.minor] : [])].find((h) => h.id === open.id);
   const back = () => setOpen(null);
   const busy = now.step === 'race' || view.over;
-  const tabs: [Tab, string][] = [['now', STEP_NAMES[now.step].replace('The gate', 'Gate')], ['stable', 'Stable'], ['market', 'Market'], ['rivals', 'Rivals']];
+  /** The race card is navy and gold. Everything that belongs to the ranch and its business is daylight. */
+  const day = ['signing', 'signed', 'auction'].includes(now.step) && !view.over, page = own || other || person;
+  const tabs: [Tab, string][] = [['now', STEP_NAMES[now.step].replace('The gate', 'Gate').replace('Signing Day', 'Signing')], ['stable', 'Stable'], ['market', 'Market'], ['rivals', 'Rivals']];
   const wants = me.horses.some((h) => h.offers.length);
   return (
-    <main className={purse || own || other || tab !== 'now' ? `phone season yard${own || other ? '' : ' listed'}` : 'phone season'}>
-      {!own && !other && <header>
+    <main className={day || purse || page || tab !== 'now' ? `phone season yard${page ? '' : ' listed'}` : 'phone season'}>
+      {!page && <header>
         <Silks color={see.color} />
         <b>{me.name}<small>{yearName(now.year)}{now.week > 0 && now.step !== 'ceremony' ? `, week ${now.week} of ${WEEKS}` : `, ${STEP_NAMES[now.step].toLowerCase()}`}{view.left !== null && <Clock left={view.left} />}</small></b>
         <span>{me.legend}<small>Legend</small></span>
@@ -45,14 +50,14 @@ function RaceWeek({ see, say }: Props) {
       </header>}
       {see.why && <p className="why" role="alert">{see.why}.</p>}
       <section className="body" key={`${tab}${open?.id ?? ''}${purse}`}>
-        {purse ? <div className="pane flat"><Money view={view} /></div> : own ? <OwnHorse key={own.id} h={own} view={view} tell={tell} onBack={back} first={open!.page} /> : other ? <Other h={other} view={view} tell={tell} onBack={back} />
+        {purse ? <div className="pane flat"><Money view={view} /></div> : own ? <OwnHorse key={own.id} h={own} view={view} tell={tell} onBack={back} first={open!.page} /> : person ? <PersonPage p={person} view={view} tell={tell} onBack={back} flat /> : other ? <Other h={other} view={view} tell={tell} onBack={back} />
           : tab === 'now' ? <Now view={view} tell={tell} open={show} live={live} />
           : tab === 'stable' ? <div className="pane flat"><Stable view={view} open={show} tell={tell} /></div>
           : tab === 'market' ? <div className="pane flat"><Market view={view} open={show} tell={tell} /></div>
           : <div className="pane flat"><Rivals view={view} open={show} /></div>}
       </section>
       <footer>
-        {!busy && !live && !open && <button className={me.ready ? 'go set' : 'go'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : now.step === 'results' || now.step === 'ceremony' ? 'Carry on' : now.step === 'gate' ? 'To the gate' : 'Ready'}</button>}
+        {!busy && !live && !open && <button className={me.ready ? 'go set' : 'go'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : now.step === 'signing' ? 'My offers are in' : now.step === 'results' || now.step === 'ceremony' || now.step === 'signed' ? 'Carry on' : now.step === 'gate' ? 'To the gate' : 'Ready'}</button>}
         <nav>{tabs.map(([t, n]) => <button key={t} aria-pressed={tab === t && !purse} onClick={() => go(t)}>{n}{t === 'stable' && wants && <i className="dot" />}</button>)}</nav>
       </footer>
     </main>
@@ -64,6 +69,8 @@ function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: O
   if (view.over) return <><Medal view={view} title="The final standings" /><Table view={view} /></>;
   switch (now.step) {
     case 'auction': return live ? <Bidding view={view} tell={tell} /> : <Catalogue view={view} open={open} />;
+    case 'signing': return <SigningDay view={view} open={open} />;
+    case 'signed': return <Signings view={view} />;
     case 'ranch': return null; // Yard.tsx
     case 'prep': return <Entries view={view} tell={tell} />;
     case 'gate': return <Gate view={view} tell={tell} open={open} />;
@@ -78,6 +85,9 @@ export const terms = (v: SeasonView, slot: Slot) => {
   return `${distanceName(c.distance).replace(' furlongs', 'f')}${c.turf ? ' turf' : ''}, ${agesName(c.ages).replace('-year-olds', 'yo').replace(' and up', '+')}, ${short(c.purse)}`;
 };
 
+/** A picture across the top of a page that has no way back. */
+const Banner = ({ place, children }: { place: Place; children?: ReactNode }) => <div className="scene" style={{ backgroundImage: `url(${backdrop(place)})` }}>{children}</div>;
+
 // --- The opening auction ---
 
 function Catalogue({ view, open }: { view: SeasonView; open: Open }) {
@@ -85,9 +95,12 @@ function Catalogue({ view, open }: { view: SeasonView; open: Open }) {
   const over = at >= lots.length;
   return (
     <>
-      <h2>{over ? 'How they sold' : 'Tonight’s horses'}<em>{over ? '' : free(view)}</em></h2>
+      <Banner place="ring" />
+      <div className="pane">
+      <h1>{over ? 'How they sold' : 'Tonight’s horses'}<em>{over ? '' : free(view)}</em></h1>
       <div className="stack tight">{lots.map((l) => <SeenRow key={l.id} h={l} open={open} side={over ? <small>{l.sold ?? 'Not sold'}</small> : <>{short(l.start)}<small>Starts at</small></>} />)}</div>
       {!over && <p className="fine">Everyone bids from their phone. To make room, sell a horse under Stable.</p>}
+      </div>
     </>
   );
 }
@@ -96,18 +109,21 @@ function Bidding({ view, tell }: { view: SeasonView; tell: Tell }) {
   const lot = lots[live ? at : Math.max(0, at - 1)]!;
   const top = high?.mine;
   return (
-    <div className="ring">
-      <p className="count">Horse {(live ? at : Math.max(0, at - 1)) + 1} of {lots.length}</p>
-      <div className="lot"><Portrait hide={lot.hide} shot="body" /><b>{lot.name}</b><span>{lot.about}. {lot.style}</span><span>By {lot.sire}, out of {lot.dam}</span></div>
+    <>
+      <Banner place="ring"><Portrait hide={lot.hide} shot="body" /><span className="count">{(live ? at : Math.max(0, at - 1)) + 1} of {lots.length}</span></Banner>
+      <div className="pane ring">
+      <h1>{lot.name}<em>Rated {lot.tier}</em></h1>
+      <p className="sub">{lot.about}. {lot.style}. By {lot.sire}, out of {lot.dam}</p>
       <Tiers h={lot} />
-      <p className="kv"><span>Rated {lot.tier}. {lot.record}</span><b>Worth about {short(lot.worth)}</b></p>
+      <p className="kv"><span>{lot.record}</span><b>Worth about {short(lot.worth)}</b></p>
       <div className={top ? 'high mine' : 'high'}>{live ? <><small>{high ? 'High bid' : 'Opens at'}</small><strong>{money(high ? high.amount : next)}</strong><span>{high ? (top ? 'You' : high.name) : 'No bids yet'}</span></> : <><small>Sold</small><strong>{lot.sold ? lot.sold.split(', ')[1] : 'No sale'}</strong><span>{lot.sold?.split(', ')[0] ?? 'Nobody bid'}</span></>}</div>
       <div className="bids">
-        <button className="go" disabled={!live || top || !!cant || me.ready} onClick={() => tell({ type: 'bid', lot: at, amount: next })}>{top ? 'You have the high bid' : cant ?? `Bid ${money(next)}`}</button>
+        <button className="main" disabled={!live || top || !!cant || me.ready} onClick={() => tell({ type: 'bid', lot: at, amount: next })}>{top ? 'You have the high bid' : cant ?? `Bid ${money(next)}`}</button>
         <div className="pick2">{steps.slice(1).map((n) => <button key={n} disabled={!live || top || !!cant || me.ready || n > me.cash} onClick={() => tell({ type: 'bid', lot: at, amount: n })}>{short(n)}</button>)}
           <button aria-pressed={me.ready} disabled={!live || top} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Back in' : 'Pass'}</button></div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -127,11 +143,17 @@ function Entries({ view, tell }: { view: SeasonView; tell: Tell }) {
             {racing.map((h) => h.barred[slot] ? null : <button key={h.id} className="pickh" aria-pressed={me.wants[slot] === h.id} onClick={() => tell({ type: 'enter', slot, horse: me.wants[slot] === h.id ? null : h.id })}><Portrait hide={h.hide} /><b>{h.name}<small>{`Best at ${h.best}`}</small></b><State h={h} /></button>)}
             {racing.some((h) => h.id === me.wants[slot] && h.legs === 2) && <p className="fine Tired">Racing it very sore risks a bad injury, and the track vet may not let it run.</p>}
             <p className="fine">{racing.filter((h) => h.barred[slot]).map((h) => `${h.name}: ${h.barred[slot]!.toLowerCase()}`).join('. ')}</p>
+            {view.rides[slot] && <Rider view={view} slot={slot} tell={tell} />}
           </div>
         );
       })}
     </>
   );
+}
+/** Who takes the ride, and one tap to change your mind about it. */
+function Rider({ view: { rides, me }, slot, tell }: { view: SeasonView; slot: Slot; tell: Tell }) {
+  const r = rides[slot]!, both = !!rides.main && !!rides.minor && (rides.main.hired || rides.minor.hired);
+  return <p className="rideby"><span><b>{r.name}</b>{r.hired ? ` rides it at ${r.skill}` : `, skill ${r.skill}`}{r.why && <small>{r.why[0]!.toUpperCase() + r.why.slice(1)}</small>}</span>{both && slot === 'main' && <button onClick={() => tell({ type: 'switch', on: !me.switched })}>Swap riders</button>}</p>;
 }
 function Gate({ view, tell, open }: { view: SeasonView; tell: Tell; open: Open }) {
   const { me, cards } = view;
@@ -142,7 +164,7 @@ function Gate({ view, tell, open }: { view: SeasonView; tell: Tell; open: Open }
       <div className="sky slim"><b className={view.weather!}>{weatherName(view.weather!)}</b><span>The forecast was {view.rain}% rain</span></div>
       {view.scratched.map((n) => <p key={n} className="say">The track vet wouldn’t let {n} run.</p>)}
       <div className="pick2 seg">{(['main', 'minor'] as Slot[]).map((s) => <button key={s} aria-pressed={slot === s} onClick={() => setSlot(s)}>{cards[s].name.replace(/^The /, '')}</button>)}</div>
-      <div className="field">{view.field![slot].map((r, i) => <button key={r.id} className={r.mine ? 'mine' : ''} onClick={() => open(r.id)}><Cloth gate={i} /><b>{r.name}</b>{r.color && <Silks color={r.color} />}<i className={`tier t${r.tier}`}>{r.tier}</i><em>{r.odds}</em></button>)}</div>
+      <div className="field">{view.field![slot].map((r, i) => <button key={r.id} className={r.mine ? 'mine' : ''} onClick={() => open(r.id)}><Cloth gate={i} /><b>{r.name}<small>{r.rider.length > 13 ? lastName(r.rider) : r.rider}</small></b>{r.color && <Silks color={r.color} />}<i className={`tier t${r.tier}`}>{r.tier}</i><em>{r.odds}</em></button>)}</div>
       {claiming ? <p className="fine">Any of these can be claimed for {money(claiming)}. {me.claim ? `You have a claim in for ${view.field!.minor.find((r) => r.id === me.claim)?.name}.` : 'Tap one to look it over.'}</p> : null}
       {slot === 'main' && me.wants.main && <div className="card"><h3>Ride the main race?<em>Watching shows the last half mile</em></h3><div className="pick2"><button aria-pressed={me.vote} onClick={() => tell({ type: 'vote', ride: true })}>Ride</button><button aria-pressed={!me.vote} onClick={() => tell({ type: 'vote', ride: false })}>Just watch</button></div></div>}
     </>

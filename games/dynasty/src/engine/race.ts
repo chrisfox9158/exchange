@@ -46,6 +46,12 @@ const WEAR = 0.6;
 const CORNER = 0.0004;
 const WIDE = 0.015;
 const NIMBLE = 0.014;
+/** What a point of the jockey is worth. A great one makes a horse three points better at everything. */
+const JOCKEY = 0.00026;
+/** Their specialties: seconds at the gate, more from each whip, and the room they need. */
+const JUMPS = 0.035;
+const DRIVES = 1.25;
+const THREADS = 0.76;
 const RALLY = 0.0003; // extra pace a point of Grit above 60 finds in the last furlong
 const DUEL = 0.0005; // and more with a rival alongside
 const SPRAY = 0.02; // extra stamina spent with mud in the face
@@ -189,7 +195,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
   const runners = field.map((h, i): Runner => {
     const able = onGround(h, on);
     const fit = (1 - long * WEAR) * (able.speed - 75) * PACE.speed + (0.2 + long * 0.6) * (able.stamina - 75) * PACE.stamina + (1 - long * 0.6) * (able.accel - 75) * PACE.accel;
-    const even = base * FOOTING[on.mud] * (1 + fit + (h.jockey - 75) * 0.0002 + (able.grit - 75) * PACE.grit + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
+    const even = base * FOOTING[on.mud] * (1 + fit + (h.jockey - 75) * JOCKEY + (able.grit - 75) * PACE.grit + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
     return {
       ...h,
       s: 0,
@@ -209,7 +215,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
       lit: false,
       even,
       top: even * (1.068 + (able.speed - 75) * 0.0005 + (able.accel - 75) * 0.0007),
-      leaves: 0.16 + (100 - able.accel) * 0.005 + draw(st) * 0.16 + (h.quirks.includes('slow') ? 0.1 : h.quirks.includes('quick') ? -0.06 : 0),
+      leaves: 0.16 + (100 - able.accel) * 0.005 + draw(st) * 0.16 + (h.quirks.includes('slow') ? 0.1 : h.quirks.includes('quick') ? -0.06 : 0) - (h.gift === 'gate' ? JUMPS : 0),
       broke: null,
       kick: 0,
       taps: 0,
@@ -259,7 +265,7 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?
   const used = WHIPS - r.whips;
   r.whips--;
   r.burst = 1;
-  r.sting = (1 + (r.able.grit - 75) * 0.006 + (r.able.accel - 75) * 0.006) * answer(r, used) * (1 - 0.2 * Math.min(1, r.crowd * r.hurts.crowd));
+  r.sting = (r.gift === 'finish' ? DRIVES : 1) * (1 + (r.able.grit - 75) * 0.006 + (r.able.accel - 75) * 0.006) * answer(r, used) * (1 - 0.2 * Math.min(1, r.crowd * r.hurts.crowd));
   // A horse asked for more in the last quarter-mile or so finds some it wasn't giving. Asked too
   // soon, it only spends what it needed for the end.
   const early = clamp((togo(st, r) - SAVE_UNTIL) / 250, 0, 1);
@@ -396,7 +402,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
     r.pad = r.steer ? 0 : Math.min(HOLD_LINE, r.pad + TICK);
     const mine = r.steer !== 0 || (r.pad < HOLD_LINE && r.boxed <= 0.35);
     const pick = r.finish !== null ? 0 : mine ? r.steer : jockeyLine(st, old, i, curve);
-    const quick = nimble(r);
+    const quick = nimble(r) * (r.gift === 'gaps' && r.boxed > 0 ? 1.6 : 1);
     const speed = pick * 1.55 * quick * clamp(r.v / 10, 0, 1);
     r.side += clamp(speed - r.side, -4 * quick * TICK, 4 * quick * TICK);
     if ((r.side < 0 && inside) || (r.side > 0 && outside)) {
@@ -472,10 +478,10 @@ function jockeyLine(st: RaceState, all: { s: number; lane: number; v: number }[]
   const r = st.runners[i]!;
   if (me.s < 40) return 0;
   // A nimble horse fits through a tighter gap, and gets out of trouble sooner.
-  const room = BODY * clamp(1 - (r.able.agility - 75) * 0.006, 0.86, 1.1);
+  const room = BODY * clamp(1 - (r.able.agility - 75) * 0.006, 0.86, 1.1) * (r.gift === 'gaps' ? THREADS : 1);
   const free = (lane: number, reach: number) =>
     lane >= RAIL - 0.01 && lane < st.layout.shape.width - 2 && !all.some((o, j) => j !== i && Math.abs(o.lane - lane) < room && o.s - me.s > -LENGTH * 1.15 && o.s - me.s < reach);
-  if (r.boxed > 0.35 / nimble(r)) {
+  if (r.boxed > (r.gift === 'gaps' ? 0.1 : 0.35) / nimble(r)) {
     if (free(me.lane + BODY, LENGTH * 1.6) || free(me.lane + BODY * 2, LENGTH * 2)) return 1;
     if (free(me.lane - BODY, LENGTH * 2.5)) return -1;
     return free(me.lane + 0.4, LENGTH * 0.4) ? 1 : 0;

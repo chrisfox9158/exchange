@@ -1,7 +1,7 @@
 // A horse's whole life: what it inherits, how it grows and fades, how tired it is, and what it
 // learns. `raceDay` turns all of that into the Horse that race.ts runs. Pure rules, no clock.
 import { nextRandom } from '@shared/rng';
-import { ABILITIES, type Abilities, type Ability, type Horse, type Quirk, type Style, type Temper } from './horse';
+import { ABILITIES, type Abilities, type Ability, type Gift, type Horse, type Quirk, type Style, type Temper } from './horse';
 
 /** One value from each parent. */
 export type Pair<T> = [T, T];
@@ -49,6 +49,8 @@ export interface Life {
   seasoning: number;
   /** 0 to 100: fitness and tiredness in one number. */
   condition: number;
+  /** Bad habits a trainer has talked it out of. Its foals can still have them. */
+  cured?: Quirk[];
 }
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -60,6 +62,8 @@ export const toughness = (g: Genes) => clamp(mean(g.tough), 0, 100);
 export const bloomOf = (g: Genes): Bloom => (mean(g.bloom) < -0.35 ? 'early' : mean(g.bloom) > 0.35 ? 'late' : 'normal');
 /** At most two, one from each parent. */
 export const quirksOf = (g: Genes): Quirk[] => [...new Set(g.quirks.filter((q): q is Quirk => q !== null))];
+/** The habits it still has. */
+export const habitsOf = (l: Life) => quirksOf(l.genes).filter((q) => !l.cured?.includes(q));
 export function coatOf({ coat }: Genes): CoatColor {
   const has = (p: Pair<boolean>) => p[0] || p[1];
   if (has(coat.grey)) return 'grey';
@@ -150,16 +154,31 @@ export function afterRace(l: Life, race: 'main' | 'minor', ease = 1): Life {
   return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes) * ease, 0, 100), seasoning: learn(l, 0.06) };
 }
 export const likes = (g: Genes): Feed => g.feed[0];
+/** What the training track and the trainer make of a week. */
+export interface Track {
+  /** Multiplies training gains, and how far they can go: 1 is the horse's natural best. */
+  drill: number;
+  reach: number;
+  /** One ability this trainer teaches better. */
+  each?: Partial<Record<Ability, number>>;
+  /** Multiplies the gain from hard work only. */
+  hard?: number;
+  /** Condition saved in a week of work, and added in a week off. */
+  eases?: number;
+  rests?: number;
+  /** Multiplies what it learns. */
+  learns?: number;
+}
 /** A week's work and feed. Training closes the gap to what the horse could be at its age, less each time.
  *  Schooling builds no ability, but teaches four times as much. A better track makes training count for more, and
  *  `reach` is how far it can go: 1 is the horse's natural best. */
-export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track = { drill: 1, reach: 1 }, heal = 1): Life {
+export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track: Track = { drill: 1, reach: 1 }, heal = 1): Life {
   const gain = GAINS[week], tub = FEED[feed];
-  const condition = clamp(l.condition + (gain > 0 ? (gain * heal) / frail(l.genes) : gain * frail(l.genes)) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
+  const condition = clamp(l.condition + (gain > 0 ? (gain * heal) / frail(l.genes) : gain * frail(l.genes)) + (week === 'rest' ? track.rests ?? 0 : track.eases ?? 0) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
-  for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * tub.gain * track.drill);
-  return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1)) };
+  for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * tub.gain * track.drill * (track.each?.[k] ?? 1) * (week === 'hard' ? track.hard ?? 1 : 1));
+  return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1) * (track.learns ?? 1)) };
 }
 /** Experience comes quickly at first. A gelding is easier to teach. */
 const learn = (l: Life, by: number) => l.seasoning + (1 - l.seasoning) * by * (l.sex === 'gelding' ? 1.4 : 1);
@@ -175,7 +194,7 @@ export function geld(l: Life): Life {
 export const canBreed = (l: Life) => l.sex !== 'gelding';
 
 /** The horse that goes to the gate. `ails` is what sore legs take from every ability. */
-export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0): Horse {
+export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0, gift?: Gift): Horse {
   const a = abilitiesNow(l), less = tired(l.condition) + ails;
   for (const k of ABILITIES) a[k] = Math.max(5, a[k] - less);
   return {
@@ -185,10 +204,11 @@ export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0)
     style: l.genes.style[0],
     temper: l.genes.temper[0],
     wet: clamp(mean(l.genes.wet), -1, 1),
-    quirks: quirksOf(l.genes),
+    quirks: habitsOf(l),
     // A calmer horse behaves like a more experienced one.
     seasoning: clamp(l.seasoning + (l.sex === 'gelding' ? 0.15 : 0), 0, 1),
     jockey,
+    ...(gift && { gift }),
   };
 }
 

@@ -85,6 +85,7 @@ export function Rivals({ view, open }: { view: SeasonView; open: Open }) {
       <div className="stack">{others.map((s) => (
         <div key={s.id}>
           <button className="rival" aria-expanded={who === s.id} onClick={() => setWho(who === s.id ? undefined : s.id)}><Silks color={s.color} /><b>{s.name}<small>{s.owner}</small></b><em>{s.legend}<small>Legend</small></em></button>
+          {who === s.id && s.staff.length > 0 && view.people.some((p) => s.staff.includes(p.id)) && <p className="crew">{s.staff.map((id) => view.people.find((p) => p.id === id)).filter((p) => !!p).map((p) => <span key={p.id}><i className={`tier t${p.letter}`}>{p.letter}</i>{p.name}<small>{p.role === 'jockey' ? 'Jockey' : 'Trainer'}</small></span>)}</p>}
           {who === s.id && s.horses.map((h) => <SeenRow key={h.id} h={h} open={open} side={<small>{h.record}</small>} />)}
         </div>
       ))}</div>

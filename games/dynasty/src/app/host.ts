@@ -11,7 +11,8 @@ import { groundFor } from '../engine/conditions';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
 import { CARES } from '../engine/health';
-import { apply as applySeason, blank, JOBS, newSeason, stableOf, type Season, type SeasonAction } from '../engine/season';
+import { firstPeople, seatRiders } from '../engine/people';
+import { apply as applySeason, blank, JOBS, newSeason, nobody, stableOf, type Season, type SeasonAction } from '../engine/season';
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
 import { nextBid, selling } from '../engine/market';
@@ -25,7 +26,7 @@ const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
 /** Strength became Agility and Heart became Grit. Older saves use the old names. */
 const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'sign', 'hire', 'letGo', 'switch', 'reply', 'opinion', 'dinner', 'plan', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
@@ -35,6 +36,8 @@ function asked(a: Ask | undefined): Ask | null {
   if (a.type === 'enter') return a.slot === 'main' || a.slot === 'minor' ? a : null;
   if (a.type === 'buyPlain') return a.age === 2 || a.age === 3 ? a : null;
   if (a.type === 'feed') return FEEDS.includes(a.feed) ? a : null;
+  if (a.type === 'sign') return a.amount === null || whole(a.amount) ? a : null;
+  if (a.type === 'plan') return a.project === null ? a : a.project && ['cure', 'extra'].includes(a.project.kind) && typeof a.project.horse === 'string' ? { type: 'plan', project: { kind: a.project.kind, horse: a.project.horse } } : null;
   if (a.type === 'name' || a.type === 'rename') return typeof a.name === 'string' ? a : null;
   if (a.type === 'ask') return a.price === null || whole(a.price) ? a : null;
   if (a.type === 'fee') return a.fee === null || whole(a.fee) ? a : null;
@@ -48,6 +51,8 @@ export const LOT_SECONDS = 13;
 const BID_SECONDS = 7;
 /** How long a sale stays on screen before the next horse comes in. */
 const SOLD_SECONDS = 3;
+/** How long each name from Signing Day has the TV to itself. */
+const NAME_SECONDS = 4;
 
 /** What a phone may ask for in the season. The host fills in whose stable it is. */
 export type Ask = SeasonAction extends infer A ? (A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
@@ -101,6 +106,8 @@ export class RaceHost {
   /** The stable whose horses the TV is showing, and the sale horse it is looking over. */
   featured: string | null = null;
   eyed = 0;
+  /** Names from Signing Day the TV has told so far. */
+  shown = 0;
   private hush = 0;
   /** The minor race, run on the same track at the same time. */
   minor: RaceState | null = null;
@@ -297,6 +304,12 @@ export class RaceHost {
       for (const s of season.stables) { s.levels ??= { ...START }; s.built ??= 0; }
       for (const h of Object.values(season.horses)) Object.assign(h, { ...blank(), ...h });
       season.scratched ??= [];
+      // Games saved before anyone worked for them: each stable gets a plain jockey and trainer, as in a new game.
+      if (!season.people) {
+        Object.assign(season, nobody());
+        firstPeople(season);
+        if (['gate', 'race', 'results'].includes(season.now.step)) seatRiders(season);
+      }
       this.season = season;
       this.arrive();
       this.link.drop(() => true);
@@ -423,6 +436,8 @@ export class RaceHost {
         else for (const f of this.listeners) { this.version++; f(); }
       }, 1000);
     this.save();
+    this.shown = 0;
+    if (step === 'signed') this.clock = setInterval(() => { if (!this.held && this.shown < this.season!.signed.length) { this.shown++; this.changed(); } }, NAME_SECONDS * 1000);
     if (selling(this.season)) this.auction();
     if (step === 'race') this.runSeasonRace();
     else this.changed();
@@ -550,7 +565,7 @@ export class RaceHost {
     const s = this.seats.find((x) => x.id === id);
     if (!s) return null;
     if (this.season && (this.phase === 'season' || s.gate === null || (this.auto && this.phase === 'race')))
-      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold }), why: this.whys.get(s.id) ?? null };
+      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold, shown: this.shown }), why: this.whys.get(s.id) ?? null };
     const card = this.card();
     if (this.phase === 'lobby' || s.gate === null)
       return { phase: 'lobby', card, style: s.style, color: s.color, taken: this.seats.filter((o) => o !== s).map((o) => o.color), players: this.seats.filter((o) => o.here).map((o) => ({ name: o.name, color: o.color })) };

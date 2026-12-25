@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed, train, and improve your barns, your track and a vet clinic. Horses get sore and hurt, and a vet can help. Jockeys, trainers, the other three buildings and events are still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve five of the seven buildings. Horses get sore and hurt, and a vet can help. Scouting, tack, sponsors and events are still to come.
 
 ## Play the race test
 
@@ -16,7 +16,7 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 
 Join with at least one phone, then press **Start a season** on the TV. Up to three computer stables join, as long as there are gates for them.
 
-Each year is an auction, six weeks, then a year-end ceremony. Every week has five steps:
+Each year is an auction, six weeks, then a year-end ceremony. From the second year, Signing Day comes before the auction. Every week has five steps:
 
 1. **Ranch:** set each horse's work and feed, visit the sale barn, breed, or take your stable's one bye of the year. You have five minutes, with a warning at one. The TV can pause the clock. A horse keeps its work and feed until you change them.
 2. **Entries:** see the chance of rain and enter one horse in each race. A horse runs once a week at most.
@@ -36,7 +36,7 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 | 6 | The Championship | 3 and up | $750,000 | Juvenile Championship | 2-year-olds | $150,000 |
 
 - Everyone starts with $200,000, four racing stalls, two breeding stalls, level 1 buildings, and two horses of equal quality.
-- A filled stall costs $2,500 a week. Entering costs 1% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer keep a fifth of that.
+- A filled stall costs $2,500 a week. Entering costs 1% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer take their part of that (see *Jockeys and trainers*).
 - Legend: 4 for a minor win; 8 for a main win; 16, 6 and 2 for the first three in the classics and the Championship; and 40 more for all three classics with one horse.
 - A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
 - Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
@@ -52,7 +52,7 @@ A new ranch is mostly open grass, with room for all seven buildings.
 
 ### Building
 
-The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic costs $40,000 to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
+The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic and the bunkhouse cost $40,000 each to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
 
 | | Every level | Big steps |
 | --- | --- | --- |
@@ -60,16 +60,64 @@ The **Build** sign opens the build menu, and each building's own page leads ther
 | Breeding barn | Foals are born 8% further along in training | A breeding stall at 3 and 6. At 8, each stallion takes five outside mares a year, not three |
 | Training track | Training counts for 6% more | At 5, a horse works on two abilities at once, each at full value. At 9, horses of 2 and 3 can train up to two points past their natural best, and keep it |
 | Vet clinic | Horses recover condition 5% faster, and easy work lets sore legs mend more often | At 1, vet bills are halved and condition shows as a number. At 3, sore legs show before they get bad. At 7, a season injury heals in three weeks |
+| Bunkhouse | Jockeys and trainers ask 3% less, and warm to you 10% faster | A second jockey at 4. At 7, you hear about the winter's best newcomer first, and they sign with you if you meet their price |
 
 | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Price | $30k | $50k | $75k | $110k | $150k | $200k | $260k | $330k | $420k |
 
-A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The scouting office, bunkhouse and front office are drawn (`ranch.ts`) but can't be built yet. They open with scouting, people and sponsors.
+A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The scouting office and front office are drawn (`ranch.ts`) but can't be built yet. They open with scouting and sponsors.
+
+### Jockeys and trainers
+
+A stable has one trainer and one jockey, or two jockeys with a level 4 bunkhouse. In the first year everyone gets a plain one of each, both at skill 75, and nobody can change them. After that they are hired on Signing Day.
+
+Your own people show their skill as a number. Everyone else shows a letter: S from 90, A from 84, B from 78, C from 72, D from 66. Tap the stable name or the bunkhouse on the ranch to see yours and who is looking for work.
+
+**Jockeys** each have a skill, a specialty and a favorite kind of horse.
+
+| | What it does |
+| --- | --- |
+| Skill | The biggest part. In a field of equals (jockeys at 75), a jockey at 85 wins about 23% of races and one at 95 about 35%, against 11 to 12% for an average one |
+| Gate rider, Strong finisher, Needle threader | Faster out of the gate, more from every whip, or through tighter gaps |
+| Mud rider | Mud takes a quarter less from the horse |
+| Soft hands | 4 more skill on Fiery and Timid horses, which also settle better |
+| Favorite running style | 2 more skill on front-runners, stalkers, midpack horses or closers |
+| Knowing the horse | 1 more skill for each race they've ridden it, up to 3 |
+
+Those numbers are for one stable with an edge over the whole field. Usually a few stables have a good jockey, and the edge cancels out.
+
+Your jockey takes the main race and a day rider (skill 70) the minor one. **Swap riders** at entry changes that. Now and then a jockey is hurt in a fall and misses one to three weeks.
+
+**Trainers** each have a skill, a specialty and a way of working.
+
+| | What it does |
+| --- | --- |
+| Skill | Up to 15% more from all training |
+| Knowing the horse | Up to 5% more, after about two and a half years together |
+| Specialty | One kind of work counts for 25% more, or horses of 2 and 3 train 20% faster, or horses go sore 30% less often |
+| Hard driver | Hard work counts for 20% more |
+| Light touch | Horses in work keep 4 more condition a week |
+| Schoolteacher | Horses gain experience 60% faster |
+| Patient | A week off gives 6 more condition |
+
+In your **bye week** the trainer can take on one job: cure a horse of a bad habit for good (its foals can still inherit it), or give one horse extra work on its two weakest abilities.
+
+**Signing Day** comes each winter, before the auction. Every contract is up. Each stable makes up to three secret offers to jockeys and three to trainers. Your own people start with an offer to stay, at the price they ask: about $10,000 for a beginner, up to $80,000 for a great jockey or $60,000 for a great trainer. The best people choose first, and the TV shows who went where. You pay only those who sign. A stable short of cash can still sign up to $25,000 of help on credit. Anyone left without a job can be hired later in the year, for a smaller fee.
+
+**How they choose.** Money counts, but so do feelings: an offer from a stable they feel Loyal to looks 30% bigger, Warm 15% bigger, Cold 15% smaller. Each also has a nature. *Ambitious* people lean toward the stable with the most Legend and *proud* ones toward the best horse, by up to 20%. *Loyal* people warm faster. *Easygoing* ones ask for less and forgive.
+
+**Pay.** A jockey takes 10% of the winnings for first and 5% for second to fifth. A trainer takes 10% of everything.
+
+**Visits.** Two or three times a year one of them comes to you with a yes-or-no question: a ride in a big race, a week off for a tired horse, extra work for a promising one, or a rival stable asking about them. They remember a broken promise. Ignoring one counts as a no.
+
+**If you like,** ask about a horse once a week each (a trainer says where it can still improve; a jockey who has ridden it tells you its temperament, how it takes to mud, or its habits), or buy each of them dinner once a year for $2,000. You never have to.
+
+**Careers** last about six to eight seasons for a newcomer. They get better for three or four, and fade a little over the last two. New people arrive each winter, and someone with four wins in the classics and the Championship retires to the Hall of Fame. That is an honor only; it earns no Legend.
 
 ### Horses and their families
 
-Every horse comes from the generator (`generator.ts`). It is a real foal of one of eight public stallions, bred by the same rules as a foal of your own, so families share strengths, coats, habits and often a word in their names. One stallion retires each year.
+Every horse comes from the generator (`generator.ts`). It is a real foal of one of eight public stallions, bred by the same rules as a foal of your own, so families share strengths, coats, habits and often a word in their names. Names fit the horse: a filly is never a Gentleman, and a colt is never a Lady. One stallion retires each year.
 
 | Grade | Share of the country's horses | Average ceiling across the five abilities |
 | --- | --- | --- |
@@ -246,16 +294,16 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-Jockeys, trainers, the other three buildings, tack, scouting, events, shady deals, founding perks and yearly goals. Every horse gets the same jockey for now.
+The scouting and front offices, a winner's circle after each race, tack, scouting, events, shady deals, founding perks and yearly goals. 
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
-| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx` and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. Phones never download three.js. |
+| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. Phones never download three.js. |
 | `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop

@@ -13,7 +13,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const page = `
 import * as THREE from 'three';
 import { Horse } from './horse';
-import { morning, pasture } from './yard';
+import { morning, pasture, ring } from './yard';
 import { Ranch } from './ranch';
 import { COLORS } from './looks';
 import { Retro } from './kit';
@@ -53,6 +53,7 @@ window.make = () => {
   out['bg-red'] = ground(pasture('red'), 24, [-1.1, 1.6, 9], [0.6, 1.5, 0]);
   out['bg-white'] = ground(pasture('white'), 24, [-1.1, 1.6, 9], [0.6, 1.5, 0]);
   out['bg-track'] = ground(morning(), 20, [-0.6, 1.8, 11], [-0.2, 1.45, 0]);
+  out['bg-ring'] = ground(ring(), 26, [-1.1, 1.75, 9.6], [0.4, 1.75, 0]);
   const plain = {}, spring = new Ranch(false), autumn = new Ranch(true);
   const none = Object.fromEntries(BUILDINGS.map((b) => [b, 0])), still = (ranch, v) => place(260, v === 'map' ? 400 : 130, (retro) => ranch.still(retro, v));
   spring.build(START);

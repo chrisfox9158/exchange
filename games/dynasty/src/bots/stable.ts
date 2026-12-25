@@ -7,6 +7,8 @@ import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
 import { appraise, cantBid, nextBid, round } from '../engine/market';
+import { badHabit, staffOf, trainerOf, type Role } from '../engine/people';
+import { CREDIT, OFFERS, seats, wants } from '../engine/staff';
 import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
 const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition) - ailing(h);
@@ -42,6 +44,21 @@ export function answers(st: Season, id: string): SeasonAction[] {
   });
 }
 
+/** Signing Day. It wants the best people a third of its cash can buy, asks a few in case the first says no, and
+ *  pays a little over the odds for the ones it likes. */
+function offers(st: Season, id: string): SeasonAction[] {
+  const s = stableOf(st, id)!, out: SeasonAction[] = (st.bids[id] ?? []).map((b) => ({ type: 'sign', stable: id, who: b.who, amount: null }));
+  let left = Math.max(CREDIT, s.cash * 0.4);
+  for (const role of ['jockey', 'trainer'] as Role[]) {
+    const most = role === 'jockey' ? Math.max(left * 0.6, CREDIT / 2) : left;
+    const fair = (p: (typeof st.people)[number]) => Math.round((wants(p, s) * (1 + (([...`${id}${p.id}${st.now.year}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % 25) / 100))) / 1000) * 1000;
+    const picks = st.people.filter((p) => p.role === role && fair(p) <= most).sort((a, b) => b.skill + (b.boss === id ? 3 : 0) - a.skill - (a.boss === id ? 3 : 0)).filter((p, i, all) => i < OFFERS - 1 || i === Math.min(all.length - 1, OFFERS + 3));
+    for (const p of picks) out.push({ type: 'sign', stable: id, who: p.id, amount: fair(p) });
+    left -= Math.max(0, ...picks.map(fair)) * Math.min(seats(s, role), picks.length);
+  }
+  return out;
+}
+
 /** Everything this stable wants to do in the current step, ending with Ready. */
 export function manage(st: Season, id: string): SeasonAction[] {
   const s = stableOf(st, id)!;
@@ -63,6 +80,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     }
     for (const h of horsesOf(st, id, 'breeding')) if (h.life.age > 12) out.push({ type: 'sell', stable: id, horse: h.id });
   }
+  if (step === 'signing') out.push(...offers(st, id));
   const shopping = step === 'ranch' || (step === 'auction' && st.sale.at >= st.sale.lots.length);
   if (shopping) {
     let free = freeStalls(st, s);
@@ -76,6 +94,13 @@ export function manage(st: Season, id: string): SeasonAction[] {
   }
   // In the red, it lets the least useful horse go.
   if (step === 'ranch' && cash < 20_000 && racing.length > 2) out.push({ type: 'sell', stable: id, horse: [...racing].filter((h) => !st.matings.some((m) => m.mare === h.id)).sort((a, b) => worth(a) - worth(b))[0]?.id ?? '' });
+  // It gives its own people what they ask for when it can, and never stays without a jockey or a trainer.
+  if (st.visits[id] && step === 'ranch') { const v = st.visits[id]!; out.push({ type: 'reply', stable: id, yes: v.kind !== 'rival' || cash > RESERVE * 2 }); }
+  if (step === 'ranch') for (const role of ['jockey', 'trainer'] as Role[]) {
+    if (staffOf(st, id, role).length || cash < 30_000) continue;
+    const spare = st.people.filter((p) => p.role === role && !p.boss && !p.hurt && wants(p, s) < cash * 0.3).sort((a, b) => b.skill - a.skill)[0];
+    if (spare) out.push({ type: 'hire', stable: id, who: spare.id });
+  }
   if (step === 'ranch') {
     // Now and then it asks after somebody else's horse.
     const eye = Object.values(st.horses).find((h) => h.owner && h.owner !== id && !stableOf(st, h.owner)!.cpu && h.place === 'racing' && !inFoal(st, h) && opinion(`${id}${st.now.year}${week}`, h) > 0.95 && freeStalls(st, s) > 0 && cash > appraise(st, h) * 1.15 + RESERVE);
@@ -86,8 +111,11 @@ export function manage(st: Season, id: string): SeasonAction[] {
       if (choice && cash - choice.fee > 10_000) { out.push({ type: 'breed', stable: id, horse: mare.id, stud: choice.id }); cash -= choice.fee; }
     }
     const mean = racing.reduce((n, h) => n + h.life.condition, 0) / Math.max(1, racing.length);
-    if (s.bye === null && week >= 2 && week < 6 && mean < 62) out.push({ type: 'bye', stable: id, on: true });
-    else for (const h of racing) {
+    if (s.bye === null && week >= 2 && week < 6 && mean < 62) {
+      out.push({ type: 'bye', stable: id, on: true });
+      const odd = racing.find((h) => !h.out && badHabit(h.life)), h = odd ?? racing.find((x) => !x.out);
+      if (h && trainerOf(st, id)) out.push({ type: 'plan', stable: id, project: { kind: odd ? 'cure' : 'extra', horse: h.id } });
+    } else for (const h of racing) {
       if (h.out) continue;
       const legs = legsOf(h, s), rich = cash > 60_000;
       // Very sore horses get what the bank allows; a little soreness gets a quiet week.

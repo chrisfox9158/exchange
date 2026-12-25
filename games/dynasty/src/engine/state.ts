@@ -7,6 +7,8 @@ import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './g
 import { overall, promise, type Feed, type Life, type Sex } from './life';
 import type { Care, Injury, Sore } from './health';
 import type { Ability } from './horse';
+import type { Known, Person } from './people';
+import type { Project, Visit } from './staff';
 import type { Weather } from './weather';
 
 export const START_CASH = 200_000;
@@ -15,8 +17,6 @@ export const STALL_COST = 2_500;
 /** The sale barn always has a plain horse at this price, so nobody is ever left with nothing to run. */
 export const PLAIN_PRICE = 20_000;
 export const GATES = 8;
-/** Everyone gets the same steady rider until jockeys arrive. */
-export const DAY_RIDER = 76;
 /** How good each stable's first two horses are, by age. */
 const FIRST_HORSE: Record<number, number> = { 3: 65, 4: 70 };
 /** Horses in little-known barns, by age. */
@@ -72,6 +72,8 @@ export interface GameHorse {
   /** This week's treatment, and whether a vet has looked at it this week. */
   care: Care | null;
   checked: boolean;
+  /** What its jockey has told its owner about it. */
+  told: Known[];
 }
 /** Every horse with a place in somebody's family, for as long as its family is around. */
 export interface Kin {
@@ -123,6 +125,14 @@ export interface Offer {
   horse: string;
   amount: number;
 }
+/** What came of one person's offers. */
+export interface Signed {
+  who: string;
+  to: string | null;
+  for: number;
+  was: string | null;
+  offers: number;
+}
 export interface Season {
   /** The season is its own dice: anything left to chance moves this on. */
   seed: number;
@@ -156,6 +166,25 @@ export interface Season {
   odds: Record<Slot, string[]>;
   /** Horses in finishing order. */
   finish: Record<Slot, string[] | null>;
+  /** Every jockey and trainer, with a job or without. Day riders are only names, and ride as `day0`, `day1` and so on. */
+  people: Person[];
+  day: string[];
+  /** Each stable's secret offers on Signing Day, and how they came out. */
+  bids: Record<string, { who: string; amount: number }[]>;
+  signed: Signed[];
+  farewells: string[];
+  /** The newcomer a stable with a great bunkhouse hears about first. */
+  eyes: Record<string, string>;
+  /** Stables that put their jockey on the minor race this week. */
+  switched: string[];
+  /** Who rides each gate. */
+  riders: Record<Slot, string[]>;
+  visits: Record<string, Visit>;
+  /** Rides that have been promised, by week. */
+  promises: { stable: string; who: string; week: number }[];
+  /** The last thing somebody told each stable this week. */
+  words: Record<string, { who: string; says: string }>;
+  projects: Record<string, Project>;
   news: string[];
   awards: string[];
 }
@@ -206,9 +235,11 @@ export const progress = (st: Season) => (st.now.year - 1) * 0.5;
 export function namesTaken(st: Season): Set<string> {
   return new Set([...Object.values(st.tree).map((k) => k.name), ...Object.values(st.horses).map((h) => h.life.name)]);
 }
-export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked'> => ({
-  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false,
+export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked' | 'told'> => ({
+  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, told: [],
 });
+/** Everything about people, before there are any. */
+export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects'> => ({ people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
 export function add(st: Season, owner: string | null, want: { age: number; sex?: 'colt' | 'filly'; grade?: Grade }): GameHorse {
   const grade = want.grade ?? newGrade(st, 'barn');
   const { life, sire, dam, marks } = newHorse(st, st.sires, namesTaken(st), { ...want, grade }, want.grade ? progress(st) : progress(st) / 2);
