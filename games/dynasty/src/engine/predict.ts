@@ -2,7 +2,7 @@
 // The race itself (race.ts) starts from the same numbers and adds the luck of the day and of the trip,
 // so the favorite here wins about 38% of the time.
 //
-// The weights are lengths at the wire, fitted to 1,200 simulated races. Fit them again after any
+// The weights are lengths at the wire, fitted to 1,500 simulated races. Fit them again after any
 // change to race.ts that moves results; the test in predict.test.ts fails when they drift.
 import type { Horse, Style } from './race';
 
@@ -16,7 +16,7 @@ export interface Forecast {
 }
 
 /** What a style is worth at a sprint, and how much that changes by a mile and a half. */
-const SHAPE: Record<Style, [number, number]> = { front: [0, 0], stalker: [0.13, 0.44], midpack: [0.03, 0.82], closer: [0.41, -1.95] };
+const SHAPE: Record<Style, [number, number]> = { front: [0, 0], stalker: [0.04, 0.12], midpack: [0.05, 0.4], closer: [0.55, -0.47] };
 /** How sharply a length turns into a better chance. */
 const SHARP = 0.5;
 
@@ -26,7 +26,7 @@ export function predict(field: Horse[], metres: number): Forecast[] {
   const lengths = field.map((h, gate) => {
     const fit = (1 - long * 0.6) * (h.speed - 75) + (0.15 + long * 0.6) * (h.stamina - 75);
     const [sprint, extra] = SHAPE[h.style];
-    return fit * 0.47 + (h.accel - 75) * 0.075 + (h.strength - 75) * 0.12 + (h.heart - 75) * 0.018 + (h.jockey - 75) * 0.112 + sprint + extra * long - gate * 0.245;
+    return fit * 0.49 + (h.accel - 75) * 0.08 + (h.strength - 75) * 0.107 + (h.heart - 75) * 0.018 + (h.jockey - 75) * 0.118 + sprint + extra * long - gate * 0.375;
   });
   const weights = lengths.map((l) => Math.exp(l * SHARP));
   const all = weights.reduce((a, b) => a + b, 0);
