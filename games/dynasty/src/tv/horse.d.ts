@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 
 export type Coat = 'bay' | 'darkbay' | 'chestnut' | 'black' | 'grey' | 'liver';
 export type Leg = 'hr' | 'hl' | 'fr' | 'fl';
-export type SilkPattern = 'sash' | 'halves' | 'hoops' | 'sleeves' | 'plain';
+export type SilkPattern = 'plain' | 'sash' | 'halves' | 'hoops' | 'stripes' | 'sleeves' | 'yoke' | 'quarters';
 
 export interface HorseLook {
   coat?: Coat;
@@ -13,6 +13,8 @@ export interface HorseLook {
   silk?: [string, string, SilkPattern];
   cap?: string;
   rider?: boolean;
+  /** Saddle, cloth and bridle without the racing jockey, so somebody else can sit on it. */
+  saddled?: boolean;
   seed?: number;
 }
 

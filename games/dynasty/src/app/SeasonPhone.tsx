@@ -1,6 +1,7 @@
 // The phone between races. One slim header, one screen for the moment, and tabs for everything else.
 import { useEffect, useState, type ReactNode } from 'react';
 import { agesName, ENTRY, STEP_NAMES, WEEKS, yearName, type Slot } from '../engine/calendar';
+import type { Avatar } from '../engine/avatar';
 import { lastName } from '../engine/peopleNames';
 import { distanceName } from '../engine/track';
 import { weatherName } from '../engine/weather';
@@ -10,6 +11,7 @@ import { Clock, free, Market, Money, Other, Rivals, SeenRow, Stable, type Open, 
 import { Cloth, money, ordinal, short, Silks } from './pieces';
 import { backdrop, Portrait, type Place } from './Portrait';
 import type { SeasonView } from './seasonView';
+import { Face } from './Face';
 import { PersonPage, Signings, SigningDay } from './Staff';
 import { Yard } from './Yard';
 
@@ -172,18 +174,25 @@ function Gate({ view, tell, open }: { view: SeasonView; tell: Tell; open: Open }
 }
 function Results({ view }: { view: SeasonView }) {
   const { me, now } = view, when = `Year ${now.year}, week ${now.week}`;
-  const lines = me.book.filter((l) => l.when === when), total = lines.reduce((n, l) => n + l.amount, 0);
+  const total = me.book.filter((l) => l.when === when).reduce((n, l) => n + l.amount, 0);
+  // Open on the race your horse did best in.
+  const best = [...view.results].filter((r) => r.mine.length).sort((a, b) => a.mine[0]!.place - b.mine[0]!.place)[0];
+  const [slot, setSlot] = useState<Slot>(best?.slot ?? 'main');
+  const { winner: w, mine: [m], top } = view.results.find((r) => r.slot === slot)!;
+  const face = (role: 'owner' | 'jockey' | 'trainer', p: { id: string; name: string; look?: Avatar }) => <figure><Face p={{ ...p, role }} color={w!.owner?.color} /><figcaption><small>{role[0]!.toUpperCase() + role.slice(1)}</small>{lastName(p.name)}</figcaption></figure>;
+  const slip = (what: string, n: number) => <p className="kv"><span>{what}</span><b>{money(n)}</b></p>;
   return (
     <>
-      {view.results.map((r) => (
-        <div key={r.slot} className="card">
-          <h3>{view.cards[r.slot].name}</h3>
-          {r.mine.map((m) => <p key={m.name} className={`mine${m.place === 1 ? ' won' : ''}`}><strong>{ordinal(m.place)}</strong><b>{m.name}<small>{[m.place === 1 && 'Winner', m.why].filter(Boolean).join('. ')}</small></b></p>)}
-          <ol>{r.top.map((t) => <li key={t.name}><b>{t.name}</b><span>{t.stable}</span></li>)}</ol>
-        </div>
-      ))}
-      <div className="card"><h3>Your week<em className={total < 0 ? 'owed' : 'Peak'}>{money(total)}</em></h3>{lines.slice(0, 5).map((l, i) => <p key={i} className="kv"><span>{l.what}</span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>)}</div>
-      {view.news.filter((n) => !/ won The /.test(n)).slice(0, 3).map((n) => <p key={n} className="fine">{n}</p>)}
+      <div className="pick2 seg top">{(['main', 'minor'] as Slot[]).map((s) => <button key={s} aria-pressed={slot === s} onClick={() => setSlot(s)}>{view.cards[s].name.replace(/^The /, '')}</button>)}</div>
+      {w && <div className="card crown"><div><Portrait hide={w.hide} /><b><small>Winner</small>{w.name}<small>{w.owner?.stable ?? 'A little-known barn'}</small></b><em>{short(w.won)}</em></div>
+        <div className="trio">{w.owner && face('owner', { id: '', name: w.owner.name, look: w.owner.look })}{face('jockey', w.rider)}{w.trainer && face('trainer', w.trainer)}</div></div>}
+      {m ? <div className="card slip">
+        <p className={`mine${m.place === 1 ? ' won' : ''}`}><strong>{ordinal(m.place)}</strong><b>{m.name}<small>{[m.why, m.legend && `${m.legend} Legend`].filter(Boolean).join('. ')}</small></b></p>
+        {m.won > 0 ? <>{slip('Purse', m.won)}{m.rider.cut > 0 && slip(`Jockey, ${m.rider.name}`, -m.rider.cut)}{m.trainer && slip(`Trainer, ${m.trainer.name}`, -m.trainer.cut)}{slip('Entry fee', -m.entry)}<p className="kv sum"><span>You keep</span><b className={m.kept < m.entry ? 'owed' : 'Peak'}>{money(m.kept - m.entry)}</b></p></> : <p className="kv sum"><span>No prize. The entry fee was</span><b>{money(m.entry)}</b></p>}
+      </div> : <p className="say">You had no horse in this one.</p>}
+      <div className="card"><ol>{top.map((t, i) => <li key={t.name}><b>{ordinal(i + 2)}. {t.name}</b><span>{t.stable}</span></li>)}</ol></div>
+      <div className="card"><p className="kv"><span>Your whole week, after upkeep and feed</span><b className={total < 0 ? 'owed' : 'Peak'}>{money(total)}</b></p></div>
+      {view.news.filter((n) => !/ won The /.test(n)).slice(0, 2).map((n) => <p key={n} className="fine">{n}</p>)}
     </>
   );
 }

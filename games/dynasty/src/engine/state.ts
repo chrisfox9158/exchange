@@ -9,6 +9,7 @@ import type { Care, Injury, Sore } from './health';
 import type { Ability } from './horse';
 import type { Known, Person } from './people';
 import type { Project, Visit } from './staff';
+import type { Avatar } from './avatar';
 import type { Weather } from './weather';
 
 export const START_CASH = 200_000;
@@ -94,6 +95,8 @@ export interface Stable {
   name: string;
   owner: string;
   color: string;
+  /** How its owner looks. */
+  look: Avatar;
   cpu: boolean;
   /** Below zero is money owed. Nobody is ever knocked out. */
   cash: number;
@@ -124,6 +127,18 @@ export interface Offer {
   from: string;
   horse: string;
   amount: number;
+}
+/** What one runner earned, and where the money went, written as the race is paid out. */
+export interface PayRow {
+  horse: string;
+  name: string;
+  stable: string | null;
+  won: number;
+  rider: { id: string; name: string; cut: number };
+  trainer: { id: string; name: string; cut: number } | null;
+  /** What was left for the owner. */
+  kept: number;
+  legend: number;
 }
 /** What came of one person's offers. */
 export interface Signed {
@@ -166,6 +181,8 @@ export interface Season {
   odds: Record<Slot, string[]>;
   /** Horses in finishing order. */
   finish: Record<Slot, string[] | null>;
+  /** The last races' earnings, in finishing order. */
+  paid: Record<Slot, PayRow[]>;
   /** Every jockey and trainer, with a job or without. Day riders are only names, and ride as `day0`, `day1` and so on. */
   people: Person[];
   day: string[];

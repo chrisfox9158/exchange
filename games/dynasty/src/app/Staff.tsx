@@ -1,40 +1,13 @@
 // People on the phone: the ones who work for you, the ones who could, and Signing Day.
 import { useState, type ReactNode } from 'react';
 import { OFFERS, DINNER } from '../engine/staff';
-import { colors } from '../tv/looks';
+import { Face } from './Face';
 import { Rows, Scene } from './HorsePage';
 import type { Tell } from './Lists';
 import { money, short, Silks } from './pieces';
 import { closeUp } from './Portrait';
 import type { SeasonView } from './seasonView';
 import type { PersonView } from './staffView';
-
-type Look = { id: string; name: string; role: 'jockey' | 'trainer' };
-const SKIN = ['#f1c9a5', '#d9a273', '#b97c4f', '#8a5636', '#e6b58c'], HAIR = ['#2b1d14', '#5a3a1e', '#a9743a', '#8d8d8a', '#c9a35a', '#1a1a1c'], SHIRT = ['#3f5d7a', '#7a4a3a', '#5d6b3c', '#6b5a7d', '#8a7440'];
-/** A small portrait on a 16 by 16 grid, the same every time for the same person. Jockeys wear their stable's colors. */
-export function Face({ p, color }: { p: Look; color?: string }) {
-  let n = 11;
-  for (const c of p.id + p.name) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) >>> 0;
-  const of = <T,>(from: T[], by: number) => from[(n >>> by) % from.length]!;
-  const skin = of(SKIN, 2), hair = of(HAIR, 6), long = (n >>> 10) % 3 === 0, c = color ? colors(color) : null, jockey = p.role === 'jockey', extra = (n >>> 14) % 4;
-  const at = (x: number, y: number, w: number, h: number, fill: string) => <rect key={`${x} ${y} ${w} ${h} ${fill}`} x={x} y={y} width={w} height={h} fill={fill} />;
-  return (
-    <svg className="face" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
-      {at(0, 0, 16, 16, jockey ? '#c4d8c0' : '#dccfae')}
-      {long && at(3, 5, 10, 7, hair)}
-      {at(3, 13, 10, 3, c && jockey ? c.main : of(SHIRT, 18))}
-      {at(7, 13, 2, 3, c && jockey ? c.trim : '#f3efe4')}
-      {at(6, 11, 4, 2, skin)}
-      {at(4, 5, 8, 7, skin)}
-      {at(4, 11, 1, 1, long ? hair : jockey ? '#c4d8c0' : '#dccfae')}{at(11, 11, 1, 1, long ? hair : jockey ? '#c4d8c0' : '#dccfae')}
-      {at(5, 7, 2, 1, '#20160f')}{at(9, 7, 2, 1, '#20160f')}
-      {at(7, 8, 2, 1, 'rgba(60,20,0,.25)')}{at(6, 10, 4, 1, '#8a4436')}
-      {jockey ? <>{at(4, 2, 8, 3, c?.main ?? '#5b6b72')}{at(3, 3, 10, 2, c?.main ?? '#5b6b72')}{at(3, 5, 10, 1, '#23272b')}{at(5, 4, 6, 1, 'rgba(255,255,255,.55)')}{at(7, 1, 2, 1, c?.trim ?? '#dfe4e6')}</>
-        : extra === 0 ? <>{at(4, 1, 8, 3, '#b98d4c')}{at(2, 4, 12, 1, '#93693a')}</> : extra === 1 ? <>{at(4, 2, 8, 3, '#2f5a44')}{at(4, 4, 11, 1, '#234534')}</>
-        : <>{at(4, 3, 8, 2, hair)}{at(3, 4, 2, 3, hair)}{at(11, 4, 2, 3, hair)}{extra === 2 && <>{at(4, 7, 3, 1, 'rgba(20,20,20,.7)')}{at(9, 7, 3, 1, 'rgba(20,20,20,.7)')}{at(7, 7, 2, 1, '#444')}</>}</>}
-    </svg>
-  );
-}
 
 const Letter = ({ p }: { p: PersonView }) => (p.skill === null ? <i className={`tier t${p.letter}`}>{p.letter}</i> : <i className="tier num">{p.skill}</i>);
 export const PersonRow = ({ p, open, side }: { p: PersonView; open: (id: string) => void; side?: ReactNode }) => (

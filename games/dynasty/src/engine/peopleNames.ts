@@ -66,4 +66,6 @@ export function newPersonName(d: Dice, taken: Set<string>, role: Role): string {
     if ((!surnames.has(last) && !firsts.has(`${first} `)) || tries > 80 || (tries > 40 && !surnames.has(last))) return name;
   }
 }
+/** First names of the women on the lists, so nobody's portrait argues with their name. */
+export const WOMEN = new Set(['Loretta', 'Darlene', 'Jolene', 'Peggy', 'Norma', 'Wanda', 'Bobbie', 'June', 'Tammy', 'Opal', 'Maxine', 'Connie', 'Odessa', 'Estelle', 'Marisol', 'Paloma', 'Inez', 'Lourdes', 'Alma', 'Beatriz', 'Reina', 'Delia', 'Siobhan', 'Nuala', 'Bridget', 'Maeve', 'Hazel', 'Orla', 'Claudette', 'Yvonne', 'Celeste', 'Odile', 'Simone', 'Rosemarie', 'Gina', 'Theresa', 'Dolores']);
 export const lastName = (name: string) => name.replace(/^([A-Z]\. )+|^(Pee Wee|Half Pint) |^\S+ /, '');

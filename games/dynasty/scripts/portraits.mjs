@@ -1,5 +1,5 @@
-// Redraws the phone's pictures from the same 3D horse and ranch the TV uses, so phones never load a 3D library.
-// Run it after changing the horse, the ranch or the stable colors:  node games/dynasty/scripts/portraits.mjs
+// Redraws the phone's pictures from the same 3D horse and ranch the TV uses, so a phone can show them without drawing in 3D.
+// Run it after changing the horse, the ranch or the silks' patterns:  node games/dynasty/scripts/portraits.mjs
 // It needs Playwright and a Chromium on the machine; neither is a dependency of the site.
 //
 // Every horse is a stack of small see-through pictures: its coat, then a blaze, then up to four socks.
@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { Horse } from './horse';
 import { morning, pasture, ring } from './yard';
 import { Ranch } from './ranch';
-import { COLORS } from './looks';
+import { PATTERNS } from './looks';
 import { Retro } from './kit';
 import { BUILDINGS, GROWS, OPEN, START, stageOf } from '../engine/buildings';
 const SHOTS = { body: [216, 162, 17.5, [-0.1, 1.5, 8.4], [0, 1.08, 0], -0.5], head: [72, 72, 7.3, [2.4, 1.9, 7], [0.74, 1.7, 0], -0.55], gallop: [150, 100, 13.5, [-0.4, 1.9, 13], [-0.05, 1.2, 0], 0], lap: [30, 24, 12, [0, 9, 12], [0, 1.2, 0], 0], mini: [30, 24, 10.5, [0, 9, 12], [0, 0.95, 0], 0.15] };
@@ -46,8 +46,9 @@ window.make = () => {
     if (shot === 'body') for (const leg of ['fl', 'fr', 'hl', 'hr']) out[shot + '-' + leg] = png(only(plain, shoot(shot, { coat: 'darkbay', socks: [leg] })));
   }
   for (const coat of ['bay', 'darkbay', 'black', 'chestnut', 'liver', 'grey']) { out['gallop-' + coat] = png(shoot('gallop', { coat })); out['mini-' + coat] = png(shoot('mini', { coat })); out['lap-' + coat] = png(shoot('lap', { coat })); }
-  const silks = (c) => ({ coat: 'bay', rider: true, silk: [c.main, c.trim, c.pattern], cap: c.main, cloth: [c.main, c.trim], number: 1 });
-  for (const [shot, name] of [['gallop', 'rider-'], ['lap', 'lapper-']]) { const bare = shoot(shot, { coat: 'bay' }); for (const c of COLORS) out[name + c.id] = png(only(bare, shoot(shot, silks(c)))); }
+  // Pure red stands for a stable's main color and pure green for its second. Portrait.tsx dyes them.
+  const MAIN = '#ff0000', TRIM = '#00ff00', silks = (pattern) => ({ coat: 'bay', rider: true, silk: [MAIN, TRIM, pattern], cap: MAIN, cloth: [MAIN, TRIM], number: 1 });
+  for (const [shot, name] of [['gallop', 'rider-'], ['lap', 'lapper-']]) { const bare = shoot(shot, { coat: 'bay' }); for (const p of PATTERNS) out[name + p] = png(only(bare, shoot(shot, silks(p)))); }
   const place = (w, h, draw) => { const c = document.createElement('canvas'), retro = new Retro(c, w, h); draw(retro); const o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d'); g.drawImage(c, 0, 0); retro.dispose(); return g.getImageData(0, 0, w, h); };
   const ground = (scene, fov, at, to) => png(place(260, 130, (retro) => { const cam = new THREE.PerspectiveCamera(fov, 2, 0.1, 1400); cam.position.set(...at); cam.lookAt(...to); retro.draw(scene, cam); }));
   out['bg-red'] = ground(pasture('red'), 24, [-1.1, 1.6, 9], [0.6, 1.5, 0]);
@@ -67,7 +68,8 @@ window.make = () => {
   // The same stages up close, for each building's own page.
   for (const b of OPEN) [...(START[b] ? [] : [0]), ...GROWS[b]].forEach((level) => { spring.build({ ...START, [b]: level }); out['view-' + b + '-' + stageOf(b, level)] = png(still(spring, b)); });
   const lots = { map: none, gate: START };
-  for (const c of COLORS) { spring.show(c.main, c.trim, []); for (const v of ['map', 'gate']) { spring.build(lots[v]); out['livery-' + v + '-' + c.id] = png(only(plain[v], still(spring, v), 0)); } }
+  spring.show(MAIN, TRIM, []);
+  for (const v of ['map', 'gate']) { spring.build(lots[v]); out['livery-' + v] = png(only(plain[v], still(spring, v), 0)); }
   return out;
 };`;
 const { outputFiles } = await build({ stdin: { contents: page, resolveDir: here('../src/tv'), loader: 'ts' }, bundle: true, write: false, format: 'iife' });

@@ -78,6 +78,7 @@ class Mesh {
         let c = r.c;
         if (r.belly && cs < -0.3) c = r.belly;
         if (r.top && cs > 0.95) c = r.top;
+        if (r.alt && (r.alt === 'side' ? sn > 0 : s % 2)) c = r.c2;
         this.shade = r.in ? (sn * r.in < -0.2 ? 0.5 : 1) : 1; this.vert(r.x + ux * u, r.y + uy * u, r.z + ps * r.v * (cs > 0 && r.vt !== undefined ? mix(1, r.vt, cs) : 1), c);
       }
       if (prev >= 0) for (let s = 0; s < sides; s++) {
@@ -116,10 +117,10 @@ function splatter(sh, uniforms) {
 }
 
 export class Horse {
-  constructor({ coat = 'bay', socks = [], blaze = false, number = 1, cloth = ['#fff', '#111'], silk = ['#0f6b45', '#d9a91f', 'sash'], cap, rider = true, seed = 0 }) {
+  constructor({ coat = 'bay', socks = [], blaze = false, number = 1, cloth = ['#fff', '#111'], silk = ['#0f6b45', '#d9a91f', 'sash'], cap, rider = true, saddled = rider, seed = 0 }) {
     const k = COATS[coat];
     this.k = { body: col(k.body), low: col(k.low), mane: col(k.mane), belly: col(k.belly), sock: col('#d9d2c6'), hoof: col('#1d1815'), blaze: blaze ? col('#e2dccf') : null, flank: col(k.body).multiplyScalar(0.72), dark: col(k.body).lerp(col(k.low), 0.55) };
-    this.socks = new Set(socks); this.rider = rider; this.seed = seed;
+    this.socks = new Set(socks); this.rider = rider; this.saddled = saddled; this.seed = seed;
     this.s = { a: col(silk[0]), b: col(silk[1]), pat: silk[2], cap: col(cap || silk[1]), white: col('#e4e2dc'), boot: col('#15120f'), skin: col('#a9745a'), tack: col('#2a1a10') };
     this.m = new Mesh();
     this.group = new THREE.Group();
@@ -134,7 +135,7 @@ export class Horse {
     // Flatten onto the ground along the sun's direction.
     this.shadow.matrix.set(1, 0.35, 0, 0, 0, 0, 0, 0.02, 0, -0.42, 1, 0, 0, 0, 0, 1);
     this.group.add(this.shadow);
-    if (rider) {
+    if (saddled) {
       this.clothGeo = new THREE.BufferGeometry();
       this.clothMesh = new THREE.Mesh(this.clothGeo, new THREE.MeshLambertMaterial({ map: clothTexture(number, ...cloth), side: THREE.DoubleSide }));
       this.clothMesh.frustumCulled = false; this.group.add(this.clothMesh);
@@ -291,7 +292,7 @@ export class Horse {
     }
 
     if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine, crack, hold });
-    else this.halter(m, s, hd, Y);
+    if (this.saddled) this.tack(m, s, { place, Y, hd, spine }); else this.halter(m, s, hd, Y);
 
     if (m.first) {
       this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.p), 3));
@@ -330,12 +331,14 @@ export class Horse {
     const ribs = [mix(hip[0], shd[0], 0.48), mix(hip[1], shd[1], 0.5) + 0.035];
     const hed = [shd[0] + 0.17, shd[1] + 0.055];
     const R = (p, z, a, u, v, c, ub) => ({ x: p[0], y: p[1], z, a, u, v, c, ub });
-    const band = (i) => (s.pat === 'hoops' ? (i % 2 ? s.b : s.a) : s.pat === 'halves' ? (i > 2 ? s.b : s.a) : s.pat === 'sash' ? (i === 2 || i === 3 ? s.b : s.a) : s.a);
+    const band = (i) => (s.pat === 'hoops' ? (i % 2 ? s.b : s.a) : s.pat === 'halves' ? (i > 2 ? s.b : s.a) : s.pat === 'sash' ? (i === 2 || i === 3 ? s.b : s.a) : s.pat === 'yoke' ? (i > 3 ? s.b : s.a) : s.a);
+    // Stripes run along the back; quarters swap sides halfway up it.
+    const across = (i) => (s.pat === 'stripes' ? { alt: 'line', c2: s.b } : s.pat === 'quarters' ? { alt: 'side', c: i > 2 ? s.b : s.a, c2: i > 2 ? s.a : s.b } : {});
     // Breeches seat, then silks
     m.tube([R([hip[0] - 0.13, hip[1] - 0.03], 0, 0.1, 0.05, 0.07, s.white), R([hip[0] - 0.07, hip[1]], 0, 0.15, 0.13, 0.155, s.white), R([hip[0] + 0.04, hip[1] + 0.02], 0, 0.2, 0.135, 0.155, s.white)], 8);
     const back = [L(hip, ribs, 0.1), L(hip, ribs, 0.45), L(hip, ribs, 0.8), L(ribs, shd, 0.25), L(ribs, shd, 0.65), shd, [shd[0] + 0.09, shd[1] + 0.005]];
     const bu = [0.12, 0.135, 0.145, 0.15, 0.14, 0.115, 0.06], bv = [0.145, 0.15, 0.165, 0.18, 0.19, 0.175, 0.08];
-    m.tube(back.map((p, i) => R([p[0], p[1] + 0.02 * Math.sin((i / 6) * Math.PI)], 0, A(hip, shd), bu[i], bv[i], band(i))), 9);
+    m.tube(back.map((p, i) => R([p[0], p[1] + 0.02 * Math.sin((i / 6) * Math.PI)], 0, A(hip, shd), bu[i], bv[i], band(i))).map((r, i) => ({ ...r, ...across(i) })), s.pat === 'stripes' ? 10 : 9);
     // Head and cap: eyes stay on the horses ahead
     const la = -0.1;
     m.tube([R([hed[0] - 0.12, hed[1] + 0.03], 0, la, 0.06, 0.06, s.cap), R([hed[0] - 0.07, hed[1] + 0.035], 0, la, 0.105, 0.095, s.cap), R([hed[0], hed[1] + 0.04], 0, la, 0.115, 0.1, s.cap, 0.08), R([hed[0] + 0.06, hed[1] + 0.03], 0, la, 0.09, 0.085, s.cap, 0.09), R([hed[0] + 0.13, hed[1] + 0.012], 0, la, 0.022, 0.07, s.cap, 0.02)], 8);
@@ -355,7 +358,12 @@ export class Horse {
       const r1 = m.vert(hand[0], hand[1] + 0.008, z * 0.085, s.tack), r2 = m.vert(hand[0], hand[1] - 0.012, z * 0.085, s.tack), r3 = m.vert(bit[0], Y(bit[1]) - 0.012, z * 0.06, s.tack), r4 = m.vert(bit[0], Y(bit[1]) + 0.008, z * 0.06, s.tack);
       m.quad(r1, r2, r3, r4);
     }
-    // Bridle
+  }
+
+  /** Bridle, and the cloth under the saddle. */
+  tack(m, s, { place, Y, hd, spine }) {
+    const A = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
+    const R = (p, z, a, u, v, c, ub) => ({ x: p[0], y: p[1], z, a, u, v, c, ub });
     for (const f of [0.55, 0.1]) { const [x, y] = hd(f), [x2, y2] = hd(f + 0.045), a = A([x, y], [x2, y2]), u = f > 0.3 ? 0.072 : 0.094, d = f > 0.3 ? 0.089 : 0.134, v = f > 0.3 ? 0.063 : 0.084; m.tube([R([x, Y(y)], 0, a, u, v, s.tack, d), R([x2, Y(y2)], 0, a, u, v, s.tack, d)], 10); }
     // Saddle cloth, wrapped over the back
     const pos = [], uv = [], idx = [], X = [-0.3, -0.13, 0.05, 0.2], S = 7;

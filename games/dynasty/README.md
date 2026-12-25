@@ -7,12 +7,20 @@ A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, bree
 ## Play the race test
 
 1. On the TV or laptop, open [chrisfox9158.github.io/tabletop/dynasty](https://chrisfox9158.github.io/tabletop/dynasty/) and choose **Host on this screen**.
-2. Scan the code with your phone. Pick a horse and colors.
-3. Pick a race on the TV and press **To the gate**. Computer riders take every other horse, so one phone is enough; up to eight can play.
+2. Scan the code with your phone, and set up your stable: see below.
+3. For one race, press **Single race** on the TV. Everyone picks a horse on their phone, someone picks a race, and **To the gate** starts it. Computer riders take every other horse, so one phone is enough; up to eight can play.
 
 No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip and B for the reins. Whip timing prompts appear only on phones.
 
 ## The season (early build)
+
+Before the season, each phone sets up a stable:
+
+- **Name:** up to 20 letters. You name it as you join, or take one the game makes up.
+- **Colors:** 12 main colors, 14 second colors and 8 patterns. No two stables share a main color. Your jockeys' silks, your gate and your arrow in a race all wear them.
+- **Owner:** build, skin, hair, hat, clothes and extras. Drag to turn your owner round, or tap **Surprise me**.
+
+The owners line up on the TV as everyone picks. A phone remembers its stable for next time. Colors and owners are for looks only.
 
 Join with at least one phone, then press **Start a season** on the TV. Up to three computer stables join, as long as there are gates for them.
 
@@ -22,7 +30,7 @@ Each year is an auction, six weeks, then a year-end ceremony. From the second ye
 2. **Entries:** see the chance of rain and enter one horse in each race. A horse runs once a week at most.
 3. **The gate:** the weather, both fields and the odds come out. Owners in the main race vote on riding it, and anyone may put in a secret claim if the minor race is a claiming race.
 4. **Race:** the main race on the TV, with the minor race on a strip below it. If most of its owners vote not to ride, computer riders take over and it opens at the last half mile. Chance settles a tie.
-5. **Results:** places, the reason your horse finished there, money and Legend. Legend wins the game.
+5. **The Winner's Circle:** the winning horse with its jockey, trainer and owner, and what every runner earned for each of them. The TV turns between the week's two races until you pick one. Your phone shows your own pay slip and the reason your horse finished where it did. Legend wins the game.
 
 A step ends when everyone is ready or the TV moves on. The TV saves by itself: **Resume the saved one** in the lobby brings a season back, and players get their stables back by joining with the same names.
 
@@ -294,16 +302,16 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-The scouting and front offices, a winner's circle after each race, tack, scouting, events, shady deals, founding perks and yearly goals. 
+The scouting and front offices, tack, scouting, events, shady deals, founding perks and yearly goals. 
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
-| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. Phones never download three.js. |
+| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring, `circle.ts` for the Winner's Circle, and `human.ts` for people, whose portraits come from `faces.ts`. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |
 | `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop

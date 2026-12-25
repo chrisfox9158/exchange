@@ -11,7 +11,7 @@ import '@fontsource/barlow-condensed/800';
 import './styles.css';
 import { Join } from './Phone';
 
-// Phones never draw the 3D picture, so they don't download it.
+// Phones never show the TV's scenes, so they don't download them.
 const TV = lazy(() => import('./TV').then((m) => ({ default: m.TV })));
 
 function App() {

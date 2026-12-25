@@ -4,11 +4,14 @@ import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
 import { PICKS, STYLE_NAMES } from '../engine/names';
 import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
+import { newStableName } from '../engine/stableNames';
 import { MILE, miles } from '../engine/track';
-import { COLORS, colors } from '../tv/looks';
+import { colors } from '../tv/looks';
+import { faces } from './Face';
+import { keep, kept, Maker, useKept } from './Maker';
 import { fetchRanch } from './Portrait';
 import { SeasonPhone } from './SeasonPhone';
-import { ROOM, type Say, type See } from './host';
+import { FARM, ROOM, type Say, type See } from './host';
 import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
 
 const NAME = 'dynasty.name';
@@ -22,6 +25,7 @@ function tokenFor(code: string): string {
 export function Join({ initialCode, onExit }: { initialCode: string; onExit: () => void }) {
   const [code, setCode] = useState(normalizeCode(initialCode));
   const [name, setName] = useState(() => localStorage.getItem(NAME) ?? '');
+  const [farm, setFarm] = useState(() => kept().farm ?? newStableName(Math.random));
   const [joined, setJoined] = useState(() => !!(initialCode && localStorage.getItem(tokenKey(normalizeCode(initialCode))) && localStorage.getItem(NAME)));
   if (joined) return <Connected code={code} name={localStorage.getItem(NAME) ?? name} onLeave={() => setJoined(false)} />;
   return (
@@ -29,7 +33,8 @@ export function Join({ initialCode, onExit }: { initialCode: string; onExit: () 
       <h1>Dynasty</h1>
       <label>Room code<input value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} autoCapitalize="characters" autoComplete="off" placeholder="ABCD" /></label>
       <label>Your name<input value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} autoComplete="nickname" placeholder="Name" /></label>
-      <button className="go" disabled={code.length !== 4 || !name.trim()} onClick={() => { localStorage.setItem(NAME, name.trim()); location.hash = `#/join/${code}`; setJoined(true); }}>Join</button>
+      <label>Stable name<span className="named"><input value={farm} maxLength={FARM} onChange={(e) => setFarm(e.target.value)} onFocus={(e) => e.target.select()} autoComplete="off" placeholder="Stable name" /><button type="button" className="plain" onClick={(e) => { e.preventDefault(); setFarm(newStableName(Math.random, [farm])); }}>Another</button></span></label>
+      <button className="go" disabled={code.length !== 4 || !name.trim()} onClick={() => { if (farm.trim()) keep({ farm: farm.replace(/\s+/g, ' ').trim() }); localStorage.setItem(NAME, name.trim()); location.hash = `#/join/${code}`; setJoined(true); }}>Join</button>
       <button className="plain" onClick={onExit}>Back</button>
     </main>
   );
@@ -45,16 +50,18 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
     return () => l.close();
   }, [code, name]);
   useAwake();
-  useEffect(fetchRanch, []);
+  useEffect(() => { fetchRanch(); void faces().catch(() => undefined); }, []);
   const say = useCallback((s: Say) => void link.current?.say(s), []);
+  useKept(see, say);
 
   if (refused) return <main className="phone form"><p>{refused}</p><button className="plain" onClick={onLeave}>Back</button></main>;
-  const trouble = status === 'connected' ? null : status === 'no-room' ? `No race with code ${code}. Is the TV on the race screen?` : status === 'lost' ? 'Lost the TV. Reconnecting…' : 'Connecting to the TV…';
+  const trouble = status === 'connected' ? null : status === 'no-room' ? `No race with code ${code}. Is the game open on the TV?` : status === 'lost' ? 'Lost the TV. Reconnecting…' : 'Connecting to the TV…';
   if (!see) return <main className="phone form"><h1>Dynasty</h1><p>{trouble ?? 'Finding your gate…'}</p><button className="plain" onClick={onLeave}>Leave</button></main>;
   return (
     <>
       {trouble && <div className="trouble">{trouble}</div>}
-      {see.phase === 'lobby' && <Paddock see={see} say={say} onLeave={onLeave} />}
+      {see.phase === 'lobby' && see.mode === 'season' && <Maker see={see} say={say} onLeave={onLeave} />}
+      {see.phase === 'lobby' && see.mode === 'race' && <Paddock see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'race' && <Ride see={see} say={say} />}
       {see.phase === 'season' && <SeasonPhone see={see} say={say} />}
       {see.phase === 'result' && <Done see={see} />}
@@ -78,6 +85,8 @@ function useAwake() {
 }
 
 function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>; say: (s: Say) => void; onLeave: () => void }) {
+  const [making, setMaking] = useState(false);
+  if (making) return <Maker see={see} say={say} onLeave={() => setMaking(false)} />;
   const pick = PICKS.find((p) => p.style === see.style)!;
   return (
     <main className="phone paddock">
@@ -93,11 +102,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       <p className="tip">{STYLE_TIPS[pick.style]}</p>
       <p className="tip">{[TEMPER_NAMES[pick.temper], wetName(pick.wet), ...pick.quirks.map((q) => QUIRK_NAMES[q])].join('. ')}. {TEMPER_TIPS[pick.temper]}</p>
       <h2>Your colors</h2>
-      <div className="wear">
-        {COLORS.map((c) => (
-          <button key={c.id} className={c.id === see.color ? 'on' : ''} aria-label={c.name} aria-pressed={c.id === see.color} disabled={see.taken.includes(c.id)} onClick={() => say({ k: 'setup', color: c.id })}><Silks color={c} /></button>
-        ))}
-      </div>
+      <button className="wear" onClick={() => setMaking(true)}><Silks color={see.color} /><b>{see.farm}</b><span>Change</span></button>
       <h2>How to ride</h2>
       <ul className="how">
         <li>Tap <b>Whip</b> the moment you hear the horn, then keep tapping until the line around the green button runs out. Those taps are free. Tapping before the horn costs you.</li>

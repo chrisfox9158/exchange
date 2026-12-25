@@ -6,7 +6,7 @@ import { ABILITIES, type Ability } from '../engine/horse';
 import { CARE, CARES, CHECK, LEGS } from '../engine/health';
 import { FEED, FEEDS } from '../engine/life';
 import { JOB_NAMES, JOBS, type JobName } from '../engine/season';
-import { backdrop, livery, Portrait, type Place } from './Portrait';
+import { backdrop, useTint, Portrait, type Place } from './Portrait';
 import { money, short } from './pieces';
 import type { Ask } from './host';
 import type { Branch, HorseView, SeasonView, Seen } from './seasonView';
@@ -32,8 +32,9 @@ export const State = ({ h }: { h: HorseView }) => { const [says, look] = stateOf
 
 /** The picture across the top of every page at the ranch, with the way back. */
 export function Scene({ place, picture = backdrop(place), color, onBack, children }: { place: Place; picture?: string; color?: string; onBack: () => void; children?: ReactNode }) {
+  const dressed = useTint(color && place === 'gate' ? 'livery-gate' : null, color);
   return (
-    <div className="scene" style={{ backgroundImage: [...(color && place === 'gate' ? [livery(place, color)] : []), picture].map((u) => `url(${u})`).join() }}>
+    <div className="scene" style={{ backgroundImage: [...(dressed ? [dressed] : []), picture].map((u) => `url(${u})`).join() }}>
       <button className="back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg></button>
       {children}
     </div>
