@@ -2587,7 +2587,8 @@ select {
   width: 0.72em;
   height: 0.72em;
   border-radius: 3px;
-  margin-right: 0.3em;
+  /* Its own room on both sides: some screens lay text out in rows that drop the space typed before it. */
+  margin: 0 0.3em 0 0.15em;
   vertical-align: 0.02em;
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
 }
