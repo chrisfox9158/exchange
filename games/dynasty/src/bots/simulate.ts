@@ -2,7 +2,7 @@
 //   npm run simulate:dynasty -- 300
 import { CIRCUIT, layoutOf, type TrackId } from '../engine/circuit';
 import { fillField, PICKS } from '../engine/names';
-import { apply, behind, clock, LENGTH, order, rideView, startRace, togo, type Horse, type RaceState, type Style } from '../engine/race';
+import { apply, behind, clock, LENGTH, order, rideView, SETTLE, startRace, togo, type Horse, type RaceState, type Style } from '../engine/race';
 import { nextRandom } from '@shared/rng';
 import { mood, ride, type RiderMood } from './rider';
 
@@ -28,7 +28,7 @@ export function runRace(id: TrackId, field: Horse[], seed: number, plans: (Plan 
       const v = rideView(st, g);
       if (plan === 'hands off') return;
       let a = ride(v, moods[g]!, r.style);
-      if (plan === 'good') a = { reins: v.togo > 700 && v.togo < 1050 && v.me.covered, whip: (st.t > 0.05 && v.me.broke === null) || (v.togo < 300 - (6 - v.me.whips) * 40 && !v.me.boxed && st.t > 2) };
+      if (plan === 'good') a = { reins: v.togo > 700 && v.togo < 1050 && v.me.covered, whip: (st.t > 0.4 && st.t < SETTLE) || (v.togo < 300 - (6 - v.me.whips) * 40 && !v.me.boxed && st.t > 2) };
       if (plan === 'greedy') a = { reins: false, whip: st.t > 2 && v.me.stamina > 0 };
       if (a.reins !== r.reins || plan === 'wide') st = apply(st, { type: 'ride', gate: g, steer: plan === 'wide' && r.lane < 7 ? 1 : 0, reins: a.reins }).state;
       if (a.whip) st = apply(st, { type: 'whip', gate: g }).state;

@@ -144,9 +144,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .ride .low dd { color: #ff9a6b; }
 .note { height: 30px; line-height: 30px; text-align: center; color: #f0cf7a; background: #0a1529; flex: none; }
 .note.excellent, .note.great, .note.good, .note.miss { font-size: 23px; font-weight: 800; }
-.note.excellent { color: #fff; background: #1f9d55; }
+.note.excellent { color: #14110a; background: #ffd75e; }
 .note.miss { color: var(--dim); }
-.note.great { color: #14110a; background: #ffd75e; }
+.note.great { color: #fff; background: #1f9d55; }
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 44% 56%; background: linear-gradient(#2a2d33, #17191d); padding-bottom: env(safe-area-inset-bottom); }
 .zone { touch-action: none; -webkit-tap-highlight-color: transparent; }
 .dpad { display: grid; grid-template-rows: 1fr 1fr; padding: 16px 12px 16px 14px; }

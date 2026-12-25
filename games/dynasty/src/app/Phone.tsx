@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
 import { PICKS, STYLE_NAMES } from '../engine/names';
-import { SETTLE } from '../engine/race';
+import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
 import { ROOM, type Say, type See } from './host';
@@ -94,17 +94,19 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       </div>
       <h2>How to ride</h2>
       <ul className="how">
-        <li><b>Whip</b> as the gate opens for a clean break. Taps are free until the line around the green button runs out.</li>
+        <li>Tap <b>Whip</b> the moment you hear the bell, then keep tapping until the line around the green button runs out. Those taps are free. Tapping before the bell costs you.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
-        {see.card.timing && <li><b>Whip timing</b> is on. Tap in the gold for a little extra, and in the green for the most. Miss it completely and the whip does less.</li>}
-        <li>You have <b>six whips</b>. {see.card.timing ? 'Save them for the last quarter mile or so, when the gold appears.' : 'Save them until the button lights up, just over a quarter mile out.'}</li>
+        {see.card.timing && <li><b>Whip timing</b> is on. Tap in the green for a little extra, and in the gold for the most. Miss it completely and the whip does less.</li>}
+        <li>You have <b>six whips</b>. {see.card.timing ? 'Save them for the last quarter mile or so, when the ring appears.' : 'Save them until the button lights up, just over a quarter mile out.'}</li>
       </ul>
       <p className="tip">Your jockey steers whenever you leave the pad alone.</p>
       <button className="plain" onClick={onLeave}>Leave</button>
     </main>
   );
 }
+
+const STARTS = { early: 'Too early', excellent: 'Excellent start', great: 'Great start', good: 'Good start', late: 'Late start' };
 
 function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say) => void }) {
   const { ride } = see;
@@ -155,7 +157,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? (me.broke ? 'Too early' : 'Listen for the bell') : me.free ? (me.broke ? STARTS[me.broke] : 'Tap!') : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>
@@ -173,7 +175,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
         <div><dd>{me.whips}</dd><dt>Whips left</dt></div>
         <div><dd>{ordinal(me.path)}</dd><dt>Path</dt></div>
       </dl>
-      <p className={me.whipped && me.whipped !== 'soon' ? `note ${me.whipped}` : 'note'} aria-live="polite">{note}</p>
+      <p className={me.whipped && me.whipped !== 'soon' ? `note ${me.whipped}` : me.free && me.broke && me.broke in REACT ? `note ${me.broke}` : 'note'} aria-live="polite">{note}</p>
       <div className="pads">
         <div className="dpad">
           <button {...hold('rail')}><svg viewBox="0 0 40 26"><path d="M20 1 39 25H1Z" /></svg><span>Rail</span></button>
@@ -210,7 +212,7 @@ function Grace({ opened }: { opened: number | null }) {
   );
 }
 
-/** The whip prompt: a white marker runs round the button's rim and the gold is where to tap, best of all in the green. */
+/** The whip prompt: a white marker runs round the button's rim and the green is where to tap, best of all in the gold. */
 function Timing({ cue, start }: { cue: NonNullable<Extract<See, { phase: 'race' }>['ride']['me']['cue']>; start: number }) {
   const marker = useRef<SVGGElement>(null);
   const { lasts } = cue;
@@ -228,8 +230,8 @@ function Timing({ cue, start }: { cue: NonNullable<Extract<See, { phase: 'race' 
   return (
     <svg className="timing" viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="45" pathLength="100" className="rim" />
-      <circle cx="50" cy="50" r="45" pathLength="100" className="gold" strokeDasharray={`${share(cue.to - cue.from)} 100`} strokeDashoffset={-share(cue.from)} transform="rotate(-90 50 50)" />
-      <circle cx="50" cy="50" r="45" pathLength="100" className="green" strokeDasharray={`${share(cue.bestTo - cue.bestFrom)} 100`} strokeDashoffset={-share(cue.bestFrom)} transform="rotate(-90 50 50)" />
+      <circle cx="50" cy="50" r="45" pathLength="100" className="green" strokeDasharray={`${share(cue.to - cue.from)} 100`} strokeDashoffset={-share(cue.from)} transform="rotate(-90 50 50)" />
+      <circle cx="50" cy="50" r="45" pathLength="100" className="gold" strokeDasharray={`${share(cue.bestTo - cue.bestFrom)} 100`} strokeDashoffset={-share(cue.bestFrom)} transform="rotate(-90 50 50)" />
       <g ref={marker}><path d="M50 -3V15" className="marker" /></g>
     </svg>
   );

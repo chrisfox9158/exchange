@@ -14,11 +14,11 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 
 ## Riding
 
-- **Whip** as the gate opens for a clean break. Too early, or never, costs a stride or two.
+- **The start** has no countdown, just the bell. Tap Whip as soon as you hear it: up to half a second counts as perfect, which leaves room for a slow phone or network, and the gain fades to nothing by a second and a half. Keep tapping for a little more speed; about four taps a second is all that counts. A tap before the bell costs about two lengths.
 - **Rail / Outside** move you across the track. The rail is the short way round, but you can get boxed in.
 - **Reins** hold the horse back and save stamina. Sitting behind another horse saves more.
-- **Six whips** a race. Each one does less than the last. The button lights up just over a quarter mile out, or the gold appears if whip timing is on; using them sooner drains the horse. The button is green at the gate and for the first four seconds: taps are free, so tapping for a good break is safe. A line around it runs down to show how long is left. Then it goes gray, which means whips count but it's too soon to use them well. It turns red at the first prompt, or just over a quarter mile out if whip timing is off.
-- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the gold. *Excellent* (the green center) makes that whip 50% stronger, *Great* (the gold) 20% stronger, *Good* (just outside) leaves it as normal, and a *Miss* makes it 30% weaker. Six Excellents beat six Misses by a little over half a length. Letting a prompt go by costs nothing, and they stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
+- **Six whips** a race. Each one does less than the last. The button lights up just over a quarter mile out, or the ring appears if whip timing is on; using them sooner drains the horse. The button is gray until the bell, then green for four seconds: those taps are free. A line around it runs down to show how long is left. Then it goes gray, which means whips count but it's too soon to use them well. It turns red at the first prompt, or just over a quarter mile out if whip timing is off.
+- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the green. *Excellent* (the gold center) makes that whip 50% stronger, *Great* (the green) 20% stronger, *Good* (just outside) leaves it as normal, and a *Miss* makes it 30% weaker. Six Excellents beat six Misses by a little over half a length. Letting a prompt go by costs nothing, and they stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
 - Your jockey steers whenever you leave the pad alone. After you let go, they keep your path for two seconds, then go back to finding the best one.
 - Leave the buttons alone and the jockey rides a steady race. A sharp ride is worth about two lengths; it won't turn a slow horse into a fast one.
 
@@ -50,9 +50,9 @@ The horses you can pick are a cut above the field and usually start as the first
 | --- | --- | --- | --- | --- |
 | Computer rider | 3.1 | 26% | 64% | |
 | Buttons left alone | 3.9 | 15% | 47% | 1.2 lengths worse |
-| Casual: some clean breaks, loose timing | 3.1 | 28% | 62% | about even |
-| Decent: half clean breaks, mostly Great or better | 2.9 | 28% | 65% | about even |
-| Sharp: always a clean break, mostly Excellent | 2.0 | 48% | 89% | 2.3 lengths better |
+| Casual: slow to the bell, loose timing | 3.1 | 28% | 62% | about even |
+| Decent: fair start, mostly Great or better | 2.9 | 28% | 65% | about even |
+| Sharp: quick start and steady taps, mostly Excellent | 2.0 | 48% | 89% | 2.3 lengths better |
 
 ## Tracks
 
