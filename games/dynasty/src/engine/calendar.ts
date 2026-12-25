@@ -1,4 +1,4 @@
-// The year: an auction, six weeks of ranch, prep, race and results, then the ceremony.
+// The year: an auction, six weeks of ranch, entries, gate, race and results, then the ceremony.
 // Every number about a race that isn't the race itself lives here: who may run, and what it pays.
 import type { TrackId } from './circuit';
 import { FURLONG, MILE } from './track';
@@ -7,7 +7,7 @@ export const FIRST_YEAR = 1990;
 export const WEEKS = 6;
 export const SEASONS = 10;
 
-export type Step = 'auction' | 'ranch' | 'prep' | 'race' | 'results' | 'ceremony';
+export type Step = 'auction' | 'ranch' | 'prep' | 'gate' | 'race' | 'results' | 'ceremony';
 /** `year` counts from 1. `week` is 0 for the auction and stays at 6 for the ceremony. */
 export interface Moment {
   year: number;
@@ -15,14 +15,15 @@ export interface Moment {
   step: Step;
 }
 export const OPENING: Moment = { year: 1, week: 0, step: 'auction' };
-export const STEP_NAMES: Record<Step, string> = { auction: 'Auction', ranch: 'Ranch', prep: 'Prep', race: 'Race', results: 'Results', ceremony: 'Ceremony' };
+export const STEP_NAMES: Record<Step, string> = { auction: 'Auction', ranch: 'Ranch', prep: 'Entries', gate: 'The gate', race: 'Race', results: 'Results', ceremony: 'Ceremony' };
 export const yearName = (year: number) => String(FIRST_YEAR + year - 1);
 
 export function after({ year, week, step }: Moment): Moment {
   switch (step) {
     case 'auction': return { year, week: 1, step: 'ranch' };
     case 'ranch': return { year, week, step: 'prep' };
-    case 'prep': return { year, week, step: 'race' };
+    case 'prep': return { year, week, step: 'gate' };
+    case 'gate': return { year, week, step: 'race' };
     case 'race': return { year, week, step: 'results' };
     case 'results': return week < WEEKS ? { year, week: week + 1, step: 'ranch' } : { year, week, step: 'ceremony' };
     case 'ceremony': return { year: year + 1, week: 0, step: 'auction' };
@@ -42,7 +43,7 @@ export interface RaceCard {
   prize: Prize;
   /** One of the three that make the crown. */
   classic?: boolean;
-  /** Every runner is for sale at this price. The claim itself comes with the market. */
+  /** Every runner is for sale at this price. */
   claiming?: number;
 }
 const ANY = 99;
@@ -52,9 +53,9 @@ const on = (track: TrackId, name: string, distance: number, ages: [number, numbe
 export const CARDS: Record<Slot, RaceCard>[] = [
   { main: on('grange', 'The Seed Money Stakes', 6 * FURLONG, [3, ANY], 100_000, 'main'), minor: on('grange', 'The Furrow Stakes', 9 * FURLONG, [3, 3], 50_000, 'minor') },
   { main: on('magnolia', 'The Magnolia Derby', 1.25 * MILE, [3, 3], 500_000, 'grand', { classic: true }), minor: on('magnolia', 'The Old Ferry Handicap', MILE, [4, ANY], 60_000, 'minor') },
-  { main: on('tidewater', 'The Tidewater', (1 + 3 / 16) * MILE, [3, 3], 400_000, 'grand', { classic: true }), minor: on('tidewater', 'The Dockside Claiming', 6 * FURLONG, [3, ANY], 25_000, 'minor', { claiming: 25_000 }) },
+  { main: on('tidewater', 'The Tidewater', (1 + 3 / 16) * MILE, [3, 3], 400_000, 'grand', { classic: true }), minor: on('tidewater', 'The Dockside Claiming', 6 * FURLONG, [3, ANY], 40_000, 'minor', { claiming: 25_000 }) },
   { main: on('empire', 'The Empire', 1.5 * MILE, [3, 3], 500_000, 'grand', { classic: true }), minor: on('empire', 'The First Avenue Stakes', 6 * FURLONG, [2, 2], 50_000, 'minor') },
-  { main: on('pinelake', 'The Boathouse Mile', MILE, [3, ANY], 150_000, 'main', { turf: true }), minor: on('pinelake', 'The Lantern Claiming', MILE, [3, ANY], 25_000, 'minor', { claiming: 25_000, turf: true }) },
+  { main: on('pinelake', 'The Boathouse Mile', MILE, [3, ANY], 150_000, 'main', { turf: true }), minor: on('pinelake', 'The Lantern Claiming', MILE, [3, ANY], 40_000, 'minor', { claiming: 25_000, turf: true }) },
   { main: on('sierra', 'The Championship', 1.25 * MILE, [3, ANY], 750_000, 'grand'), minor: on('sierra', 'The Juvenile Championship', 1.0625 * MILE, [2, 2], 150_000, 'minor') },
 ];
 export const cardsOf = (week: number): Record<Slot, RaceCard> => CARDS[Math.min(Math.max(week, 1), WEEKS) - 1]!;
@@ -65,7 +66,7 @@ export function agesName([low, high]: [number, number]): string {
 
 /** Shares of the purse for the first five. */
 export const SPLIT = [0.6, 0.2, 0.11, 0.06, 0.03];
-export const ENTRY = 0.02;
+export const ENTRY = 0.01;
 /** What the jockey and trainer take of anything won. */
 export const TEAM = 0.2;
 /** Legend for the first three. */

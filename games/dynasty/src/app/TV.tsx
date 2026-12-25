@@ -9,7 +9,10 @@ import { behind, clock, margin, order, stretchCall, togo, WHIPS } from '../engin
 import { ground, miles, MILE, type Layout } from '../engine/track';
 import { WEATHER, weatherName } from '../engine/weather';
 import { Retro } from '../tv/kit';
-import { CLOTHS, colors, lookOf } from '../tv/looks';
+import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
+import { RanchScene, SaleScene } from '../tv/yard';
+import { horsesOf } from '../engine/season';
+import { hideOf } from './seasonView';
 import { goingOf, RaceScene } from '../tv/raceScene';
 import { RaceSound } from '../tv/raceSound';
 import { RaceHost } from './host';
@@ -54,13 +57,53 @@ export function TV({ onExit }: { onExit: () => void }) {
   // The picture: one loop drives the rules and the scene together.
   useEffect(() => {
     const w = (world.current = { retro: new Retro(canvas.current!), scene: null as RaceScene | null, track: '', field: null as unknown });
+    const yard = { ranch: null as RanchScene | null, late: false, ring: null as SaleScene | null, shown: '' };
+    const wears = (h: Hide) => ({ coat: h.coat, ...markings(h.marks) });
     let raf = 0;
     let last = performance.now();
     let hud = 0;
     let clockwork = 0;
     let rung = false;
+    /** Between races: the ranch, or a horse in the ring. False when the track should show instead. */
+    const home = (): boolean => {
+      const st = host.phase === 'season' ? host.season : null;
+      if (!st || !['ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
+      if (st.now.step === 'ranch') {
+        const late = st.now.week > 4;
+        if (!yard.ranch || yard.late !== late) {
+          yard.ranch?.dispose();
+          yard.ranch = new RanchScene(late);
+          yard.late = late;
+          yard.shown = '';
+        }
+        const at = st.stables[Math.floor(clockwork / 18) % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
+        const key = `${at.id} ${own.map((h) => h.id).join()}`;
+        if (yard.shown !== key) {
+          yard.ranch.show(own.map((h) => ({ look: wears(hideOf(h)), foal: h.life.age < 2 })));
+          yard.shown = key;
+          host.featured = at.id;
+          beat((n) => n + 1);
+        }
+        yard.ranch.draw(w.retro, clockwork);
+        return true;
+      }
+      yard.ring ??= new SaleScene();
+      const { lots } = st.sale, live = st.now.step === 'auction' && (host.sold || (st.sale.at >= 0 && st.sale.at < lots.length));
+      const eyed = Math.floor(clockwork / 9) % Math.max(1, lots.length);
+      const star = Object.values(st.horses).sort((a, b) => b.record.year - a.record.year)[0];
+      const h = st.now.step === 'ceremony' ? star : st.horses[(live ? lots[host.sold ? host.sold.at : st.sale.at] : lots[eyed])?.horse ?? ''];
+      if (yard.shown !== `ring ${h?.id}`) {
+        yard.ring.show(h ? wears(hideOf(h)) : null, h?.life.age === 2);
+        yard.shown = `ring ${h?.id}`;
+        host.eyed = eyed;
+        beat((n) => n + 1);
+      }
+      yard.ring.draw(w.retro, clockwork, live ? 1 : -0.4);
+      return true;
+    };
     const draw = (seconds: number) => {
       clockwork += seconds;
+      if (home()) return;
       const course = `${host.track} ${host.weather}`;
       if (w.track !== course) {
         w.scene?.dispose();
@@ -81,7 +124,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       const names = `${host.race} ${host.now.runners.map((r) => r.name).join()}`;
       const seat = (g: number) => host.seats.find((s) => s.gate === g);
       if (w.field !== names) {
-        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : null)), predict(host.now.runners, layoutOf(host.track).distance, host.now.ground).map((f) => f.odds));
+        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : host.wears[g] ? colors(host.wears[g]!) : null, host.hides[g])), predict(host.now.runners, layoutOf(host.track).distance, host.now.ground).map((f) => f.odds));
         w.field = names;
       }
       // The horn is handed to the speakers a moment early, so it sounds as the gate opens.
@@ -113,6 +156,8 @@ export function TV({ onExit }: { onExit: () => void }) {
     return () => {
       cancelAnimationFrame(raf);
       w.scene?.dispose();
+      yard.ranch?.dispose();
+      yard.ring?.dispose();
       w.retro.dispose();
     };
   }, [host, sound]);
@@ -214,7 +259,7 @@ function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void;
       </section>
       <section className="panel season-box">
         <h2>Season, early build</h2>
-        <p>Run a stable through the calendar. No auctions, breeding or staff yet.</p>
+        <p>Run a stable for ten years: buy, breed, train and race. No staff, medicine or events yet.</p>
         <button className="go" disabled={!host.seats.some((s) => s.here && s.token !== 'keyboard')} onClick={() => (RaceHost.saved() && !replace ? setReplace(true) : host.startSeason())}>{replace ? 'Replace the saved one' : 'Start a season'}</button>
         {RaceHost.saved() && <button className="plain" onClick={() => host.resume()}>Resume the saved one</button>}
       </section>
@@ -262,7 +307,19 @@ function RaceHud({ host }: { host: RaceHost }) {
         </div>
       </section>
       <TrackMap host={host} layout={st.layout} />
+      {host.minor && <MinorRace host={host} />}
     </>
+  );
+}
+
+/** The week's other race, run at the same time. */
+function MinorRace({ host }: { host: RaceHost }) {
+  const m = host.minor!, card = host.cards().minor, season = host.season!;
+  return (
+    <section className="panel minor">
+      <div><b>{card.name}</b><span>{m.finished ? `${m.runners[order(m)[0]!]!.name} wins` : miles(card.distance)}</span></div>
+      <div className="lane">{[...order(m)].reverse().map((g) => <span key={g} className={season.stables.some((s) => !s.cpu && s.id === season.horses[season.field.minor[g]!]?.owner) ? 'own' : ''} style={{ left: `${Math.min(1, Math.max(0, m.runners[g]!.s / m.layout.distance)) * 100}%` }}><Cloth gate={g} /></span>)}</div>
+    </section>
   );
 }
 

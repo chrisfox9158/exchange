@@ -58,3 +58,12 @@ export const TEMPER_TIPS: Record<Temper, string> = {
 export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n > 10 && n < 14) ? 0 : n % 10]}`;
+
+/** Money at a glance: $180k, $1.4m. */
+export function short(n: number): string {
+  const a = Math.abs(n), sign = n < 0 ? '-' : '';
+  if (a >= 1_000_000) return `${sign}$${(a / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1)}m`;
+  if (a >= 10_000) return `${sign}$${Math.round(a / 1000)}k`;
+  if (a >= 1_000) return `${sign}$${(a / 1000).toFixed(1).replace('.0', '')}k`;
+  return `${sign}$${a}`;
+}

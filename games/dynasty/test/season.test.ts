@@ -4,6 +4,7 @@ import { seasonView } from '../src/app/seasonView';
 import { after, CARDS, OPENING, WEEKS, type Moment, type Step } from '../src/engine/calendar';
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { overall } from '../src/engine/life';
+import { selling } from '../src/engine/market';
 import { apply, barred, horsesOf, newSeason, PLAIN_PRICE, stableOf, STALL_COST, START_CASH, TOO_TIRED, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
@@ -12,20 +13,20 @@ const act = (st: Season, ...as: SeasonAction[]) => as.reduce((s, a) => apply(s, 
 const why = (st: Season, a: SeasonAction) => apply(st, a).events.flatMap((e) => (e.type === 'refused' ? [e.why] : []))[0];
 /** Moves on, finishing races in gate order. */
 const to = (st: Season, step: Step, week = st.now.week): Season => {
-  for (let i = 0; i < 200 && !(st.now.step === step && st.now.week === week); i++) {
+  for (let i = 0; i < 400 && !(st.now.step === step && st.now.week === week); i++) {
     if (st.now.step === 'race') st = act(st, { type: 'finish', slot: 'main', order: st.field.main }, { type: 'finish', slot: 'minor', order: st.field.minor });
-    st = act(st, { type: 'next' });
+    st = act(st, { type: selling(st) ? 'hammer' : 'next' });
   }
   return st;
 };
 const aged = (st: Season, age: number, id = 's0') => horsesOf(st, id).find((h) => h.life.age === age)!;
 
 describe('the calendar', () => {
-  it('runs an auction, six weeks of four steps, then a ceremony', () => {
+  it('runs an auction, six weeks of five steps, then a ceremony', () => {
     const seen: string[] = [];
     let m: Moment = OPENING;
     while (m.year === 1) { seen.push(m.step); m = after(m); }
-    expect(seen).toEqual(['auction', ...Array.from({ length: WEEKS }, () => ['ranch', 'prep', 'race', 'results']).flat(), 'ceremony']);
+    expect(seen).toEqual(['auction', ...Array.from({ length: WEEKS }, () => ['ranch', 'prep', 'gate', 'race', 'results']).flat(), 'ceremony']);
     expect(m).toEqual({ year: 2, week: 0, step: 'auction' });
   });
   it('sends the main races to the same tracks and distances as the race screen', () => {
@@ -48,13 +49,13 @@ describe('a stable', () => {
   });
   it('never changes the state it is given, and gives the same answer twice', () => {
     const st = fresh(), copy = structuredClone(st);
-    const a = act(st, { type: 'buyPlain', stable: 's0', age: 3 }, { type: 'next' });
+    const a = act(st, { type: 'buyPlain', stable: 's0', age: 3 }, { type: 'next' }, { type: 'hammer' });
     expect(st).toEqual(copy);
-    expect(act(st, { type: 'buyPlain', stable: 's0', age: 3 }, { type: 'next' })).toEqual(a);
+    expect(act(st, { type: 'buyPlain', stable: 's0', age: 3 }, { type: 'next' }, { type: 'hammer' })).toEqual(a);
   });
   it('can only give orders for its own horses', () => {
     const st = to(fresh(), 'ranch', 1), theirs = horsesOf(st, 's1')[0]!.id;
-    for (const a of [{ type: 'job', stable: 's0', horse: theirs, job: { name: 'speed', hard: true } }, { type: 'geld', stable: 's0', horse: theirs }, { type: 'retire', stable: 's0', horse: theirs, to: 'away' }] as SeasonAction[]) {
+    for (const a of [{ type: 'job', stable: 's0', horse: theirs, job: { name: 'speed', hard: true } }, { type: 'geld', stable: 's0', horse: theirs }, { type: 'retire', stable: 's0', horse: theirs }] as SeasonAction[]) {
       expect(why(st, a)).toMatch(/isn’t yours/);
       expect(act(st, a)).toBe(st);
     }
@@ -120,7 +121,7 @@ describe('race week', () => {
     for (const week of [2, 3, 4]) {
       st = to(st, 'prep', week);
       st.horses[h]!.life.condition = 100;
-      st = act(st, { type: 'enter', stable: 's0', slot: 'main', horse: h }, { type: 'next' });
+      st = act(st, { type: 'enter', stable: 's0', slot: 'main', horse: h }, { type: 'next' }, { type: 'next' });
       const order = [h, ...st.field.main.filter((x) => x !== h)];
       const before = stableOf(st, 's0')!.cash;
       st = act(st, { type: 'finish', slot: 'main', order }, { type: 'finish', slot: 'minor', order: st.field.minor }, { type: 'next' });
@@ -131,8 +132,8 @@ describe('race week', () => {
   it('asks only stables in the main race whether to ride, and splits ties by chance', () => {
     const vote = (seed: number, rides: boolean[]) => {
       let st = to(newSeason(people(3), seed), 'prep', 1);
-      rides.forEach((ride, i) => (st = act(st, { type: 'enter', stable: `s${i}`, slot: 'main', horse: aged(st, 3, `s${i}`).id }, { type: 'vote', stable: `s${i}`, ride })));
-      st = act(st, { type: 'vote', stable: 's2', ride: true });
+      rides.forEach((ride, i) => (st = act(st, { type: 'enter', stable: `s${i}`, slot: 'main', horse: aged(st, 3, `s${i}`).id })));
+      st = act(st, { type: 'next' }, ...rides.map((ride, i) => ({ type: 'vote', stable: `s${i}`, ride }) as const), { type: 'vote', stable: 's2', ride: true });
       return act(st, { type: 'next' }).riding;
     };
     expect(vote(1, [false])).toBe(false);
@@ -154,9 +155,11 @@ describe('what a phone sees', () => {
     const view = seasonView(st, 's0', { left: null, racing: false });
     for (const s of view.table) {
       expect(Object.keys(s).sort()).toEqual(['color', 'horses', 'id', 'legend', 'name', 'owner', 'ready']);
-      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'name', 'record', 'tier']);
+      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'id', 'name', 'owner', 'record', 'sire', 'style', 'tier', 'tiers', 'worth']);
     }
-    expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained/);
+    expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained|condition"|promise|seasoning/);
+    expect(view.me.claim).toBeNull();
+    expect(JSON.stringify(seasonView({ ...st, claims: { s1: 'h1' } }, 's0', { left: null, racing: false }))).toBe(JSON.stringify(view)); // claims stay secret
   });
 });
 
@@ -168,4 +171,36 @@ it('plays ten years with full fields, then plays on', () => {
   }
   expect(st.now).toEqual({ year: 10, week: 6, step: 'ceremony' });
   expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'auction' });
+}, 60_000);
+
+it('survives anything a table of players might press, for three years', () => {
+  let seed = 1234;
+  const dice = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const any = <T>(xs: T[]): T => xs[dice(xs.length)]!;
+  let st = newSeason([...people(3), ...people(2, true).map((p) => ({ ...p, id: `c${p.id}`, name: `C ${p.name}` }))], 99);
+  const kinds = new Set<string>();
+  while (st.now.year < 4) {
+    st = structuredClone(st);
+    for (const s of st.stables) s.cash = 400_000;
+    for (let i = 0; i < 25; i++) {
+      const stable = any(st.stables.filter((s) => !s.cpu)).id, all = Object.keys(st.horses), own = horsesOf(st, stable).map((h) => h.id), horse = any(own.length ? own : all), target = any(dice(2) ? all : all.filter((id) => st.horses[id]!.asking !== null)) ?? horse, amount = (1 + dice(200)) * 1_000;
+      const a = any<SeasonAction>([
+        { type: 'job', stable, horse, job: { name: any(['speed', 'rest', 'school']), hard: !dice(2) } }, { type: 'feed', stable, horse, feed: any(['oats', 'mash', 'protein']) }, { type: 'enter', stable, slot: any(['main', 'minor']), horse }, { type: 'vote', stable, ride: !dice(2) },
+        { type: 'claim', stable, target }, { type: 'bye', stable, on: !dice(2) }, { type: 'buy', stable, target }, { type: 'buyPlain', stable, age: 3 }, { type: 'sell', stable, horse }, { type: 'ask', stable, horse, price: dice(3) ? amount : null }, { type: 'consign', stable, horse, on: true },
+        { type: 'offer', stable, target, amount }, ...(st.offers[0] ? [{ type: 'answer', stable: st.horses[st.offers[0].horse]!.owner!, horse: st.offers[0].horse, from: st.offers[0].from, yes: !dice(3) } as SeasonAction] : []), { type: 'bid', stable, lot: Math.max(0, st.sale.at), amount },
+        { type: 'breed', stable, horse, stud: any([...st.sires.map((x) => x.id), ...all]) }, { type: 'fee', stable, horse, fee: amount }, { type: 'retire', stable, horse }, { type: 'swap', stable, horse, out: own.length ? any(own) : null }, { type: 'geld', stable, horse }, { type: 'rename', stable, horse, name: `N${dice(999)}` },
+      ]);
+      const next = apply(st, a);
+      if (next.state !== st) kinds.add(a.type);
+      st = next.state;
+    }
+    for (const s of st.stables) {
+      for (const place of ['racing', 'breeding'] as const) expect(horsesOf(st, s.id, place).length).toBeLessThanOrEqual(s.stalls[place]);
+      seasonView(st, s.id, { left: null, racing: false });
+    }
+    for (const h of Object.values(st.horses)) expect(st.tree[h.id]).toBeDefined();
+    for (const o of st.offers) expect(st.horses[o.horse]?.owner).toBeTruthy();
+    st = playStep(st);
+  }
+  expect(kinds.size).toBeGreaterThanOrEqual(15);
 }, 60_000);

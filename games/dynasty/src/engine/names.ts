@@ -1,9 +1,9 @@
-// A small stock of runners for the race test. The real name generators come later.
+// A small stock of runners for the race test. The season's names come from horseNames.ts.
 import type { Horse, Quirk, Style, Temper } from './horse';
 import { nextRandom } from '@shared/rng';
 
-export const PLAIN = ['Iron Hymn', 'Harbor Tax', 'Second Sunday', 'Mister Vale', 'Fair Warning', 'Dry County', 'Long Division', 'Marshal Law', 'Proper Notice', 'Quiet Majority', 'Courthouse Steps', 'Sworn Statement', 'North Parish', 'Past Meridian', 'Old Receipts', 'Cold Harbor Road', 'Tin Roof Sermon', 'Gentle Protest', 'Winter Wheat', 'Ledger Domain'];
-export const JOKES = ['Askyourmother', 'Checksinthemail', 'Fourth Mortgage', 'Whose Idea Was It', 'Nobodyhomebutme', 'Notmymeridian', 'Ride Me Later', 'Harder Than I Look'];
+const PLAIN = ['Iron Hymn', 'Harbor Tax', 'Second Sunday', 'Mister Vale', 'Fair Warning', 'Dry County', 'Long Division', 'Marshal Law', 'Proper Notice', 'Quiet Majority', 'Courthouse Steps', 'Sworn Statement', 'North Parish', 'Past Meridian', 'Old Receipts', 'Cold Harbor Road', 'Tin Roof Sermon', 'Gentle Protest', 'Winter Wheat', 'Ledger Domain'];
+const JOKES = ['Askyourmother', 'Checksinthemail', 'Fourth Mortgage', 'Whose Idea Was It', 'Nobodyhomebutme', 'Notmymeridian', 'Ride Me Later', 'Harder Than I Look'];
 const TEMPERS: Temper[] = ['calm', 'calm', 'fiery', 'stubborn', 'timid', 'bold'];
 const QUIRKS: Quirk[] = ['quick', 'slow', 'railshy', 'corners', 'company', 'idles', 'kickback', 'settles'];
 const STYLES: Style[] = ['front', 'front', 'stalker', 'stalker', 'midpack', 'midpack', 'closer', 'closer'];

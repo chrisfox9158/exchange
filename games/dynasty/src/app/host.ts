@@ -2,7 +2,8 @@
 // phone may see. In a single race a player picks one of four horses and rides.
 import { HostLink } from '@shared/net';
 import { mood, ride, type RiderMood } from '../bots/rider';
-import { computers as computerStables, decide, gather } from '../bots/season';
+import { computers as computerStables, gather } from '../bots/season';
+import { answers, bidFor } from '../bots/stable';
 import { cardsOf, type RaceCard } from '../engine/calendar';
 import { CIRCUIT, layoutOf, meeting, type TrackId } from '../engine/circuit';
 import { groundFor } from '../engine/conditions';
@@ -10,26 +11,37 @@ import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
 import { apply as applySeason, JOBS, newSeason, stableOf, type Season, type SeasonAction } from '../engine/season';
 import type { Horse } from '../engine/horse';
+import { FEEDS } from '../engine/life';
+import { nextBid, selling } from '../engine/market';
 import type { Weather } from '../engine/weather';
-import { COLORS } from '../tv/looks';
-import { seasonView, type SeasonView } from './seasonView';
+import { COLORS, type Hide } from '../tv/looks';
+import { hideOf, seasonView, type SeasonView } from './seasonView';
 
 export const ROOM = 'dynasty-game-';
-const SAVE = 'dynasty.season.v1';
+const SAVE = 'dynasty.season.v2';
 const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'enter', 'vote', 'bye', 'buyPlain', 'retire', 'geld', 'name', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'ready'] as const;
+const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
   if (a.type === 'job') return JOBS.includes(a.job?.name) ? a : null;
   if (a.type === 'enter') return a.slot === 'main' || a.slot === 'minor' ? a : null;
   if (a.type === 'buyPlain') return a.age === 2 || a.age === 3 ? a : null;
-  if (a.type === 'retire') return a.to === 'breeding' || a.to === 'away' ? a : null;
-  if (a.type === 'name') return typeof a.name === 'string' ? a : null;
+  if (a.type === 'feed') return FEEDS.includes(a.feed) ? a : null;
+  if (a.type === 'name' || a.type === 'rename') return typeof a.name === 'string' ? a : null;
+  if (a.type === 'ask') return a.price === null || whole(a.price) ? a : null;
+  if (a.type === 'fee') return a.fee === null || whole(a.fee) ? a : null;
+  if (a.type === 'offer' || a.type === 'bid') return (a.type === 'offer' && a.amount === null) || whole(a.amount) ? a : null;
   return a;
 }
 /** Ranch time is capped, with a warning when a minute is left. */
 export const RANCH_SECONDS = 300;
+/** The auctioneer waits this long for a first bid, and this long after each one. */
+export const LOT_SECONDS = 13;
+const BID_SECONDS = 7;
+/** How long a sale stays on screen before the next horse comes in. */
+const SOLD_SECONDS = 3;
 
 /** What a phone may ask for in the season. The host fills in whose stable it is. */
 export type Ask = SeasonAction extends infer A ? (A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
@@ -76,6 +88,20 @@ export class RaceHost {
   /** Seconds left at the ranch, counted down by the TV. Null when nothing is timed. */
   left: number | null = null;
   held = false;
+  /** Seconds until the hammer falls on the horse in the ring. */
+  lot = 0;
+  /** The horse just sold, while the room takes it in. */
+  sold: { at: number; to: string | null; for: number } | null = null;
+  /** The stable whose horses the TV is showing, and the sale horse it is looking over. */
+  featured: string | null = null;
+  eyed = 0;
+  private hush = 0;
+  /** The minor race, run on the same track at the same time. */
+  minor: RaceState | null = null;
+  private minorMoods: RiderMood[] = [];
+  /** Coats and colors by gate, for a season's race. */
+  hides: Hide[] = [];
+  wears: (string | null)[] = [];
   /** Computer riders take every horse, because the table voted not to ride. */
   private auto = false;
   private since = 0;
@@ -206,6 +232,9 @@ export class RaceHost {
   start(seed = Math.floor(Math.random() * 2 ** 31)) {
     this.seats = this.seats.filter((s) => s.here);
     this.auto = false;
+    this.minor = null;
+    this.hides = [];
+    this.wears = [];
     const { field, seed: next } = fillField(
       this.seats.map((s) => ({ ...PICKS.find((p) => p.style === s.style)!, owner: s.id })),
       seed,
@@ -277,15 +306,82 @@ export class RaceHost {
   manage(a: SeasonAction): void {
     if (!this.season) return;
     const { state, events } = applySeason(this.season, a);
-    const was = this.season.now;
+    const was = this.season.now, sold = selling(this.season);
     if ('stable' in a) this.whys.delete(a.stable);
     for (const e of events) if (e.type === 'refused') this.whys.set(e.stable, e.why);
     this.season = state;
+    if (a.type === 'offer' && a.amount !== null) this.reply(a.target, a.stable);
+    if (selling(state)) {
+      if (!sold) this.auction();
+      else if (a.type === 'bid' && !events.length) { this.lot = Math.max(this.lot, BID_SECONDS); this.think(); }
+    }
     if (state.now.step !== was.step || state.now.week !== was.week || state.now.year !== was.year) return this.arrive();
     if (a.type === 'ready' && this.everyone()) return this.manage({ type: 'next' });
     this.save();
     this.changed();
   }
+  /** A computer stable answers an offer on the spot. */
+  private reply(horse: string, from: string) {
+    const owner = stableOf(this.season!, this.season!.horses[horse]?.owner ?? null);
+    if (!owner?.cpu) return;
+    for (const yes of answers(this.season!, owner.id)) {
+      this.season = applySeason(this.season!, yes).state;
+      if (yes.type === 'answer') this.whys.set(from, yes.yes ? `${owner.name} said yes` : `${owner.name} said no to that price`);
+    }
+  }
+
+  // --- The auction ---
+
+  /** Runs the sale ring: the clock on each horse, the computers' bids, and the hammer. */
+  private auction() {
+    this.lot = LOT_SECONDS;
+    this.sold = null;
+    this.think();
+    if (this.clock) clearInterval(this.clock);
+    this.clock = setInterval(() => this.cry(0.25), 250);
+  }
+  /** A computer takes a moment before it bids. With everyone else out, it doesn't dawdle. */
+  private think() {
+    this.hush = this.everyone() ? 0.4 : 1.2 + Math.random() * 2.6;
+  }
+  cry(seconds: number) {
+    const st = this.season;
+    if (!st || !selling(st) || this.held) return;
+    this.lot -= seconds;
+    if (this.sold) {
+      if (this.lot > LOT_SECONDS) return;
+      this.sold = null;
+      this.changed();
+    }
+    this.hush -= seconds;
+    if (this.hush <= 0) {
+      const willing = st.stables.filter((s) => s.cpu && bidFor(st, s.id) !== null);
+      const who = willing[Math.floor(Math.random() * willing.length)];
+      if (who) return this.manage({ type: 'bid', stable: who.id, lot: st.sale.at, amount: bidFor(st, who.id)! });
+      this.hush = 99;
+      if (this.everyone()) this.lot = Math.min(this.lot, 1.5);
+    }
+    if (this.lot > 0) {
+      this.version++;
+      for (const f of this.listeners) f();
+      return;
+    }
+    const { at, high } = st.sale;
+    this.manage({ type: 'hammer' });
+    this.sold = { at, to: high?.stable ?? null, for: high?.amount ?? 0 };
+    this.lot = LOT_SECONDS + SOLD_SECONDS;
+    if (!selling(this.season!)) {
+      if (this.clock) clearInterval(this.clock);
+      this.clock = null;
+      this.lot = 0;
+      // With the last horse gone, the computers visit the sale barn.
+      this.season = computerStables(this.season!);
+      this.save();
+    }
+    this.think();
+    this.changed();
+  }
+
   /** Every person still at the table is ready. */
   private everyone(): boolean {
     const people = this.seats.filter((s) => s.here && this.season && stableOf(this.season, s.id));
@@ -298,13 +394,15 @@ export class RaceHost {
     const { step, week } = this.season.now;
     this.since = Date.now();
     this.track = cardsOf(week).main.track;
-    this.weather = 'clear';
+    this.weather = ['gate', 'race', 'results'].includes(step) ? this.season.weather : 'clear';
     this.phase = 'season';
     this.now = this.prev = null;
     for (const s of this.seats) s.gate = null;
     this.whys.clear();
     if (this.clock) clearInterval(this.clock);
     this.clock = null;
+    this.sold = null;
+    this.minor = null;
     this.left = step === 'ranch' ? RANCH_SECONDS : null;
     if (step === 'ranch')
       this.clock = setInterval(() => {
@@ -315,6 +413,7 @@ export class RaceHost {
         else for (const f of this.listeners) { this.version++; f(); }
       }, 1000);
     this.save();
+    if (selling(this.season)) this.auction();
     if (step === 'race') this.runSeasonRace();
     else this.changed();
   }
@@ -334,12 +433,30 @@ export class RaceHost {
     const { field } = gather(st, 'main');
     for (const h of field) if (!this.seats.some((s) => s.id === h.owner)) h.owner = null;
     this.auto = !st.riding;
+    this.hides = st.field.main.map((id) => hideOf(st.horses[id]!));
+    this.wears = st.field.main.map((id) => stableOf(st, st.horses[id]!.owner)?.color ?? null);
     this.load(field, st.seed ^ 0x51f3);
+    const other = gather(st, 'minor');
+    this.minor = startRace(other.layout, other.field.map((h) => ({ ...h, owner: null })), st.seed ^ 0x77a5, [], other.ground);
+    this.minorMoods = other.field.map((h) => mood(h, Math.random));
     if (this.auto) while (Math.min(...this.now!.runners.map((r) => togo(this.now!, r))) > 805) {
       this.now = this.prev = apply(this.now!, { type: 'tick' }).state;
       if (++this.ticks % 3 === 0) this.computers();
     }
+    if (this.auto) while (Math.min(...this.minor.runners.map((r) => togo(this.minor!, r))) > 805) this.tickMinor();
     this.changed();
+  }
+  /** One step of the minor race. Computers ride every horse in it. */
+  private tickMinor() {
+    let m = this.minor!;
+    const beat = Math.round(m.t / TICK);
+    m.runners.forEach((r, g) => {
+      if (r.finish !== null || (beat + g) % 3) return;
+      const a = ride(rideView(m, g), this.minorMoods[g]!, r.style);
+      if (a.reins !== r.reins) m = apply(m, { type: 'ride', gate: g, steer: 0, reins: a.reins }).state;
+      if (a.whip) m = apply(m, { type: 'whip', gate: g }).state;
+    });
+    this.minor = apply(m, { type: 'tick' }).state;
   }
   /** Back from the race to the results of both. */
   finishSeasonRace() {
@@ -347,7 +464,8 @@ export class RaceHost {
     if (!st || !this.now || this.phase !== 'result') return;
     const main = order(this.now).map((g) => st.field.main[g]!);
     this.season = applySeason(st, { type: 'finish', slot: 'main', order: main }).state;
-    this.season = applySeason(this.season, { type: 'finish', slot: 'minor', order: decide(this.season, 'minor') }).state;
+    for (let i = 0; i < 20_000 && this.minor!.finished < GATES; i++) this.tickMinor();
+    this.season = applySeason(this.season, { type: 'finish', slot: 'minor', order: order(this.minor!).map((g) => st.field.minor[g]!) }).state;
     this.manage({ type: 'next' });
   }
 
@@ -371,6 +489,7 @@ export class RaceHost {
       this.prev = this.now;
       this.now = apply(this.now, { type: 'tick' }).state;
       this.ticks++;
+      if (this.minor && this.minor.finished < GATES) this.tickMinor();
       if (this.ticks % 3 === 0) {
         if (this.phase === 'race') this.computers();
         for (const s of this.seats) {
@@ -402,6 +521,8 @@ export class RaceHost {
 
   // --- What each screen sees ---
 
+  cards = () => cardsOf(this.season!.now.week);
+
   card(): Card {
     const m = meeting(this.track);
     const race: RaceCard | null = this.season ? cardsOf(this.season.now.week).main : null;
@@ -419,7 +540,7 @@ export class RaceHost {
     const s = this.seats.find((x) => x.id === id);
     if (!s) return null;
     if (this.season && (this.phase === 'season' || s.gate === null || (this.auto && this.phase === 'race')))
-      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season' }), why: this.whys.get(s.id) ?? null };
+      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold }), why: this.whys.get(s.id) ?? null };
     const card = this.card();
     if (this.phase === 'lobby' || s.gate === null)
       return { phase: 'lobby', card, style: s.style, color: s.color, taken: this.seats.filter((o) => o !== s).map((o) => o.color), players: this.seats.filter((o) => o.here).map((o) => ({ name: o.name, color: o.color })) };

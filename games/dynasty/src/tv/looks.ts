@@ -29,13 +29,21 @@ const QUIET: [string, string][] = [['#6e6a62', '#c9c2b2'], ['#4b5a6b', '#a9b4bf'
 const PATTERNS: SilkPattern[] = ['sash', 'halves', 'hoops', 'sleeves', 'plain'];
 const COATS: Coat[] = ['bay', 'bay', 'darkbay', 'chestnut', 'bay', 'grey', 'black', 'liver', 'chestnut', 'darkbay'];
 
-/** What a runner looks like: its coat comes from its name, so a horse is always itself. */
-export function lookOf(name: string, gate: number, wears: Colors | null): HorseLook {
+/** A horse's white markings, from the number it was born with. The phone's picture and the TV agree. */
+export function markings(marks: number): { blaze: boolean; socks: Leg[] } {
+  return { blaze: rnd(marks * 1.3) < 0.4, socks: (['hl', 'hr', 'fl', 'fr'] as Leg[]).filter((_, i) => rnd(marks + i * 3) < (i < 2 ? 0.4 : 0.18)) };
+}
+/** What a horse is born looking like. */
+export interface Hide {
+  coat: Coat;
+  marks: number;
+}
+/** What a runner looks like. Without a hide of its own its coat comes from its name, so it is always itself. */
+export function lookOf(name: string, gate: number, wears: Colors | null, hide?: Hide): HorseLook {
   const k = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973;
   const quiet = QUIET[gate % QUIET.length]!;
-  const socks = (['hl', 'hr', 'fl', 'fr'] as Leg[]).filter((_, i) => rnd(k + i * 3) < (i < 2 ? 0.4 : 0.18));
   return {
-    coat: COATS[k % COATS.length]!, socks, blaze: rnd(k * 1.3) < 0.4, number: gate + 1, cloth: CLOTHS[gate]!, seed: gate * 1.7,
+    coat: hide?.coat ?? COATS[k % COATS.length]!, ...markings(hide?.marks ?? k), number: gate + 1, cloth: CLOTHS[gate]!, seed: gate * 1.7,
     silk: wears ? [wears.main, wears.trim, wears.pattern] : [quiet[0], quiet[1], PATTERNS[k % 5]!],
     cap: wears ? wears.main : quiet[1],
   };

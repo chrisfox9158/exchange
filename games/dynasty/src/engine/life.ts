@@ -9,6 +9,18 @@ export type Sex = 'colt' | 'filly' | 'gelding';
 export type Bloom = 'early' | 'normal' | 'late';
 export type CoatColor = 'bay' | 'darkbay' | 'black' | 'chestnut' | 'liver' | 'grey';
 
+/** What goes in the tub. `condition` is points a week on top of the week's work, `gain` multiplies training. */
+export const FEEDS = ['oats', 'sweet', 'mash', 'protein'] as const;
+export type Feed = (typeof FEEDS)[number];
+export const FEED: Record<Feed, { name: string; does: string; cost: number; condition: number; gain: number }> = {
+  oats: { name: 'Hay and oats', does: 'The usual. Nothing extra', cost: 0, condition: 0, gain: 1 },
+  sweet: { name: 'Sweet feed', does: 'A little more condition', cost: 500, condition: 4, gain: 1 },
+  mash: { name: 'Bran mash', does: 'A lot more condition', cost: 1_000, condition: 8, gain: 1 },
+  protein: { name: 'Protein mix', does: 'Training counts for 30% more', cost: 1_500, condition: 0, gain: 1.3 },
+};
+/** A horse on its favorite feed gets this much more condition a week. */
+export const FAVORITE = 6;
+
 export interface Genes {
   /** The ceiling for each ability is the average of its pair. */
   abilities: Record<Ability, Pair<number>>;
@@ -20,6 +32,8 @@ export interface Genes {
   temper: Pair<Temper>;
   style: Pair<Style>;
   quirks: Pair<Quirk | null>;
+  /** The first is its favorite. */
+  feed: Pair<Feed>;
   /** Real coat rules: red hides under black, bay needs its own gene, grey shows whenever it is there. */
   coat: { black: Pair<boolean>; bay: Pair<boolean>; grey: Pair<boolean>; dark: Pair<boolean> };
 }
@@ -80,6 +94,7 @@ export function breed(sire: Genes, dam: Genes, seed: number): { genes: Genes; se
     temper: both(sire.temper, dam.temper),
     style: both(sire.style, dam.style),
     quirks: both(sire.quirks, dam.quirks),
+    feed: both(sire.feed, dam.feed),
     coat: { black: c('black'), bay: c('bay'), grey: c('grey'), dark: c('dark') },
   };
   return { genes, sex: rnd() < 0.5 ? 'colt' : 'filly', seed: s };
@@ -133,14 +148,15 @@ const frail = (g: Genes) => 1.25 - toughness(g) / 200;
 export function afterRace(l: Life, race: 'main' | 'minor'): Life {
   return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes), 0, 100), seasoning: learn(l, 0.06) };
 }
-/** A week's work. Training closes the gap to what the horse could be at its age, less each time.
+export const likes = (g: Genes): Feed => g.feed[0];
+/** A week's work and feed. Training closes the gap to what the horse could be at its age, less each time.
  *  Schooling builds no ability, but teaches four times as much. */
-export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false): Life {
-  const gain = GAINS[week];
-  const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)), 0, 100);
+export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats'): Life {
+  const gain = GAINS[week], tub = FEED[feed];
+  const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
-  for (const k of on) trained[k] += (1 - trained[k]) * (week === 'hard' ? 0.3 : 0.15);
+  for (const k of on) trained[k] += (1 - trained[k]) * (week === 'hard' ? 0.3 : 0.15) * tub.gain;
   return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1)) };
 }
 /** Experience comes quickly at first. A gelding is easier to teach. */
@@ -179,7 +195,7 @@ export function raceDay(l: Life, owner: string | null, jockey: number): Horse {
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
 /** Rivals and sale horses show tiers, never numbers. A tier compares a horse with others its own age. */
 export function tierOf(points: number, age: number): Tier {
-  const young = age <= 2 ? 15 : age === 3 ? 4 : 0;
+  const young = age <= 2 ? 18 : age === 3 ? 6 : 0; // too young to be ready, and hardly trained yet
   const p = points + young;
   return p >= 84 ? 'S' : p >= 79 ? 'A' : p >= 74 ? 'B' : p >= 69 ? 'C' : p >= 64 ? 'D' : 'F';
 }

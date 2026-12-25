@@ -1,0 +1,241 @@
+// What a season is made of, and the small helpers every part of its rules shares.
+// The rules themselves: season.ts (the week), market.ts (buying and selling), breeding.ts (families).
+import { cardsOf, type Moment, type Slot } from './calendar';
+import { bell, roll } from './dice';
+import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
+import { overall, promise, type Feed, type Life, type Sex } from './life';
+import type { Ability } from './horse';
+import type { Weather } from './weather';
+
+export const START_CASH = 200_000;
+export const RACING_STALLS = 4;
+export const BREEDING_STALLS = 2;
+/** For each horse of two or more, each week. A foal lives with its mother for free. */
+export const STALL_COST = 2_500;
+/** The sale barn always has a plain horse at this price, so nobody is ever left with nothing to run. */
+export const PLAIN_PRICE = 20_000;
+export const GATES = 8;
+/** Everyone gets the same steady rider until jockeys arrive. */
+export const DAY_RIDER = 76;
+/** How good each stable's first two horses are, by age. */
+const FIRST_HORSE: Record<number, number> = { 3: 65, 4: 70 };
+/** Horses in little-known barns, by age. */
+const POOL: Record<number, number> = { 2: 14, 3: 14, 4: 8, 5: 6, 6: 4 };
+/** Below this a horse can't be entered. */
+export const TOO_TIRED = 25;
+
+export type JobName = Ability | 'school' | 'rest';
+export interface Job {
+  name: JobName;
+  hard: boolean;
+}
+export const JOB_NAMES: Record<JobName, string> = { speed: 'Fast work', accel: 'Gate practice', stamina: 'Long gallops', strength: 'Hill work', heart: 'Paired work', school: 'Schooling', rest: 'Rest' };
+export const JOBS = Object.keys(JOB_NAMES) as JobName[];
+
+export interface GameHorse {
+  id: string;
+  /** A stable's id, or null for a little-known barn. */
+  owner: string | null;
+  /** In training, retired to breed, or out in the field: foals, and horses waiting for a stall. */
+  place: 'racing' | 'breeding' | 'field';
+  life: Life;
+  /** Keys into the family tree. A sire may be a public stallion or a horse in the game. */
+  sire: string;
+  dam: string;
+  /** The stable that bred it. */
+  breeder: string | null;
+  /** Decides its white markings. */
+  marks: number;
+  /** It keeps this until its owner changes it. */
+  job: Job;
+  /** Kept the same way, and paid for each week. */
+  feed: Feed;
+  /** Feeds it has been given for a week, so its owner knows how it took to them. */
+  tried: Feed[];
+  record: { starts: number; wins: number; earned: number; year: number; grand: number; classics: number[] };
+  /** The year a mare was last bred. She can't race again that year. */
+  bred: number | null;
+  /** What her owner charges for him, or null while his book is closed. `covers` counts outside mares this year. */
+  fee: number | null;
+  covers: number;
+  /** Its owner's price, while it is for sale. */
+  asking: number | null;
+  /** Going to the next opening auction. */
+  consigned: boolean;
+  hall: boolean;
+}
+/** Every horse with a place in somebody's family, for as long as its family is around. */
+export interface Kin {
+  name: string;
+  sex: Sex;
+  sire: string | null;
+  dam: string | null;
+  wins: number;
+}
+
+export interface Line {
+  when: string;
+  what: string;
+  amount: number;
+}
+export interface Stable {
+  id: string;
+  name: string;
+  owner: string;
+  color: string;
+  cpu: boolean;
+  /** Below zero is money owed. Nobody is ever knocked out. */
+  cash: number;
+  legend: number;
+  /** Legend as this year began. */
+  before: number;
+  stalls: { racing: number; breeding: number };
+  /** The week this year's bye was taken, or null. */
+  bye: number | null;
+  book: Line[];
+}
+export interface Lot {
+  horse: string;
+  start: number;
+  /** The stable selling it, or null for an outside breeder. */
+  seller: string | null;
+  sold: { to: string; for: number } | null;
+}
+export interface Sale {
+  lots: Lot[];
+  /** The lot in the ring: -1 before the sale opens, and past the end once it is over. */
+  at: number;
+  high: { stable: string; amount: number } | null;
+}
+export interface Offer {
+  from: string;
+  horse: string;
+  amount: number;
+}
+export interface Season {
+  /** The season is its own dice: anything left to chance moves this on. */
+  seed: number;
+  now: Moment;
+  over: boolean;
+  /** Years to play. Playing on adds to it. */
+  years: number;
+  nextId: number;
+  stables: Stable[];
+  horses: Record<string, GameHorse>;
+  tree: Record<string, Kin>;
+  /** The public stallions, whose foals fill the country. */
+  sires: Sire[];
+  matings: { mare: string; stud: string; stable: string }[];
+  sale: Sale;
+  offers: Offer[];
+  /** Stables that have pressed Ready in this step. */
+  ready: string[];
+  wants: Record<string, Record<Slot, string | null>>;
+  /** Whether each stable wants to ride the main race. */
+  votes: Record<string, boolean>;
+  /** The horse each stable is putting a claim in for. */
+  claims: Record<string, string>;
+  riding: boolean;
+  /** Percent chance of rain, known when entering. The weather itself comes out at the gate. */
+  rain: number;
+  weather: Weather;
+  field: Record<Slot, string[]>;
+  odds: Record<Slot, string[]>;
+  /** Horses in finishing order. */
+  finish: Record<Slot, string[] | null>;
+  news: string[];
+  awards: string[];
+}
+
+export const stableOf = (st: Season, id: string | null) => st.stables.find((s) => s.id === id);
+export const horsesOf = (st: Season, id: string, place?: GameHorse['place']) => Object.values(st.horses).filter((h) => h.owner === id && (!place || h.place === place));
+export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => s.stalls[place] - horsesOf(st, s.id, place).length;
+export const isCrown = (h: GameHorse, year: number) => h.record.classics.filter((y) => y === year).length === 3;
+/** On a bye a stable may still run one horse, which then gets no rest. */
+export const onBye = (st: Season, s: Stable) => s.bye === st.now.week;
+export const inFoal = (st: Season, h: GameHorse) => h.bred === st.now.year;
+
+/** Why this horse can't go in this race, or null when it can. */
+export function barred(st: Season, h: GameHorse, slot: Slot): string | null {
+  const [low, high] = cardsOf(st.now.week)[slot].ages;
+  if (h.place === 'breeding') return 'Retired';
+  if (h.place === 'field') return 'Needs a stall';
+  if (inFoal(st, h)) return 'Bred this year';
+  if (h.life.age < low) return 'Too young';
+  if (h.life.age > high) return 'Too old';
+  if (h.life.condition < TOO_TIRED) return 'Exhausted';
+  return null;
+}
+
+export function pay(st: Season, s: Stable, what: string, amount: number) {
+  if (!amount) return;
+  const n = Math.round(amount);
+  s.cash += n;
+  s.book.push({ when: st.now.week && st.now.step !== 'ceremony' ? `Year ${st.now.year}, week ${st.now.week}` : `Year ${st.now.year}, ${st.now.step}`, what, amount: n });
+  if (s.book.length > 40) s.book.shift();
+}
+
+/** Sale horses and public stallions get a little better every year, or buying would stop working. */
+export const progress = (st: Season) => (st.now.year - 1) * 0.5;
+
+export function namesTaken(st: Season): Set<string> {
+  return new Set([...Object.values(st.tree).map((k) => k.name), ...Object.values(st.horses).map((h) => h.life.name)]);
+}
+export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall'> => ({
+  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false,
+});
+export function add(st: Season, owner: string | null, want: { age: number; sex?: 'colt' | 'filly'; grade?: Grade }): GameHorse {
+  const grade = want.grade ?? newGrade(st, 'barn');
+  const { life, sire, dam, marks } = newHorse(st, st.sires, namesTaken(st), { ...want, grade }, want.grade ? progress(st) : progress(st) / 2);
+  const n = st.nextId++;
+  const h: GameHorse = { id: `h${n}`, owner, place: 'racing', life, sire, dam: `d${n}`, breeder: null, marks, ...blank() };
+  st.horses[h.id] = h;
+  st.tree[h.dam] = { name: dam, sex: 'filly', sire: null, dam: null, wins: 0 };
+  st.tree[h.id] = { name: life.name, sex: life.sex, sire, dam: h.dam, wins: 0 };
+  return h;
+}
+export function drop(st: Season, id: string) {
+  delete st.horses[id];
+}
+/** A first horse. Its strengths and habits are luck, but its overall quality is the same for every stable. */
+export function first(st: Season, owner: string, age: number, sex: 'colt' | 'filly') {
+  for (;;) {
+    const h = add(st, owner, { age, sex, grade: 'plain' });
+    if (Math.abs(overall(h.life) - FIRST_HORSE[age]!) < 1 && Math.abs(promise(h.life) - GRADES.plain.best - 1) < 2) return;
+    drop(st, h.id);
+    delete st.tree[h.id];
+    delete st.tree[h.dam];
+    st.nextId--;
+  }
+}
+export function fillPool(st: Season) {
+  for (const [age, want] of Object.entries(POOL)) {
+    const have = Object.values(st.horses).filter((h) => !h.owner && h.place === 'racing' && h.life.age === Number(age)).length;
+    for (let i = have; i < want; i++) add(st, null, { age: Number(age) });
+  }
+}
+export function publicSires(st: Season) {
+  st.sires = newSires(st);
+  for (const s of st.sires) st.tree[s.id] = { name: s.name, sex: 'colt', sire: null, dam: null, wins: 0 };
+}
+/** Each year one public stallion retires and a better-bred one takes his place. */
+export function nextSire(st: Season) {
+  const [old] = st.sires.splice(Math.floor(roll(st) * st.sires.length), 1);
+  const s = newSires(st, 1, namesTaken(st), 80 + progress(st) + bell(st) * 4)[0]!;
+  s.id = `sire${st.nextId++}`;
+  st.sires.push(s);
+  st.tree[s.id] = { name: s.name, sex: 'colt', sire: null, dam: null, wins: 0 };
+  st.news.push(`${old!.name} has retired from stud. ${s.name} takes his place.`);
+}
+/** Forgets horses that nobody living descends from within three generations. */
+export function pruneTree(st: Season) {
+  const keep = new Set<string>();
+  const walk = (id: string | null, deep: number) => {
+    if (!id || !st.tree[id]) return;
+    keep.add(id);
+    if (deep) { walk(st.tree[id]!.sire, deep - 1); walk(st.tree[id]!.dam, deep - 1); }
+  };
+  for (const id of Object.keys(st.horses)) walk(id, 3);
+  for (const s of st.sires) keep.add(s.id);
+  for (const id of Object.keys(st.tree)) if (!keep.has(id)) delete st.tree[id];
+}
