@@ -828,6 +828,10 @@ button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
 .circle .office { width: 770px; max-width: none; }
 
 /* The stable maker ------ */
+.named { display: flex; gap: 8px; }
+.named input { flex: 1; min-width: 0; }
+.named button { flex: none; padding: 0 14px; font-size: 19px; color: var(--text); }
+.maker > header .plain { flex: none; min-height: 40px; padding: 0 12px; border-width: 1px; font-size: 16px; }
 .maker { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .maker > header { flex: none; align-items: center; padding: 7px 14px; }
 .maker > header .silks { width: 40px; height: 40px; }

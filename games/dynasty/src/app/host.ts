@@ -17,6 +17,7 @@ import { apply as applySeason, blank, JOBS, newSeason, nobody, ownerLook, payShe
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
 import { nextBid, selling } from '../engine/market';
+import { LONGEST_STABLE, newStableName } from '../engine/stableNames';
 import type { Weather } from '../engine/weather';
 import { COLORS, mainOf, wearable, type Hide } from '../tv/looks';
 import { hideOf, seasonView, type SeasonView } from './seasonView';
@@ -26,8 +27,7 @@ const SAVE = 'dynasty.season.v2';
 /** Computer stables, and who owns them. */
 const RIVALS = [['Copper Creek', 'Dale Whitcomb'], ['Tall Pine Farm', 'Estelle Marchand'], ['Sorrell and Sons', 'Everett Sorrell']] as const;
 /** The longest name a stable can have. */
-export const FARM = 20;
-export const farmOf = (name: string) => `${name} Farm`;
+export const FARM = LONGEST_STABLE;
 /** Strength became Agility and Heart became Grit. Older saves use the old names. */
 const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
@@ -205,7 +205,7 @@ export class RaceHost {
     }
     if (this.phase === 'lobby') this.seats = this.seats.filter((s) => s.here);
     if (this.seats.length >= GATES) return { refuse: 'All eight gates are taken.' };
-    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: this.freeColors()[0]!, farm: farmOf(name || 'Rider'), look: anyone(Math.random), here: true, gate: null, heard: 0 };
+    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: this.freeColors()[0]!, farm: newStableName(Math.random, [...this.seats.map((s) => s.farm), ...RIVALS.map(([n]) => n)]), look: anyone(Math.random), here: true, gate: null, heard: 0 };
     this.seats.push(seat);
     this.greets = seat.id;
     return { playerId: seat.id };
@@ -346,7 +346,7 @@ export class RaceHost {
         if (['gate', 'race', 'results'].includes(season.now.step)) seatRiders(season);
       }
       // Phones already in the lobby say hello again and are matched to their old stables.
-      this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? farmOf(s.name), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), here: false, gate: null, heard: 0 }; });
+      this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? newStableName(Math.random), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), here: false, gate: null, heard: 0 }; });
       season.paid ??= { main: [], minor: [] };
       if (season.now.step === 'results' && !season.paid.main.length) for (const slot of ['main', 'minor'] as const) season.paid[slot] = paySheet(season, slot);
       this.season = season;

@@ -16,7 +16,7 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 
 Before the season, each phone sets up a stable:
 
-- **Name:** up to 20 letters. It starts as your own name and "Farm".
+- **Name:** up to 20 letters. You name it as you join, or take one the game makes up.
 - **Colors:** 12 main colors, 14 second colors and 8 patterns. No two stables share a main color. Your jockeys' silks, your gate and your arrow in a race all wear them.
 - **Owner:** build, skin, hair, hat, clothes and extras. Drag to turn your owner round, or tap **Surprise me**.
 

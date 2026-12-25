@@ -4,13 +4,14 @@ import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
 import { PICKS, STYLE_NAMES } from '../engine/names';
 import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
+import { newStableName } from '../engine/stableNames';
 import { MILE, miles } from '../engine/track';
 import { colors } from '../tv/looks';
 import { faces } from './Face';
-import { Maker, useKept } from './Maker';
+import { keep, kept, Maker, useKept } from './Maker';
 import { fetchRanch } from './Portrait';
 import { SeasonPhone } from './SeasonPhone';
-import { ROOM, type Say, type See } from './host';
+import { FARM, ROOM, type Say, type See } from './host';
 import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
 
 const NAME = 'dynasty.name';
@@ -24,6 +25,7 @@ function tokenFor(code: string): string {
 export function Join({ initialCode, onExit }: { initialCode: string; onExit: () => void }) {
   const [code, setCode] = useState(normalizeCode(initialCode));
   const [name, setName] = useState(() => localStorage.getItem(NAME) ?? '');
+  const [farm, setFarm] = useState(() => kept().farm ?? newStableName(Math.random));
   const [joined, setJoined] = useState(() => !!(initialCode && localStorage.getItem(tokenKey(normalizeCode(initialCode))) && localStorage.getItem(NAME)));
   if (joined) return <Connected code={code} name={localStorage.getItem(NAME) ?? name} onLeave={() => setJoined(false)} />;
   return (
@@ -31,7 +33,8 @@ export function Join({ initialCode, onExit }: { initialCode: string; onExit: () 
       <h1>Dynasty</h1>
       <label>Room code<input value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} autoCapitalize="characters" autoComplete="off" placeholder="ABCD" /></label>
       <label>Your name<input value={name} onChange={(e) => setName(e.target.value.slice(0, 12))} autoComplete="nickname" placeholder="Name" /></label>
-      <button className="go" disabled={code.length !== 4 || !name.trim()} onClick={() => { localStorage.setItem(NAME, name.trim()); location.hash = `#/join/${code}`; setJoined(true); }}>Join</button>
+      <label>Stable name<span className="named"><input value={farm} maxLength={FARM} onChange={(e) => setFarm(e.target.value)} onFocus={(e) => e.target.select()} autoComplete="off" placeholder="Stable name" /><button type="button" className="plain" onClick={(e) => { e.preventDefault(); setFarm(newStableName(Math.random, [farm])); }}>Another</button></span></label>
+      <button className="go" disabled={code.length !== 4 || !name.trim()} onClick={() => { if (farm.trim()) keep({ farm: farm.replace(/\s+/g, ' ').trim() }); localStorage.setItem(NAME, name.trim()); location.hash = `#/join/${code}`; setJoined(true); }}>Join</button>
       <button className="plain" onClick={onExit}>Back</button>
     </main>
   );

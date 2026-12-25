@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { anyone, born, CHOICES, lookFrom, PARTS } from '../src/engine/avatar';
 import { WOMEN } from '../src/engine/peopleNames';
+import { LONGEST_STABLE, newStableName } from '../src/engine/stableNames';
 import { COLORS, colors, mainOf, MAINS, wearable, wearing } from '../src/tv/looks';
 
 describe('how people look', () => {
@@ -19,6 +20,16 @@ describe('how people look', () => {
     const fine = anyone(() => 0);
     for (const bad of [null, 'hat', {}, { ...fine, hat: 99 }, { ...fine, skin: -1 }, { ...fine, wear: 1.5 }, { ...fine, hair: '2' }]) expect(lookFrom(bad)).toBeNull();
     expect(lookFrom({ ...fine, more: 'junk' })).toEqual(fine);
+  });
+});
+
+describe('stable names', () => {
+  it('fit on every screen and never repeat one at the table', () => {
+    let n = 5;
+    const chance = () => (n = (n * 16807) % 2147483647) / 2147483647, taken: string[] = [];
+    for (let i = 0; i < 200; i++) taken.push(newStableName(chance, taken));
+    expect(new Set(taken).size).toBe(200);
+    for (const name of taken) expect(name.length).toBeLessThanOrEqual(LONGEST_STABLE);
   });
 });
 

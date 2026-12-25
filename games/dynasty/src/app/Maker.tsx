@@ -1,6 +1,7 @@
 // The lobby on a phone, before a season: name the stable, pick its colors, and choose who owns it.
 import { useEffect, useRef, useState } from 'react';
 import { anyone, BUILDS, EXTRAS, HAIRS, HATS, lookFrom, SKINS, TINTS, WEARS, type Avatar, type Part } from '../engine/avatar';
+import { newStableName } from '../engine/stableNames';
 import { colors, MAINS, PATTERN_NAMES, PATTERNS, TRIMS, wearable, wearing } from '../tv/looks';
 import type { Mirror, View } from '../tv/faces';
 import { Face, faces } from './Face';
@@ -8,7 +9,7 @@ import { FARM, type Say, type See } from './host';
 import { Silks } from './pieces';
 
 type Lobby = Extract<See, { phase: 'lobby' }>;
-/** The stable a phone made last time: `{ color, look, farm? }`. The name is kept only if the player wrote one. */
+/** The stable a phone made last time: `{ color, look, farm }`. */
 const KEPT = 'dynasty.stable';
 interface Kept { color?: string; look?: Avatar; farm?: string }
 export function kept(): Kept {
@@ -19,7 +20,7 @@ export function kept(): Kept {
     return {};
   }
 }
-const keep = (more: Kept) => localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...more }));
+export const keep = (more: Kept) => localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...more }));
 
 type Tab = 'body' | 'hair' | 'hat' | 'clothes' | 'extras' | 'colors';
 const TABS: [Tab, string][] = [['colors', 'Colors'], ['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['hat', 'Hat'], ['extras', 'Extras']];
@@ -28,6 +29,7 @@ export function Maker({ see, say, onLeave }: { see: Lobby; say: (s: Say) => void
   // What the player sees changes at once; the TV hears about it a moment later.
   const [look, setLook] = useState(() => kept().look ?? see.look), [farm, setFarm] = useState(() => kept().farm ?? see.farm), [tab, setTab] = useState<Tab>('colors');
   const { main, trim, pattern } = (([m, t, p]) => ({ main: m!, trim: t!, pattern: p as (typeof PATTERNS)[number] }))(colors(see.color).id.split('_'));
+  const call = (name: string) => { setFarm(name); keep({ farm: name }); say({ k: 'setup', farm: name }); };
   const dress = (more: Partial<Avatar>) => { const next = { ...look, ...more }; setLook(next); keep({ look: next }); say({ k: 'setup', look: next }); };
   const paint = (color: string) => { keep({ color }); say({ k: 'setup', color }); };
   const surprise = () => {
@@ -47,7 +49,8 @@ export function Maker({ see, say, onLeave }: { see: Lobby; say: (s: Say) => void
     <main className="phone maker">
       <header>
         <Silks color={see.color} />
-        <label><small>Your stable</small><input value={farm} maxLength={FARM} aria-label="Stable name" autoComplete="off" enterKeyHint="done" onFocus={(e) => e.target.select()} onChange={(e) => setFarm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={() => { const name = farm.replace(/\s+/g, ' ').trim(); if (!name) return setFarm(see.farm); if (name !== see.farm) { setFarm(name); keep({ farm: name }); say({ k: 'setup', farm: name }); } }} /></label>
+        <label><small>Stable name</small><input value={farm} maxLength={FARM} aria-label="Stable name" autoComplete="off" enterKeyHint="done" onFocus={(e) => e.target.select()} onChange={(e) => setFarm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={() => { const name = farm.replace(/\s+/g, ' ').trim(); if (!name) return setFarm(see.farm); if (name !== see.farm) call(name); }} /></label>
+        <button className="plain" onClick={() => call(newStableName(Math.random, [farm]))}>New name</button>
       </header>
       <Stand look={look} color={see.color} onSurprise={surprise} />
       <nav>{TABS.map(([t, n]) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{n}</button>)}</nav>
@@ -109,7 +112,7 @@ export function useKept(see: See | null, say: (s: Say) => void) {
     if (!lobby || sent.current) return;
     sent.current = true;
     const k = kept();
-    if (!k.look) keep({ look: lobby.look });
+    keep({ look: k.look ?? lobby.look, farm: k.farm ?? lobby.farm });
     if (k.look || k.color || k.farm) say({ k: 'setup', ...k });
   }, [!!lobby]);
 }
