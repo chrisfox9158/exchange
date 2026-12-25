@@ -145,7 +145,7 @@ export class Horse {
   }
 
   /** gallop 1 = flat out, 0 = standing. */
-  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0 }) {
+  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0, crack = 1 }) {
     const { m, k, s } = this; m.begin();
     const g = gallop, w = Math.PI * 2, run = (deg, stand) => mix(stand, deg, g) * D;
     // Whole-body motion: rocks forward onto the forelegs, back onto the hinds.
@@ -264,7 +264,7 @@ export class Horse {
       m.tube(tail, 6);
     }
 
-    if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine });
+    if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine, crack });
     else this.halter(m, s, hd, Y);
 
     if (m.first) {
@@ -282,7 +282,7 @@ export class Horse {
     }
   }
 
-  jockey(m, s, { phase, place, Y, neckAt, hd, g, drive, w, spine }) {
+  jockey(m, s, { phase, place, Y, neckAt, hd, g, drive, w, spine, crack }) {
     // Feet ride with the saddle, hands ride with the neck, and the hips stay nearly level in between.
     // Knees and elbows are solved from those, so the limbs keep their length through the whole stride.
     const A = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -311,12 +311,18 @@ export class Horse {
     const la = -0.1;
     m.tube([R([hed[0] - 0.12, hed[1] + 0.03], 0, la, 0.06, 0.06, s.cap), R([hed[0] - 0.07, hed[1] + 0.035], 0, la, 0.105, 0.095, s.cap), R([hed[0], hed[1] + 0.04], 0, la, 0.115, 0.1, s.cap, 0.08), R([hed[0] + 0.06, hed[1] + 0.03], 0, la, 0.09, 0.085, s.cap, 0.09), R([hed[0] + 0.13, hed[1] + 0.012], 0, la, 0.022, 0.07, s.cap, 0.02)], 8);
     m.tube([R([hed[0] + 0.0, hed[1] - 0.05], 0, la - 1, 0.07, 0.06, s.skin), R([hed[0] + 0.055, hed[1] - 0.09], 0, la - 1, 0.045, 0.045, s.skin)], 6);
-    const kn = joint(hip, foot, 0.43, 0.43, 1), to = [foot[0] + 0.15, foot[1] - 0.03], el = joint(shd, hand, 0.27, 0.27, -1);
+    // The whip hand swings up behind the saddle, comes down on the quarter, and goes back to the reins.
+    const up = [hip[0] + 0.05, hip[1] + 0.33], hit = [hip[0] - 0.02, hip[1] - 0.02], k = crack * 3;
+    const swing = k < 1 ? L(hand, up, smooth(k)) : k < 2 ? L(up, hit, (k - 1) ** 2) : L(hit, hand, smooth(Math.min(1, k - 2)));
+    const tilt = k < 1 ? mix(-2.7, -4.6, smooth(k)) : k < 2 ? mix(-4.6, -2.75, (k - 1) ** 2) : -2.7;
+    const kn = joint(hip, foot, 0.43, 0.43, 1), to = [foot[0] + 0.15, foot[1] - 0.03], reach = joint(shd, hand, 0.27, 0.27, -1);
     const sl = s.pat === 'sleeves' ? s.b : s.a, bit = hd(0.86, -0.02);
     for (const z of [-1, 1]) {
+      const fist = z > 0 ? swing : hand, el = z > 0 ? joint(shd, fist, 0.27, 0.27, -1) : reach;
       // Legs folded high, toes in short irons
       m.tube([R(hip, z * 0.1, A(hip, kn), 0.1, 0.075, s.white), R(L(hip, kn, 0.55), z * 0.215, A(hip, kn), 0.09, 0.066, s.white), R(kn, z * 0.268, A(hip, kn) - 0.9, 0.07, 0.055, s.white), R(L(kn, foot, 0.3), z * 0.28, A(kn, foot), 0.066, 0.052, s.boot), R(L(kn, foot, 0.7), z * 0.295, A(kn, foot), 0.052, 0.045, s.boot), R(foot, z * 0.3, A(kn, foot) + 0.9, 0.045, 0.04, s.boot), R(to, z * 0.3, -0.2, 0.026, 0.036, s.boot)], 7);
-      m.tube([R(shd, z * 0.16, A(shd, el), 0.07, 0.06, sl), R(L(shd, el, 0.6), z * 0.215, A(shd, el), 0.058, 0.05, sl), R(el, z * 0.215, (A(shd, el) + A(el, hand)) / 2, 0.052, 0.046, sl), R(L(el, hand, 0.7), z * 0.14, A(el, hand), 0.036, 0.034, sl), R(hand, z * 0.09, A(el, hand), 0.036, 0.036, s.skin)], 6);
+      m.tube([R(shd, z * 0.16, A(shd, el), 0.07, 0.06, sl), R(L(shd, el, 0.6), z * 0.215, A(shd, el), 0.058, 0.05, sl), R(el, z * 0.215, (A(shd, el) + A(el, fist)) / 2, 0.052, 0.046, sl), R(L(el, fist, 0.7), z * 0.14, A(el, fist), 0.036, 0.034, sl), R(fist, z * (fist === hand ? 0.09 : mix(0.09, 0.24, Math.sin(Math.PI * Math.min(1, crack)))), A(el, fist), 0.036, 0.036, s.skin)], 6);
+      if (z > 0) m.tube([R(fist, 0.25, tilt, 0.011, 0.011, s.tack), R([fist[0] + Math.cos(tilt) * 0.62, fist[1] + Math.sin(tilt) * 0.62], 0.3, tilt, 0.008, 0.008, s.tack)], 4);
       const r1 = m.vert(hand[0], hand[1] + 0.008, z * 0.085, s.tack), r2 = m.vert(hand[0], hand[1] - 0.012, z * 0.085, s.tack), r3 = m.vert(bit[0], Y(bit[1]) - 0.012, z * 0.06, s.tack), r4 = m.vert(bit[0], Y(bit[1]) + 0.008, z * 0.06, s.tack);
       m.quad(r1, r2, r3, r4);
     }

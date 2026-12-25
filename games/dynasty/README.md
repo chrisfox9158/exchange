@@ -10,14 +10,15 @@ A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, bree
 2. Scan the code with your phone. Pick a horse and colors.
 3. Pick a race on the TV and press **To the gate**. Computer riders take every other horse, so one phone is enough; up to eight can play.
 
-No phone handy? **Ride with this keyboard** uses the arrow keys, A or space for the whip and B for the reins.
+No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip and B for the reins.
 
 ## Riding
 
 - **Whip** as the gate opens for a clean break. Too early, or never, costs a stride or two.
 - **Rail / Outside** move you across the track. The rail is the short way round, but you can get boxed in.
 - **Reins** hold the horse back and save stamina. Sitting behind another horse saves more.
-- **Six whips** a race. Each one does less than the last, and using them early drains the horse.
+- **Six whips** a race. Each one does less than the last. The button lights up just over a quarter mile out; using them sooner drains the horse. Taps in the first four seconds don't count, so tapping for a good break is safe.
+- Your jockey steers whenever you leave the pad alone. After you let go, they keep your path for three seconds, then go back to finding the best one.
 - Leave the buttons alone and the jockey rides a steady race. A good ride is worth a few lengths; it won't turn a slow horse into a fast one.
 
 Every rider's horse carries an arrow in their stable's main color. Names stay on the running order.

@@ -91,6 +91,35 @@ describe('riding', () => {
     expect(run(st, 1).runners[7]!.lane).toBeLessThan(out);
   });
 
+  it('lets a player tap for the break without spending whips', () => {
+    let st = start();
+    while (st.t < 3.5) {
+      st = apply(st, { type: 'tick' }).state;
+      if (st.t > 0) st = apply(st, { type: 'whip', gate: 5 }).state;
+    }
+    expect(st.runners[5]!.whips).toBe(6);
+    expect(st.runners[5]!.broke).toBe('clean');
+  });
+
+  it('says when a whip came too soon, and stops saying it', () => {
+    let st = apply(run(start(), 30), { type: 'whip', gate: 0 }).state;
+    expect(rideView(st, 0).me).toMatchObject({ whipped: 'soon', time: false, ready: false });
+    st = run(st, 3);
+    expect(rideView(st, 0).me).toMatchObject({ whipped: null, ready: true });
+    while (!rideView(st, 0).me.time) st = apply(st, { type: 'tick' }).state;
+    expect(rideView(apply(st, { type: 'whip', gate: 0 }).state, 0).me.whipped).toBe('good');
+  });
+
+  it('hands the steering back to the jockey after the pad is let go', () => {
+    const base = run(start(), 14);
+    let st = apply(base, { type: 'ride', gate: 7, steer: 1, reins: false }).state;
+    st = run(st, 2);
+    st = apply(st, { type: 'ride', gate: 7, steer: 0, reins: false }).state;
+    const out = st.runners[7]!.lane;
+    expect(run(st, 2).runners[7]!.lane).toBeGreaterThan(out - 0.2);
+    expect(run(st, 25).runners[7]!.lane).toBeLessThan(out - 1);
+  });
+
   it('saves stamina on the reins', () => {
     const base = run(start(), 14);
     const held = apply(base, { type: 'ride', gate: 0, steer: 0, reins: true }).state;

@@ -96,9 +96,9 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
         <li><b>Whip</b> as the gate opens for a clean break.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
-        <li>You have <b>six whips</b>. Save them for the last quarter mile.</li>
+        <li>You have <b>six whips</b>. Save them until the button lights up, just over a quarter mile out.</li>
       </ul>
-      <p className="tip">Leave the buttons alone and your jockey rides a steady race.</p>
+      <p className="tip">Your jockey steers whenever you leave the pad alone.</p>
       <button className="plain" onClick={onLeave}>Leave</button>
     </main>
   );
@@ -138,14 +138,14 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     tell();
   };
   const hold = (key: string) => ({
-    className: `zone ${key}${pressed[key] ? ' down' : ''}`,
+    className: `zone ${key}${pressed[key] ? ' down' : ''}${key === 'whip' && !me.ready ? ' off' : ''}${key === 'whip' && me.time && me.whips > 0 ? ' time' : ''}`,
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); press(key, true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } },
     onPointerUp: () => press(key, false),
     onPointerCancel: () => press(key, false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : ride.togo < 402 && me.whips > 0 ? 'Time to ask' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? 'Good response' : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.time && me.whips > 0 ? 'Whip now' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>
