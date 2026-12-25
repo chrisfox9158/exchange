@@ -10,6 +10,7 @@ import { disposeScene, H, rnd, W, type Retro } from './kit';
 import type { RaceSound } from './raceSound';
 import type { Going } from './synth';
 import { Rain } from './weather';
+import { cadence, launch, reach } from './stride';
 import type { Weather } from '../engine/weather';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -68,7 +69,8 @@ export class RaceScene {
   setField(looks: HorseLook[], odds: string[]) {
     this.course.post(odds);
     for (const { h } of this.horses) this.scene.remove(h.group);
-    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: rnd(i * 5 + 2), gallop: 0, drive: 0, hold: 0, beats: { hr: -9, hl: -9, fr: -9, fl: -9 }, whips: 6 }));
+    // Everyone waits with the hind feet about to push, so the first stride starts from behind.
+    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: 0.97 + rnd(i * 5 + 2) * 0.07, gallop: 0, drive: 0, hold: 0, beats: { hr: -9, hl: -9, fr: -9, fl: -9 }, whips: 6 }));
     for (const { h } of this.horses) h.shade(this.course.theme.shade);
     for (const { h } of this.horses) this.scene.add(h.group);
     this.held.ready = false;
@@ -92,10 +94,9 @@ export class RaceScene {
     this.horses.forEach((e, i) => {
       const r = now.runners[i]!, a = at[i]!;
       const g = ground(layout, a.s - NOSE - layout.distance, a.lane);
-      e.gallop += (clamp01((a.v - 0.5) / 8) - e.gallop) * Math.min(1, dt * 5);
-      // A racehorse covers about seven metres a stride at speed, less while getting going.
+      e.gallop += (reach(a.v) - e.gallop) * Math.min(1, dt * 6);
       const before = e.phase;
-      e.phase += (dt * a.v) / mix(3.4, 7.15, clamp01(a.v / 16));
+      e.phase += dt * cadence(a.v);
       const togo = layout.distance - a.s;
       const urge = r.finish !== null ? 0 : Math.max(r.burst, clamp01((420 - togo) / 200) * 0.65);
       e.drive += (urge - e.drive) * Math.min(1, dt * 4);
@@ -104,8 +105,8 @@ export class RaceScene {
       e.h.group.position.set(g.x, 0, g.z);
       e.h.group.rotation.y = heading;
       e.h.lean(-0.075 * clamp01(a.v / 15) * (g.curve ? 1 : 0), heading, sx, sz);
-      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.7) : 1, hold: e.hold });
-      if (a.v > 6 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
+      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.7) : 1, hold: e.hold, launch: t < 20 ? launch(a.v) : 0 });
+      if (a.v > 3 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
         const off = BEAT[leg] + 0.22; // the moment the hoof pushes away
         if (Math.floor(e.phase - off) !== Math.floor(before - off)) this.kick(g.x, g.z, g.heading, HOOF[leg], a.v, i);
       }
@@ -136,8 +137,8 @@ export class RaceScene {
       const whips = now.runners[i]!.whips;
       if (whips < e.whips) sound.strike(i, ARM / pace);
       e.whips = whips;
-      const rate = (v / mix(3.4, 7.15, clamp01(v / 16))) * pace; // strides a real second
-      if (v < 1.5) return;
+      const rate = cadence(v) * pace; // strides a real second
+      if (v < 0.6) return;
       for (const leg of Object.keys(HOOF) as Leg[]) {
         const next = Math.ceil(e.phase - BEAT[leg]), wait = (next - (e.phase - BEAT[leg])) / rate;
         if (next <= e.beats[leg] || wait > AHEAD) continue;

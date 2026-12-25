@@ -61,8 +61,8 @@ Set the **Weather** on the TV before a race: clear, overcast, fog, light rain or
 All sound comes from the TV and is made in code. The **Sound** switch turns it off for every game on the site.
 
 - **Each horse makes its own sound.** Every hoof and every whip is heard from the camera: louder and sharper up close, softer and duller far off, and to the left or right as it is in the picture. A tight zoom brings a horse closer to the ear as well.
-- **Hooves follow the gallop**, one sound per footfall. Dirt, turf and mud differ. Light rain leaves dirt sounding like dirt; heavy rain turns it to mud.
-- **The whip** is heard as it meets the horse, not when the button is pressed.
+- **Hooves follow the gallop**, one sound per footfall. Legs and hoofbeats share one rhythm (`stride.ts`): slow, heavy bounds out of the gate, building to about two and a half strides a second flat out. Only the rhythm changes, never the pitch. Dirt, turf and mud differ. Light rain leaves dirt sounding like dirt; heavy rain turns it to mud.
+- **The whip** cracks at the top of the swing and lands as it meets the horse, not when the button is pressed.
 - **The horn, gate, rain and thunder** come from no one place.
 
 ## Tracks
