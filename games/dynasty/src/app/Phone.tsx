@@ -93,11 +93,11 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       </div>
       <h2>How to ride</h2>
       <ul className="how">
-        <li><b>Whip</b> as the gate opens for a clean break.</li>
+        <li><b>Whip</b> as the gate opens for a clean break. Taps are free while the button is green.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
         {see.card.timing && <li><b>Whip timing</b> is on. Tap when the marker crosses the gold for a little extra.</li>}
-        <li>You have <b>six whips</b>. Save them until the button lights up, just over a quarter mile out.</li>
+        <li>You have <b>six whips</b>. {see.card.timing ? 'Save them for the last quarter mile or so, when the gold appears.' : 'Save them until the button lights up, just over a quarter mile out.'}</li>
       </ul>
       <p className="tip">Your jockey steers whenever you leave the pad alone.</p>
       <button className="plain" onClick={onLeave}>Leave</button>
@@ -143,14 +143,14 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     tell();
   };
   const hold = (key: string) => ({
-    className: `zone ${key}${pressed[key] ? ' down' : ''}${key === 'whip' && !me.ready ? ' off' : ''}${key === 'whip' && me.time && me.whips > 0 ? ' time' : ''}`,
+    className: `zone ${key}${pressed[key] ? ' down' : ''}${key !== 'whip' ? '' : me.free ? ' free' : `${me.ready ? '' : ' off'}${me.time && me.whips > 0 && !see.card.timing ? ' time' : ''}`}`,
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); press(key, true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger already left */ } },
     onPointerUp: () => press(key, false),
     onPointerCancel: () => press(key, false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped === 'sharp' ? 'Perfect timing' : me.whipped ? 'Good response' : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.cue ? 'Whip in the gold' : me.time && me.whips > 0 ? 'Whip now' : me.covered ? 'Good cover, saving stamina' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped === 'sharp' ? 'Great' : me.whipped ? 'Good' : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>
@@ -168,7 +168,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
         <div><dd>{me.whips}</dd><dt>Whips left</dt></div>
         <div><dd>{ordinal(me.path)}</dd><dt>Path</dt></div>
       </dl>
-      <p className="note" aria-live="polite">{note}</p>
+      <p className={me.whipped === 'sharp' ? 'note great' : me.whipped === 'good' ? 'note good' : 'note'} aria-live="polite">{note}</p>
       <div className="pads">
         <div className="dpad">
           <button {...hold('rail')}><svg viewBox="0 0 40 26"><path d="M20 1 39 25H1Z" /></svg><span>Rail</span></button>

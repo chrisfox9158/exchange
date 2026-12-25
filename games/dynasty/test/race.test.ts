@@ -99,13 +99,14 @@ describe('riding', () => {
     }
     expect(st.runners[5]!.whips).toBe(6);
     expect(st.runners[5]!.broke).toBe('clean');
+    expect(rideView(st, 5).me.free).toBe(true);
   });
 
   it('says when a whip came too soon, and stops saying it', () => {
     let st = apply(run(start(), 30), { type: 'whip', gate: 0 }).state;
     expect(rideView(st, 0).me).toMatchObject({ whipped: 'soon', time: false, ready: false });
     st = run(st, 3);
-    expect(rideView(st, 0).me).toMatchObject({ whipped: null, ready: true });
+    expect(rideView(st, 0).me).toMatchObject({ whipped: null, ready: true, free: false });
     while (!rideView(st, 0).me.time) st = apply(st, { type: 'tick' }).state;
     expect(rideView(apply(st, { type: 'whip', gate: 0 }).state, 0).me.whipped).toBe('good');
   });
