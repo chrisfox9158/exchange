@@ -6,7 +6,7 @@ import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
 import { ROOM, type Say, type See } from './host';
-import { Cloth, describe, ordinal, Silks, STYLE_TIPS } from './pieces';
+import { Cloth, conditions, ordinal, Silks, STYLE_TIPS } from './pieces';
 
 const NAME = 'dynasty.name';
 const tokenKey = (code: string) => `dynasty.token.${code}`;
@@ -76,7 +76,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
   const pick = PICKS.find((p) => p.style === see.style)!;
   return (
     <main className="phone paddock">
-      <header><b>{see.card.race}</b><span>{see.card.track}, {describe(see.card)}</span></header>
+      <header><b>{see.card.race}</b><span>{see.card.track}, {conditions(see.card)}</span></header>
       <h2>Your horse</h2>
       <div className="picks">
         {PICKS.map((p) => (
@@ -94,7 +94,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
       </div>
       <h2>How to ride</h2>
       <ul className="how">
-        <li>Tap <b>Whip</b> the moment you hear the bell, then keep tapping until the line around the green button runs out. Those taps are free. Tapping before the bell costs you.</li>
+        <li>Tap <b>Whip</b> the moment you hear the horn, then keep tapping until the line around the green button runs out. Those taps are free. Tapping before the horn costs you.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
         {see.card.timing && <li><b>Whip timing</b> is on. Tap in the green for a little extra, and in the gold for the most. Miss it completely and the whip does less.</li>}
@@ -157,7 +157,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? (me.broke ? 'Too early' : 'Listen for the bell') : me.free ? (me.broke ? STARTS[me.broke] : 'Tap!') : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? (me.broke ? 'Too early' : 'Listen for the horn') : me.free ? (me.broke ? STARTS[me.broke] : 'Tap!') : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>

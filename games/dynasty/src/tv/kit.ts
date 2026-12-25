@@ -94,12 +94,12 @@ export function treeTex(kind: TreeKind, seed: number, [dark, mid, light]: Tones)
 }
 
 /** Stands trees at [x, z, height], sharing the pictures out between them. Each is two crossed cards. */
-export function trees(scene: THREE.Object3D, spots: [number, number, number][], texs: THREE.Texture[]) {
+export function trees(scene: THREE.Object3D, spots: [number, number, number][], texs: THREE.Texture[], tint = 1) {
   texs.forEach((map, k) => {
     const mine = spots.filter((_, i) => i % texs.length === k);
     const geo = new THREE.PlaneGeometry(0.8, 1);
     geo.translate(0, 0.49, 0);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }), mine.length * 2);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(tint, tint, tint) }), mine.length * 2);
     const o = new THREE.Object3D();
     mine.forEach(([x, z, s], i) => {
       for (const j of [0, 1]) {

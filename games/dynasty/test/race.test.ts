@@ -64,7 +64,7 @@ describe('riding', () => {
     expect([...stings].sort((a, b) => b - a)).toEqual(stings);
   });
 
-  it('rewards a quick tap after the bell, and more taps, and punishes one before it', () => {
+  it('rewards a quick tap after the horn, and more taps, and punishes one before it', () => {
     const once = (seed: number, first: number, every = 0) => {
       let st = startRace(layoutOf('grange'), field(seed), seed);
       let next = first;

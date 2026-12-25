@@ -18,9 +18,9 @@ const RAIL = 0.95; // closest a horse can run to the rail
 const POWER = 4;
 const STING = 0.7; // metres a second, at the crack of a first whip
 export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
-export const SETTLE = 4; // seconds after the bell before the whip counts, so tapping for speed is safe
+export const SETTLE = 4; // seconds after the horn before the whip counts, so tapping for speed is safe
 
-/** The start. The bell comes without warning, and the sooner the first tap after it the better. Times
+/** The start. The horn comes without warning, and the sooner the first tap after it the better. Times
  *  are as the TV hears them, so each allows about a quarter second for the phone, the network and the
  *  TV's speakers on top of an ordinary reaction. */
 export const REACT = { excellent: 0.5, great: 0.75, good: 1.1 };
@@ -96,7 +96,7 @@ export interface Runner extends Horse {
   even: number;
   top: number;
   leaves: number;
-  /** How the player's first tap met the bell. Null until they tap. */
+  /** How the player's first tap met the horn. Null until they tap. */
   broke: 'early' | 'excellent' | 'great' | 'good' | 'late' | null;
   /** Speed won by tapping at the start and not yet used, the taps counted, and when the last one was. */
   kick: number;
@@ -256,7 +256,7 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?
   events.push({ type: 'whip', gate });
 }
 
-/** A tap before the whip counts. The first one is a reaction to the bell; the rest add a little each. */
+/** A tap before the whip counts. The first one is a reaction to the horn; the rest add a little each. */
 function start(st: RaceState, r: Runner) {
   if (st.t < 0) {
     r.broke = 'early'; // the horse is still settling back when the gate opens
@@ -265,7 +265,7 @@ function start(st: RaceState, r: Runner) {
   }
   if (r.broke === null) {
     r.broke = st.t <= REACT.excellent ? 'excellent' : st.t <= REACT.great ? 'great' : st.t <= REACT.good ? 'good' : 'late';
-    r.leaves = Math.min(r.leaves, Math.max(st.t, 0.3)); // nobody hears a bell and taps faster than this
+    r.leaves = Math.min(r.leaves, Math.max(st.t, 0.3)); // nobody hears a horn and taps faster than this
     r.kick += JUMP * clamp((GONE - st.t) / (GONE - REACT.excellent), 0, 1);
   } else if (r.taps < TAPS && st.t - r.tapped >= 0.09) {
     r.taps++;

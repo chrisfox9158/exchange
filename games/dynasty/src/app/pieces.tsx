@@ -1,5 +1,6 @@
 // Small shared bits of both screens.
 import type { Style } from '../engine/race';
+import { weatherName } from '../engine/weather';
 import { distanceName } from '../engine/track';
 import { CLOTHS, colors, type Colors } from '../tv/looks';
 import type { Card } from './host';
@@ -35,7 +36,9 @@ export function Arrow({ color }: { color: string }) {
   );
 }
 
-export const describe = (c: Card) => `${distanceName(c.distance)}${c.turf ? ' on turf' : ''}, ${c.turns === 1 ? 'one turn' : `${c.turns === 2 ? 'two' : 'three'} turns`}`;
+export const describe = (c: Pick<Card, 'distance' | 'turf' | 'turns'>) => `${distanceName(c.distance)}${c.turf ? ' on turf' : ''}, ${c.turns === 1 ? 'one turn' : `${c.turns === 2 ? 'two' : 'three'} turns`}`;
+/** The same, with the weather when there is any to speak of. */
+export const conditions = (c: Card) => `${describe(c)}${c.weather === 'clear' ? '' : `, ${weatherName(c.weather).toLowerCase()}`}`;
 
 export const STYLE_TIPS: Record<Style, string> = {
   front: 'Breaks fast and wants the lead. Save something for the stretch.',

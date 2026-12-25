@@ -68,13 +68,14 @@ button:disabled { opacity: 0.35; cursor: default; }
 .join-box > .plain { margin: 4px 24px 24px; padding: 11px 22px; font-size: 27px; }
 .keys { padding: 0 24px 22px; font-size: 26px; color: var(--dim); }
 .tracks { right: 44px; top: 36px; width: 560px; padding-bottom: 22px; }
-.track { display: block; width: 100%; text-align: left; padding: 14px 22px 15px; border-bottom: 2px solid #20355a; }
+.track { display: block; width: 100%; text-align: left; padding: 9px 22px 10px; border-bottom: 2px solid #20355a; }
 .track b { display: block; font: 700 36px/1.1 'Barlow Condensed', sans-serif; }
 .track span { font-size: 27px; color: var(--dim); }
 .track:hover { background: #1a2f55; }
 .track.on { background: var(--own); box-shadow: inset 8px 0 0 var(--gold); }
-.switch { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 22px; font-size: 30px; }
+.switch { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 7px 22px; font-size: 28px; }
 .switch span { min-width: 84px; padding: 5px 0; text-align: center; border: 2px solid var(--edge); color: var(--dim); }
+.switch.choice span { min-width: 150px; color: #fff; }
 .switch[aria-checked='true'] span { background: var(--gold); border-color: var(--gold); color: #14110a; }
 .tracks .go, .result .go { padding: 16px 30px; font-size: 40px; }
 .tracks .go { display: block; width: calc(100% - 44px); margin: 22px 22px 12px; }

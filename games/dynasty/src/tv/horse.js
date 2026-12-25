@@ -135,6 +135,9 @@ export class Horse {
     e[4] = sx * c - sz * s; e[6] = sx * s + sz * c;
   }
 
+  /** How dark the shadow falls: 1 in full sun, near 0 under heavy cloud. */
+  shade(k) { this.shadow.material.opacity = 0.5 * k; }
+
   /** The hooves set the height of every stride. Keep only its smooth part, or the ride would jolt at each footfall. */
   measure() {
     const n = 96, v = []; this.raw = true;
