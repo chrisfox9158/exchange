@@ -22,6 +22,17 @@ const SETTLE = 4; // seconds after the gate before the whip counts, so tapping f
 const HOLD_LINE = 3; // seconds the jockey keeps a player's chosen path before steering again
 const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
 
+/** Whip timing: a marker runs round the whip button, and a tap while it crosses the gold is worth
+ *  a little more. All times are in seconds from when the marker starts. */
+export interface Cue {
+  id: number;
+  start: number;
+  lasts: number;
+  from: number;
+  to: number;
+}
+const SHARP = 1.18; // how much more a well-timed whip does
+
 export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
 
 export interface Horse {
@@ -54,7 +65,10 @@ export interface Runner extends Horse {
   /** Seconds since this player last pressed the pad. The jockey steers once it passes HOLD_LINE. */
   pad: number;
   /** What the last whip did, for as long as it is worth saying. */
-  whipped: 'soon' | 'good' | null;
+  whipped: 'soon' | 'good' | 'sharp' | null;
+  /** The timing prompt on this player's phone, and when the next may start. Null when prompts are off. */
+  cue: Cue | null;
+  nextCue: number | null;
   /** Pace for the day: this horse's even speed over this distance, in m/s. */
   even: number;
   top: number;
@@ -73,12 +87,15 @@ export interface RaceState {
   t: number;
   runners: Runner[];
   finished: number;
+  /** How hard this race's timing prompts are, 0 to 1. The same for every player. */
+  touch: number;
 }
 
 export type RaceAction =
   | { type: 'tick' }
   | { type: 'ride'; gate: number; steer: -1 | 0 | 1; reins: boolean }
-  | { type: 'whip'; gate: number };
+  /** `seen` is how far the prompt had run on the player's own screen, so a slow connection costs nothing. */
+  | { type: 'whip'; gate: number; seen?: number };
 
 export type RaceEvent =
   | { type: 'open' }
@@ -123,7 +140,7 @@ function draw(st: { seed: number }): number {
 }
 const bell = (st: { seed: number }) => (draw(st) + draw(st) + draw(st) - 1.5) / 0.5; // about -3 to 3, spread 1
 
-export function startRace(layout: Layout, field: Horse[], seed: number): RaceState {
+export function startRace(layout: Layout, field: Horse[], seed: number, cued: number[] = []): RaceState {
   if (field.length !== GATES) throw new Error(`A race has ${GATES} runners`);
   const st = { seed };
   const miles = layout.distance / 1609.344;
@@ -146,6 +163,8 @@ export function startRace(layout: Layout, field: Horse[], seed: number): RaceSta
       reins: false,
       pad: HOLD_LINE,
       whipped: null,
+      cue: null,
+      nextCue: cued.includes(i) ? 0 : null,
       even,
       top: even * (1.068 + (h.speed - 75) * 0.0005 + (h.accel - 75) * 0.0004),
       leaves: 0.16 + (100 - h.accel) * 0.004 + draw(st) * 0.16,
@@ -157,7 +176,8 @@ export function startRace(layout: Layout, field: Horse[], seed: number): RaceSta
     };
   });
   const wait = 2.4 + draw(st) * 2.2;
-  return { layout, seed: st.seed, t: -wait, runners, finished: 0 };
+  const touch = cued.length ? draw(st) : 0.5;
+  return { layout, seed: st.seed, t: -wait, runners, finished: 0, touch };
 }
 
 /** Gates stand clear of the rail, one path apart. */
@@ -177,12 +197,12 @@ export function apply(prev: RaceState, action: RaceAction): { state: RaceState; 
       r.steer = action.steer;
       r.reins = action.reins;
       if (action.steer) r.pad = 0;
-    } else whip(state, r, action.gate, events);
+    } else whip(state, r, action.gate, events, action.seen);
   }
   return { state, events };
 }
 
-function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[]) {
+function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?: number) {
   // At the gate a tap is a cue to jump, not a use of the whip.
   if (st.t < r.leaves && r.broke === null) {
     if (st.t < -0.12) r.leaves = Math.max(r.leaves, 0.55); // too soon: the horse is still settling back
@@ -202,6 +222,16 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[]) {
   const early = clamp((togo(st, r) - SAVE_UNTIL) / 250, 0, 1);
   r.tank = Math.max(0, r.tank - 0.0009 - early * 0.007);
   r.whipped = early > 0 ? 'soon' : 'good';
+  if (r.cue) {
+    const ran = st.t - r.cue.start;
+    const at = seen !== undefined && Math.abs(seen - ran) < 0.4 ? seen : ran;
+    if (at >= r.cue.from && at <= r.cue.to) {
+      r.sting *= SHARP;
+      r.whipped = 'sharp';
+    }
+    r.cue = null;
+  }
+  if (r.nextCue !== null) r.nextCue = st.t + 1.9 + draw(st) * 1.3;
   events.push({ type: 'whip', gate });
 }
 
@@ -216,6 +246,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
   const { layout, runners } = st;
   const old = runners.map((r) => ({ s: r.s, lane: r.lane, v: r.v }));
 
+  for (const r of runners) prompt(st, r);
   runners.forEach((r, i) => {
     if (st.t < r.leaves) return;
     if (r.v === 0) {
@@ -326,6 +357,23 @@ function tick(st: RaceState, events: RaceEvent[]) {
   }
 }
 
+/** Starts and ends a player's timing prompts. They come only when a whip is worth using. */
+function prompt(st: RaceState, r: Runner) {
+  if (r.nextCue === null) return;
+  const left = togo(st, r);
+  if (r.cue && (r.finish !== null || st.t > r.cue.start + r.cue.lasts + 0.15)) {
+    r.cue = null;
+    r.nextCue = st.t + 0.8 + draw(st) * 0.8;
+  }
+  if (r.cue || r.whips === 0 || r.boxed > 0.35 || r.burst > 0.4 || left > SAVE_UNTIL || left < 45 || st.t < r.nextCue) return;
+  // Everyone gets the same sort of race; each prompt then differs a little.
+  const hard = clamp(st.touch * 0.7 + draw(st) * 0.3, 0, 1);
+  const lasts = 1.55 - hard * 0.4;
+  const width = 0.34 - hard * 0.1;
+  const from = lasts * (0.45 + draw(st) * 0.3);
+  r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width };
+}
+
 /** Where the jockey steers when left alone: save ground when it's free, go around when it isn't. */
 function jockeyLine(st: RaceState, all: { s: number; lane: number; v: number }[], i: number, curve: number): -1 | 0 | 1 {
   const me = all[i]!;
@@ -390,7 +438,7 @@ export interface RideView {
   t: number;
   togo: number;
   order: { gate: number; name: string; gap: string; owner: string | null }[];
-  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
+  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
 }
 
 export function rideView(st: RaceState, gate: number): RideView {
@@ -406,6 +454,7 @@ export function rideView(st: RaceState, gate: number): RideView {
       mph: Math.round(r.v * 2.23694),
       whips: r.whips,
       whipped: r.whipped,
+      cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, ran: st.t - r.cue.start },
       ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
       time: togo(st, r) < SAVE_UNTIL && r.finish === null,
       path: path(r),

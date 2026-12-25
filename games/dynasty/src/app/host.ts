@@ -9,7 +9,7 @@ import { COLORS } from '../tv/looks';
 
 export const ROOM = 'dynasty-game-';
 
-export type Say = { k: 'setup'; style?: Style; color?: string } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip' };
+export type Say = { k: 'setup'; style?: Style; color?: string } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
 
 export interface Card {
   race: string;
@@ -17,6 +17,8 @@ export interface Card {
   distance: number;
   turns: number;
   turf: boolean;
+  /** Whip timing prompts are on for this race. */
+  timing: boolean;
 }
 export interface ResultRow {
   gate: number;
@@ -45,6 +47,7 @@ export interface Seat {
 export class RaceHost {
   phase: 'lobby' | 'race' | 'result' = 'lobby';
   track: TrackId = 'grange';
+  timing = true;
   seats: Seat[] = [];
   status = 'Opening the room…';
   prev: RaceState | null = null;
@@ -125,7 +128,7 @@ export class RaceHost {
       if (say.color && COLORS.some((c) => c.id === say.color) && !this.seats.some((o) => o !== s && o.color === say.color)) s.color = say.color;
       this.changed();
     } else if (say.k === 'ride') this.act(s, { type: 'ride', gate: s.gate ?? -1, steer: say.steer === 1 ? 1 : say.steer === -1 ? -1 : 0, reins: !!say.reins });
-    else if (say.k === 'whip') this.act(s, { type: 'whip', gate: s.gate ?? -1 });
+    else if (say.k === 'whip') this.act(s, { type: 'whip', gate: s.gate ?? -1, ...(typeof say.seen === 'number' ? { seen: say.seen } : {}) });
   }
   private act(s: Seat, a: RaceAction) {
     s.heard = this.now?.t ?? 0;
@@ -136,6 +139,11 @@ export class RaceHost {
 
   choose(track: TrackId) {
     this.track = track;
+    this.changed();
+  }
+
+  setTiming(on: boolean) {
+    this.timing = on;
     this.changed();
   }
 
@@ -153,7 +161,7 @@ export class RaceHost {
       if (n > 1) h.name = `${h.name} ${['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n]}`;
     }
     for (const s of this.seats) s.gate = field.findIndex((h) => h.owner === s.id);
-    this.now = this.prev = startRace(layoutOf(this.track), field, next);
+    this.now = this.prev = startRace(layoutOf(this.track), field, next, this.timing ? this.seats.filter((s) => s.token !== 'keyboard').map((s) => s.gate!) : []);
     this.moods = field.map((h) => mood(h.style, Math.random));
     this.owed = this.ticks = this.rest = 0;
     this.phase = 'race';
@@ -220,7 +228,7 @@ export class RaceHost {
 
   card(): Card {
     const m = meeting(this.track);
-    return { race: m.race, track: m.track, distance: m.distance, turns: layoutOf(this.track).turns, turf: !!m.turf };
+    return { race: m.race, track: m.track, distance: m.distance, turns: layoutOf(this.track).turns, turf: !!m.turf, timing: this.timing };
   }
   rows(): ResultRow[] {
     const st = this.now!;
