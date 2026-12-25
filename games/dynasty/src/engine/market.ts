@@ -90,7 +90,8 @@ export function buyPlain(st: Season, s: Stable, age: 2 | 3) {
 
 const AGES = [3, 3, 3, 2, 2, 2, 2, 4];
 export function openingSale(st: Season) {
-  const grades: Grade[] = [roll(st) < 0.35 ? 'star' : 'good', 'good', 'good', 'good', 'plain', 'plain', 'plain', 'cheap'];
+  // No star in the first year: with starting cash, nobody could pay for one.
+  const grades: Grade[] = [st.now.year > 1 && roll(st) < 0.35 ? 'star' : 'good', 'good', 'good', 'good', 'plain', 'plain', 'plain', 'cheap'];
   st.sale = { lots: [], at: -1, high: null };
   for (const age of AGES) {
     const h = add(st, null, { age, grade: grades.splice(Math.floor(roll(st) * grades.length), 1)[0]! });

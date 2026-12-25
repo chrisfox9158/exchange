@@ -53,7 +53,7 @@ Every horse comes from the generator (`generator.ts`). It is a real foal of one 
 | Good | 18% | 79 |
 | Star | 3% | 86 |
 
-Little-known barns, which fill the empty gates, hardly ever have a good horse and never a star. Those come through the auction. Sale horses and new stallions improve by half a point a year.
+Little-known barns, which fill the empty gates, hardly ever have a good horse and never a star. Those come through the auction, from the second year on. Sale horses and new stallions improve by half a point a year.
 
 ### Work and feed
 

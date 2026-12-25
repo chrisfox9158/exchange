@@ -210,7 +210,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
     studs: step !== 'ranch' ? [] : studs(st, id).map((x) => {
       const h = st.horses[x.id], pub = st.sires.findIndex((q) => q.id === x.id);
       const best = pub >= 0 ? st.sires[pub]!.known : [...ABILITIES].sort((a, b) => abilitiesNow(h!.life)[b] - abilitiesNow(h!.life)[a]).slice(0, 2);
-      return { id: x.id, name: x.name, owner: stableOf(st, x.owner)?.name ?? null, fee: x.fee, known: best.map((k) => WORDS[k]).join(' and '), hide: { coat: coatOf(x.genes), marks: h?.marks ?? pub * 37 + 5 }, kin: Object.fromEntries(own.filter((m) => m.life.sex === 'filly').map((m) => [m.id, kinship(st, m.id, x.id)])) };
+      return { id: x.id, name: x.name, owner: stableOf(st, x.owner)?.name ?? null, fee: x.fee, known: best.map((k) => (k === 'accel' ? 'Accel' : WORDS[k])).join(' and '), hide: { coat: coatOf(x.genes), marks: h?.marks ?? pub * 37 + 5 }, kin: Object.fromEntries(own.filter((m) => m.life.sex === 'filly').map((m) => [m.id, kinship(st, m.id, x.id)])) };
     }).sort((a, b) => Number(!a.owner) - Number(!b.owner) || b.fee - a.fee),
     sale: step !== 'auction' ? null : {
       at: st.sale.at, lots: st.sale.lots.map((l) => ({ ...seen(st, st.horses[l.horse]!), start: l.start, sold: l.sold ? `${stableOf(st, l.sold.to)!.name}, $${Math.round(l.sold.for / 1000)}k` : null })),
