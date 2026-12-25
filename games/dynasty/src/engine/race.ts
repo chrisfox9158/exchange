@@ -17,6 +17,9 @@ const BODY = 1.15; // side to side, with a little daylight
 const RAIL = 0.95; // closest a horse can run to the rail
 const POWER = 4;
 const STING = 1.15; // metres a second, at the crack of a first whip
+export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
+const SETTLE = 4; // seconds after the gate before the whip counts, so tapping for a break is safe
+const HOLD_LINE = 3; // seconds the jockey keeps a player's chosen path before steering again
 const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
 
 export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
@@ -48,8 +51,10 @@ export interface Runner extends Horse {
   sting: number;
   steer: -1 | 0 | 1;
   reins: boolean;
-  /** Seconds since this player last touched the pad; the jockey steers until they first do. */
-  steered: boolean;
+  /** Seconds since this player last pressed the pad. The jockey steers once it passes HOLD_LINE. */
+  pad: number;
+  /** What the last whip did, for as long as it is worth saying. */
+  whipped: 'soon' | 'good' | null;
   /** Pace for the day: this horse's even speed over this distance, in m/s. */
   even: number;
   top: number;
@@ -139,7 +144,8 @@ export function startRace(layout: Layout, field: Horse[], seed: number): RaceSta
       sting: 0,
       steer: 0,
       reins: false,
-      steered: false,
+      pad: HOLD_LINE,
+      whipped: null,
       even,
       top: even * (1.068 + (h.speed - 75) * 0.0005 + (h.accel - 75) * 0.0004),
       leaves: 0.16 + (100 - h.accel) * 0.004 + draw(st) * 0.16,
@@ -170,7 +176,7 @@ export function apply(prev: RaceState, action: RaceAction): { state: RaceState; 
     if (action.type === 'ride') {
       r.steer = action.steer;
       r.reins = action.reins;
-      if (action.steer) r.steered = true;
+      if (action.steer) r.pad = 0;
     } else whip(state, r, action.gate, events);
   }
   return { state, events };
@@ -186,15 +192,16 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[]) {
     }
     return;
   }
-  if (st.t < 1.2 || r.whips <= 0 || r.burst > 0.75) return;
+  if (st.t < SETTLE || r.whips <= 0 || r.burst > 0.75) return;
   const used = WHIPS - r.whips;
   r.whips--;
   r.burst = 1;
   r.sting = (1 + (r.heart - 75) * 0.006) * 0.86 ** used;
   // A horse asked for more in the last quarter-mile or so finds some it wasn't giving. Asked too
   // soon, it only spends what it needed for the end.
-  const early = clamp((togo(st, r) - 430) / 300, 0, 1);
+  const early = clamp((togo(st, r) - SAVE_UNTIL) / 250, 0, 1);
   r.tank = Math.max(0, r.tank - 0.0009 - early * 0.007);
+  r.whipped = early > 0 ? 'soon' : 'good';
   events.push({ type: 'whip', gate });
 }
 
@@ -259,6 +266,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
       if (r.burst > 0) want = Math.min(want, r.top) + r.burst * r.sting * STING;
     }
     if (r.burst > 0) r.burst = Math.max(0, r.burst - TICK / 2.4);
+    if (r.burst === 0) r.whipped = null;
 
     // Never run up on the heels of the horse in front.
     const stuck = ahead < 1.1 && aheadV < want;
@@ -276,13 +284,16 @@ function tick(st: RaceState, events: RaceEvent[]) {
       r.tank = Math.max(0, r.tank - TICK * rate * (r.covered ? 0.965 : 1) * (r.reins ? 0.97 : 1));
     }
 
-    // Steering. A player who has touched the pad keeps their line; otherwise the jockey picks one.
-    const pick = r.steered && r.finish === null ? r.steer : r.finish !== null ? 0 : jockeyLine(st, old, i, curve);
+    // Steering. The pad always wins. Let go, and the jockey keeps that path for a moment, then goes
+    // back to picking one; it gets out of a box without waiting.
+    r.pad = r.steer ? 0 : Math.min(HOLD_LINE, r.pad + TICK);
+    const mine = r.steer !== 0 || (r.pad < HOLD_LINE && r.boxed <= 0.35);
+    const pick = r.finish !== null ? 0 : mine ? r.steer : jockeyLine(st, old, i, curve);
     const speed = pick * 1.55 * clamp(r.v / 10, 0, 1);
     r.side += clamp(speed - r.side, -4 * TICK, 4 * TICK);
     if ((r.side < 0 && inside) || (r.side > 0 && outside)) {
       // Leaning on a neighbor: a stronger horse gains ground slowly.
-      r.side = Math.sign(r.side) * (r.steered && r.steer ? clamp((r.strength - 55) * 0.006, 0, 0.25) : 0);
+      r.side = Math.sign(r.side) * (r.steer ? clamp((r.strength - 55) * 0.006, 0, 0.25) : 0);
     }
     r.lane = clamp(r.lane + r.side * TICK, RAIL, layout.shape.width - 1.5);
     r.s += (r.v / wide(curve, r.lane)) * TICK;
@@ -379,7 +390,7 @@ export interface RideView {
   t: number;
   togo: number;
   order: { gate: number; name: string; gap: string; owner: string | null }[];
-  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
+  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
 }
 
 export function rideView(st: RaceState, gate: number): RideView {
@@ -394,6 +405,9 @@ export function rideView(st: RaceState, gate: number): RideView {
       stamina: Math.round(r.tank * 100),
       mph: Math.round(r.v * 2.23694),
       whips: r.whips,
+      whipped: r.whipped,
+      ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
+      time: togo(st, r) < SAVE_UNTIL && r.finish === null,
       path: path(r),
       place: o.indexOf(gate) + 1,
       boxed: r.boxed > 0.6 && r.finish === null,

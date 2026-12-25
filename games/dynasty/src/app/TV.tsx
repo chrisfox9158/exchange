@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { joinUrl, newRoomCode } from '@shared/net';
 import { CIRCUIT, layoutOf, meeting } from '../engine/circuit';
-import { behind, clock, margin, order, togo } from '../engine/race';
+import { behind, clock, margin, order, togo, WHIPS } from '../engine/race';
 import { ground, miles, MILE, type Layout } from '../engine/track';
 import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf } from '../tv/looks';
@@ -211,7 +211,7 @@ function RaceHud({ host }: { host: RaceHost }) {
                 <Cloth gate={g} />
                 <b>{r.name}</b>
                 <em>{st.t < 0.5 ? '' : i ? margin(behind(st, g)) : r.place ? 'Won' : 'Leads'}</em>
-                {s && <u style={{ background: colors(s.color).main, color: ink(colors(s.color).main), borderColor: colors(s.color).trim }}>{s.name}</u>}
+                {s && <u style={{ background: colors(s.color).main, color: ink(colors(s.color).main), borderColor: colors(s.color).trim }}>{s.name}<span className="whips" aria-label={`${r.whips} whips left`}>{Array.from({ length: WHIPS }, (_, k) => <i key={k} className={k < r.whips ? 'left' : ''} />)}</span></u>}
               </div>
             );
           })}

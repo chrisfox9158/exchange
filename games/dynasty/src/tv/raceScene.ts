@@ -83,7 +83,7 @@ export class RaceScene {
       e.h.group.position.set(g.x, 0, g.z);
       e.h.group.rotation.y = heading;
       e.h.lean(-0.075 * clamp01(a.v / 15) * (g.curve ? 1 : 0), heading, sx, sz);
-      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive });
+      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.6) : 1 });
       if (a.v > 6 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
         const off = BEAT[leg] + 0.22; // the moment the hoof pushes away
         if (Math.floor(e.phase - off) !== Math.floor(before - off)) this.kick(g.x, g.z, g.heading, HOOF[leg], a.v, i);

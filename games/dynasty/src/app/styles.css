@@ -44,6 +44,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .row em { color: var(--dim); font-size: 27px; }
 .row.own { background: var(--own); }
 .row u { position: absolute; left: 100%; top: 7px; margin-left: 9px; padding: 6px 11px; font-size: 24px; line-height: 1; font-weight: 700; border: 2px solid; white-space: nowrap; }
+.row .whips { display: inline-flex; gap: 4px; margin-left: 10px; vertical-align: middle; }
+.row .whips i { width: 7px; height: 20px; border: 1px solid currentColor; opacity: 0.45; }
+.row .whips .left { background: currentColor; opacity: 1; }
 .arrows > div { position: absolute; left: 0; top: 0; width: 48px; will-change: transform; }
 .arrows svg { display: block; width: 100%; }
 .map { right: 44px; bottom: 40px; width: 420px; padding: 14px 18px; }
@@ -148,6 +151,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 .buttons i { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(33vw, 21dvh, 150px); aspect-ratio: 1; border-radius: 50%; font-size: 19px; border: 3px solid #0b0c0e; box-shadow: 0 7px 0 #0b0c0e, inset 0 3px 0 #ffffff30; }
 .buttons i b { font-size: 36px; line-height: 1; font-weight: 700; }
 .whip i { background: radial-gradient(circle at 40% 30%, #d9483d, #a3211b); }
+.whip.off i { filter: saturate(0.35) brightness(0.6); }
+.whip.time:not(.off) i { box-shadow: 0 7px 0 #0b0c0e, 0 0 0 5px #f0cf7a, inset 0 3px 0 #ffffff30; }
 .reins i { background: radial-gradient(circle at 40% 30%, #4a7ccc, #234b93); }
 .buttons .down i { transform: translateY(5px); box-shadow: 0 2px 0 #0b0c0e; filter: brightness(1.25); }
 .placed { margin: 18px 16px; padding: 18px; background: #0c1931; border-left: 10px solid; }
