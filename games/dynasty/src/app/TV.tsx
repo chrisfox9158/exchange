@@ -1,16 +1,19 @@
 // The TV: lobby over a live view of the track, then the race, then the result.
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { setSoundSettings, soundSettings, unlockAudio } from '@shared/audio';
 import { joinUrl, newRoomCode } from '@shared/net';
 import { CIRCUIT, layoutOf, meeting } from '../engine/circuit';
 import { predict } from '../engine/predict';
 import { behind, clock, margin, order, stretchCall, togo, WHIPS } from '../engine/race';
 import { ground, miles, MILE, type Layout } from '../engine/track';
+import { WEATHER, weatherName } from '../engine/weather';
 import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf } from '../tv/looks';
-import { RaceScene } from '../tv/raceScene';
+import { goingOf, RaceScene } from '../tv/raceScene';
+import { RaceSound } from '../tv/raceSound';
 import { RaceHost } from './host';
-import { Arrow, Cloth, describe, Silks } from './pieces';
+import { Arrow, Cloth, conditions, describe, Silks } from './pieces';
 
 const CODE_KEY = 'dynasty.room';
 
@@ -22,6 +25,17 @@ export function TV({ onExit }: { onExit: () => void }) {
   });
   useSyncExternalStore(host.subscribe, () => host.version);
   useEffect(() => () => host.close(), [host]);
+  const [sound] = useState(() => new RaceSound());
+  useEffect(() => () => sound.hush(), [sound]);
+  // Any click on the TV opens its speakers.
+  useEffect(() => {
+    addEventListener('pointerdown', unlockAudio);
+    addEventListener('keydown', unlockAudio);
+    return () => {
+      removeEventListener('pointerdown', unlockAudio);
+      removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const arrows = useRef<HTMLDivElement>(null);
@@ -43,12 +57,14 @@ export function TV({ onExit }: { onExit: () => void }) {
     let last = performance.now();
     let hud = 0;
     let clockwork = 0;
+    let rung = false;
     const draw = (seconds: number) => {
       clockwork += seconds;
-      if (w.track !== host.track) {
+      const course = `${host.track} ${host.weather}`;
+      if (w.track !== course) {
         w.scene?.dispose();
-        w.scene = new RaceScene(meeting(host.track), layoutOf(host.track));
-        w.track = host.track;
+        w.scene = new RaceScene(meeting(host.track), layoutOf(host.track), host.weather, sound);
+        w.track = course;
         w.field = null;
       }
       const scene = w.scene!;
@@ -61,13 +77,19 @@ export function TV({ onExit }: { onExit: () => void }) {
         scene.tour(w.retro, clockwork);
         return;
       }
-      const names = host.now.runners.map((r) => r.name).join();
+      const names = `${host.race} ${host.now.runners.map((r) => r.name).join()}`;
       const seat = (g: number) => host.seats.find((s) => s.gate === g);
       if (w.field !== names) {
         scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : null)), predict(host.now.runners, layoutOf(host.track).distance).map((f) => f.odds));
         w.field = names;
       }
-      scene.frame(w.retro, host.prev, host.now, host.between, dt, host.seats.flatMap((s) => (s.gate === null ? [] : [s.gate])));
+      // The horn is handed to the speakers a moment early, so it sounds as the gate opens.
+      if (host.now.t < -0.25) rung = false;
+      else if (!rung) {
+        rung = true;
+        if (host.now.t < 0.2) sound.start(-host.now.t);
+      }
+      scene.frame(w.retro, host.prev, host.now, host.between, dt, host.seats.flatMap((s) => (s.gate === null ? [] : [s.gate])), seconds);
       for (const el of Array.from(arrows.current?.children ?? []) as HTMLElement[]) {
         const p = host.phase === 'race' ? scene.arrow(Number(el.dataset.gate)) : null;
         el.style.display = p ? 'block' : 'none';
@@ -92,7 +114,14 @@ export function TV({ onExit }: { onExit: () => void }) {
       w.scene?.dispose();
       w.retro.dispose();
     };
-  }, [host]);
+  }, [host, sound]);
+
+  const go = () => {
+    unlockAudio();
+    // The browser opens the speakers a beat after the click.
+    setTimeout(() => sound.ready(goingOf(meeting(host.track), host.weather), host.weather), 60);
+    host.start();
+  };
 
   // Arrows and two keys, for riding from the TV's keyboard.
   const keys = host.seats.some((s) => s.token === 'keyboard');
@@ -126,15 +155,16 @@ export function TV({ onExit }: { onExit: () => void }) {
         <div className="arrows" ref={arrows}>
           {host.phase !== 'lobby' && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>
-        {host.phase === 'lobby' && <Lobby host={host} onExit={onExit} />}
+        {host.phase === 'lobby' && <Lobby host={host} onStart={go} onExit={onExit} />}
         {host.phase === 'race' && host.now && <RaceHud host={host} />}
-        {host.phase === 'result' && <Result host={host} />}
+        {host.phase === 'result' && <Result host={host} onStart={go} />}
       </div>
     </div>
   );
 }
 
-function Lobby({ host, onExit }: { host: RaceHost; onExit: () => void }) {
+function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void; onExit: () => void }) {
+  const [loud, setLoud] = useState(() => soundSettings().on);
   const [qr, setQr] = useState('');
   useEffect(() => {
     void QRCode.toString(joinUrl(host.code), { type: 'svg', margin: 1, color: { dark: '#0a1120', light: '#f4f1e8' } }).then(setQr);
@@ -170,11 +200,13 @@ function Lobby({ host, onExit }: { host: RaceHost; onExit: () => void }) {
         {CIRCUIT.map((m) => (
           <button key={m.id} className={m.id === host.track ? 'track on' : 'track'} aria-pressed={m.id === host.track} onClick={() => host.choose(m.id)}>
             <b>{m.track}</b>
-            <span>{describe({ race: m.race, track: m.track, distance: m.distance, turns: layoutOf(m.id).turns, turf: !!m.turf, timing: host.timing })}</span>
+            <span>{describe({ distance: m.distance, turns: layoutOf(m.id).turns, turf: !!m.turf })}</span>
           </button>
         ))}
+        <button className="switch choice" onClick={() => host.setWeather(WEATHER[(WEATHER.findIndex((w) => w.id === host.weather) + 1) % WEATHER.length]!.id)}><b>Weather</b><span>{weatherName(host.weather)}</span></button>
         <button className="switch" role="switch" aria-checked={host.timing} onClick={() => host.setTiming(!host.timing)}><b>Whip timing</b><span>{host.timing ? 'On' : 'Off'}</span></button>
-        <button className="go" onClick={() => host.start()}>To the gate</button>
+        <button className="switch" role="switch" aria-checked={loud} onClick={() => { setSoundSettings({ ...soundSettings(), on: !loud }); setLoud(!loud); }}><b>Sound</b><span>{loud ? 'On' : 'Off'}</span></button>
+        <button className="go" onClick={onStart}>To the gate</button>
         <button className="plain" onClick={onExit}>Leave</button>
       </section>
     </div>
@@ -195,7 +227,7 @@ function RaceHud({ host }: { host: RaceHost }) {
     <>
       <header className="panel title">
         <b>{card.race}</b>
-        <span>{card.track}, {describe(card)}</span>
+        <span>{card.track}, {conditions(card)}</span>
       </header>
       <div className="panel togo">
         <b>{st.t < 0 ? 'At the gate' : won ? clock(lead.finish!) : TOGO(left)}</b>
@@ -260,12 +292,12 @@ function TrackMap({ host, layout }: { host: RaceHost; layout: Layout }) {
   );
 }
 
-function Result({ host }: { host: RaceHost }) {
+function Result({ host, onStart }: { host: RaceHost; onStart: () => void }) {
   const card = host.card();
   return (
     <section className="panel result">
       <h2>{card.race}</h2>
-      <p>{card.track}, {describe(card)}</p>
+      <p>{card.track}, {conditions(card)}</p>
       {host.rows().map((r, i) => {
         const s = host.seats.find((x) => x.gate === r.gate);
         return (
@@ -280,7 +312,7 @@ function Result({ host }: { host: RaceHost }) {
         );
       })}
       <footer>
-        <button className="go" onClick={() => host.start()}>Run it again</button>
+        <button className="go" onClick={onStart}>Run it again</button>
         <button className="plain" onClick={() => host.lobby()}>Pick another race</button>
       </footer>
     </section>

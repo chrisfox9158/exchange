@@ -5,7 +5,13 @@ import { order, type RaceState } from '../engine/race';
 import { ground, type Layout } from '../engine/track';
 import { buildCourse, type Course } from './course';
 import { BEAT, Horse, type HorseLook, type Leg } from './horse';
+import { hear } from './hearing';
 import { disposeScene, H, rnd, W, type Retro } from './kit';
+import type { RaceSound } from './raceSound';
+import type { Going } from './synth';
+import { Rain } from './weather';
+import { cadence, launch, reach } from './stride';
+import type { Weather } from '../engine/weather';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -15,6 +21,15 @@ const NOSE = 1.42;
 const CLODS = 900;
 const HOOF: Record<Leg, [number, number]> = { hr: [-1.1, 0.15], hl: [-1.1, -0.15], fr: [0.2, 0.13], fl: [0.2, -0.13] };
 
+/** Seconds after a whip is used that the jockey's arm comes down (see `crack` in horse.js). */
+const ARM = 0.47;
+/** How far ahead footfalls are handed to the speakers, so each lands on time whatever the frame rate. */
+const AHEAD = 0.12;
+const FORCE: Record<Leg, number> = { hr: 0.8, hl: 0.95, fr: 1, fl: 0.9 };
+
+/** What the hooves meet. Light rain leaves dirt firm enough to sound like dirt. */
+export const goingOf = (m: Meeting, w: Weather): Going => (m.turf ? 'turf' : w === 'heavy' ? 'mud' : 'dirt');
+
 export type Shot = 'gate' | 'side' | 'turn' | 'wire' | 'tour';
 
 export class RaceScene {
@@ -22,7 +37,8 @@ export class RaceScene {
   cam = new THREE.PerspectiveCamera(30, W / H, 0.5, 1700);
   shot: Shot = 'gate';
   private course: Course;
-  private horses: { h: Horse; phase: number; gallop: number; drive: number; hold: number }[] = [];
+  private rain: Rain | null = null;
+  private horses: { h: Horse; phase: number; gallop: number; drive: number; hold: number; beats: Record<Leg, number>; whips: number }[] = [];
   private clods: { p: Float32Array; v: Float32Array; next: number; points: THREE.Points };
   private t = 0;
   private held = { mid: 0, span: 16, ready: false };
@@ -32,8 +48,11 @@ export class RaceScene {
   constructor(
     private meeting: Meeting,
     private layout: Layout,
+    private weather: Weather = 'clear',
+    private sound: RaceSound | null = null,
   ) {
-    this.course = buildCourse(this.scene, meeting, layout);
+    this.course = buildCourse(this.scene, meeting, layout, weather);
+    if (weather === 'light' || weather === 'heavy') this.rain = new Rain(this.scene, weather === 'heavy');
     const p = new Float32Array(CLODS * 3).fill(-9);
     const c = new Float32Array(CLODS * 3);
     const base = new THREE.Color(this.course.theme.dirt[0]);
@@ -41,7 +60,7 @@ export class RaceScene {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    const points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, vertexColors: true, sizeAttenuation: true }));
+    const points = new THREE.Points(g, new THREE.PointsMaterial({ size: weather === 'heavy' ? 0.17 : 0.12, vertexColors: true, sizeAttenuation: true }));
     points.frustumCulled = false;
     this.scene.add(points);
     this.clods = { p, v: new Float32Array(CLODS * 3), next: 0, points };
@@ -50,7 +69,9 @@ export class RaceScene {
   setField(looks: HorseLook[], odds: string[]) {
     this.course.post(odds);
     for (const { h } of this.horses) this.scene.remove(h.group);
-    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: rnd(i * 5 + 2), gallop: 0, drive: 0, hold: 0 }));
+    // Everyone waits with the hind feet about to push, so the first stride starts from behind.
+    this.horses = looks.map((l, i) => ({ h: new Horse(l), phase: 0.97 + rnd(i * 5 + 2) * 0.07, gallop: 0, drive: 0, hold: 0, beats: { hr: -9, hl: -9, fr: -9, fl: -9 }, whips: 6 }));
+    for (const { h } of this.horses) h.shade(this.course.theme.shade);
     for (const { h } of this.horses) this.scene.add(h.group);
     this.held.ready = false;
     this.straights = 0;
@@ -59,8 +80,8 @@ export class RaceScene {
     this.course.gate.group.visible = true;
   }
 
-  /** One frame. `prev` and `now` are neighbouring ticks and `f` is how far between them we are; `dt` is race time. */
-  frame(retro: Retro, prev: RaceState, now: RaceState, f: number, dt: number, focus: number[]) {
+  /** One frame. `prev` and `now` are neighbouring ticks and `f` is how far between them we are; `dt` is race time and `real` is real time. */
+  frame(retro: Retro, prev: RaceState, now: RaceState, f: number, dt: number, focus: number[], real = dt) {
     this.t += dt;
     const { layout } = this;
     const [sx, sz] = this.course.theme.sun.shadow;
@@ -73,10 +94,9 @@ export class RaceScene {
     this.horses.forEach((e, i) => {
       const r = now.runners[i]!, a = at[i]!;
       const g = ground(layout, a.s - NOSE - layout.distance, a.lane);
-      e.gallop += (clamp01((a.v - 0.5) / 8) - e.gallop) * Math.min(1, dt * 5);
-      // A racehorse covers about seven metres a stride at speed, less while getting going.
+      e.gallop += (reach(a.v) - e.gallop) * Math.min(1, dt * 6);
       const before = e.phase;
-      e.phase += (dt * a.v) / mix(3.4, 7.15, clamp01(a.v / 16));
+      e.phase += dt * cadence(a.v);
       const togo = layout.distance - a.s;
       const urge = r.finish !== null ? 0 : Math.max(r.burst, clamp01((420 - togo) / 200) * 0.65);
       e.drive += (urge - e.drive) * Math.min(1, dt * 4);
@@ -85,8 +105,8 @@ export class RaceScene {
       e.h.group.position.set(g.x, 0, g.z);
       e.h.group.rotation.y = heading;
       e.h.lean(-0.075 * clamp01(a.v / 15) * (g.curve ? 1 : 0), heading, sx, sz);
-      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.7) : 1, hold: e.hold });
-      if (a.v > 6 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
+      e.h.pose({ phase: e.phase, gallop: smooth(e.gallop), t: this.t + i, drive: e.drive, crack: r.burst > 0 ? clamp01(((1 - r.burst) * 2.4) / 0.7) : 1, hold: e.hold, launch: t < 20 ? launch(a.v) : 0 });
+      if (a.v > 3 && dt > 0) for (const leg of Object.keys(HOOF) as Leg[]) {
         const off = BEAT[leg] + 0.22; // the moment the hoof pushes away
         if (Math.floor(e.phase - off) !== Math.floor(before - off)) this.kick(g.x, g.z, g.heading, HOOF[leg], a.v, i);
       }
@@ -97,10 +117,35 @@ export class RaceScene {
     this.course.gate.doors.forEach((d, i) => (d.rotation.y = i % 2 ? -swing : swing));
     if (t > 14) this.course.gate.group.visible = false;
 
+    const shot = this.shot;
     this.direct(at, now, t, dt, focus);
+    this.rain?.step(this.cam, dt);
+    if (this.sound && dt > 0) this.listen(at, now, real > 0 ? dt / real : 1, shot !== this.shot);
     this.course.sky.position.x = this.cam.position.x;
     this.course.sky.position.z = this.cam.position.z;
     retro.draw(this.scene, this.cam);
+  }
+
+  /** Every horse, heard from the camera. `pace` is race seconds per real second. */
+  private listen(at: { v: number }[], now: RaceState, pace: number, cut: boolean) {
+    const sound = this.sound!, going = goingOf(this.meeting, this.weather), seen = new THREE.Vector3();
+    sound.weather(this.weather);
+    this.horses.forEach((e, i) => {
+      const v = at[i]!.v, p = e.h.group.position;
+      seen.set(p.x, 0.4, p.z).applyMatrix4(this.cam.matrixWorldInverse);
+      sound.place(i, hear(seen.x, seen.y, -seen.z, this.cam.fov), cut);
+      const whips = now.runners[i]!.whips;
+      if (whips < e.whips) sound.strike(i, ARM / pace);
+      e.whips = whips;
+      const rate = cadence(v) * pace; // strides a real second
+      if (v < 0.6) return;
+      for (const leg of Object.keys(HOOF) as Leg[]) {
+        const next = Math.ceil(e.phase - BEAT[leg]), wait = (next - (e.phase - BEAT[leg])) / rate;
+        if (next <= e.beats[leg] || wait > AHEAD) continue;
+        e.beats[leg] = next;
+        sound.land(i, going, FORCE[leg] * (0.35 + 0.65 * clamp01(v / 14)), wait);
+      }
+    });
   }
 
   /** A slow look round the empty track, for the lobby. */
@@ -113,6 +158,9 @@ export class RaceScene {
     this.cam.lookAt(p.x + 14 + Math.sin(seconds * 0.045) * 60, 7, p.z - 120);
     this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
+    this.rain?.step(this.cam, seconds - this.t);
+    this.t = seconds;
+    this.sound?.weather(this.weather);
     this.course.sky.position.x = p.x;
     this.course.sky.position.z = p.z;
     retro.draw(this.scene, this.cam);
@@ -199,7 +247,7 @@ export class RaceScene {
   // --- Dirt -------------------------------------------------------------------------
 
   private kick(x: number, z: number, heading: number, [dx, dz]: [number, number], v: number, seed: number) {
-    const c = Math.cos(heading), s = Math.sin(heading), n = this.meeting.turf ? 4 : 11;
+    const c = Math.cos(heading), s = Math.sin(heading), n = (this.meeting.turf ? 4 : 11) + this.course.theme.wet * 3;
     for (let k = 0; k < n; k++) {
       const i = this.clods.next, q = this.t * 97 + seed * 31 + k * 7.3;
       this.clods.next = (i + 1) % CLODS;

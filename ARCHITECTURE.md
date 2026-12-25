@@ -35,7 +35,7 @@ games/
   dynasty/           in progress: the race test; see its README
 shared/              code a game imports as @shared/...
   sound.ts           six synthesized cues (dice, toll, gavel, bell, drumroll, finale)
-  audio.ts           the TV's audio context, mute switch and volume
+  audio.ts           the TV's audio context, mute switch and volume (every game plays through `openAudio`)
   useHeld.ts         a React hook that holds old values while an animation plays
   net.ts             room codes and the TV-to-phone connection, with each game's own message types
   rng.ts             one seeded random step

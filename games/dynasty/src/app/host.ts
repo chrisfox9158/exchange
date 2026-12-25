@@ -5,6 +5,7 @@ import { mood, ride, type RiderMood } from '../bots/rider';
 import { CIRCUIT, layoutOf, meeting, type TrackId } from '../engine/circuit';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
+import type { Weather } from '../engine/weather';
 import { COLORS } from '../tv/looks';
 
 export const ROOM = 'dynasty-game-';
@@ -19,6 +20,7 @@ export interface Card {
   turf: boolean;
   /** Whip timing prompts are on for this race. */
   timing: boolean;
+  weather: Weather;
 }
 export interface ResultRow {
   gate: number;
@@ -48,6 +50,7 @@ export class RaceHost {
   phase: 'lobby' | 'race' | 'result' = 'lobby';
   track: TrackId = 'grange';
   timing = true;
+  weather: Weather = 'clear';
   seats: Seat[] = [];
   status = 'Opening the room…';
   prev: RaceState | null = null;
@@ -61,6 +64,8 @@ export class RaceHost {
   private listeners = new Set<() => void>();
   private rest = 0;
   version = 0;
+  /** Counts the races run, so the picture knows a new one from a rerun. */
+  race = 0;
 
   constructor(readonly code: string) {
     this.link = new HostLink<Say, See>(ROOM, code, {
@@ -147,6 +152,11 @@ export class RaceHost {
     this.changed();
   }
 
+  setWeather(w: Weather) {
+    this.weather = w;
+    this.changed();
+  }
+
   start(seed = Math.floor(Math.random() * 2 ** 31)) {
     this.seats = this.seats.filter((s) => s.here);
     const { field, seed: next } = fillField(
@@ -164,6 +174,7 @@ export class RaceHost {
     this.now = this.prev = startRace(layoutOf(this.track), field, next, this.timing ? this.seats.filter((s) => s.token !== 'keyboard').map((s) => s.gate!) : []);
     this.moods = field.map((h) => mood(h.style, Math.random));
     this.owed = this.ticks = this.rest = 0;
+    this.race++;
     this.phase = 'race';
     this.changed();
   }
@@ -228,7 +239,7 @@ export class RaceHost {
 
   card(): Card {
     const m = meeting(this.track);
-    return { race: m.race, track: m.track, distance: m.distance, turns: layoutOf(this.track).turns, turf: !!m.turf, timing: this.timing };
+    return { race: m.race, track: m.track, distance: m.distance, turns: layoutOf(this.track).turns, turf: !!m.turf, timing: this.timing, weather: this.weather };
   }
   rows(): ResultRow[] {
     const st = this.now!;

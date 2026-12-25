@@ -3,18 +3,20 @@ import * as THREE from 'three';
 import type { Meeting } from '../engine/circuit';
 import { FURLONG, ground, type Layout } from '../engine/track';
 import { box, canvasTex, flat, rnd, speckle, trees, treeTex } from './kit';
-import { makeSky, THEMES, type Theme } from './themes';
+import type { Weather } from '../engine/weather';
+import { makeSky, THEMES } from './themes';
+import { dress, type Dressed } from './weather';
 
 export interface Course {
   sky: THREE.Mesh;
-  theme: Theme;
+  theme: Dressed;
   gate: { doors: THREE.Object3D[]; group: THREE.Group };
   /** Writes the odds on the tote board, in gate order. */
   post(odds: string[]): void;
 }
 
-export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
-  const t = THEMES[m.id];
+export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout, w: Weather): Course {
+  const t = dress(THEMES[m.id], m.id, w);
   const wide = l.shape.width;
   scene.fog = new THREE.Fog(t.haze, t.hazeFrom, t.hazeTo);
   scene.add(new THREE.HemisphereLight(t.ambient.sky, t.ambient.ground, t.ambient.power));
@@ -34,6 +36,12 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
     speckle(g, w, h, t.dirt[0], t.dirt[1], 1500, 5, 2);
     if (m.turf) { g.fillStyle = 'rgba(255,255,190,.13)'; g.fillRect(0, 0, w / 2, h); }
     else for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(60,40,24,.26)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(225,195,155,.15)'; g.fillRect(0, y + 2, w, 1); }
+    // Standing water catches the sky: a few pools after light rain, sheets of it in a downpour.
+    if (t.wet) for (let i = 0; i < (t.wet === 2 ? 46 : 14); i++) {
+      const x = rnd(i * 3.7) * w, y = rnd(i * 5.3) * h, l = 6 + rnd(i) * (t.wet === 2 ? 34 : 16);
+      g.fillStyle = `#${t.haze.toString(16).padStart(6, '0')}${m.turf ? '2a' : t.wet === 2 ? '66' : '3c'}`;
+      for (let k = 0; k < 4; k++) g.fillRect(x + rnd(i + k) * 6, y + k, l * (1 - Math.abs(k - 1.5) * 0.3), 1);
+    }
   }, [1, 1]);
   const dirt = new THREE.MeshLambertMaterial({ map: surface, side: THREE.DoubleSide });
   /** A ribbon along the course between two lanes (or two heights, when the lanes match). */
@@ -140,7 +148,7 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
   };
   for (let i = 0; i < t.trees.near * 2; i++) { const p = ground(l, rnd(i * 1.3) * l.shape.lap, wide + 16 + rnd(i * 3.7) ** 1.5 * 70); plant(p.x, p.z, i); }
   for (let i = 0; i < t.trees.infield; i++) { const p = ground(l, rnd(i * 7.1) * l.shape.lap, -(l.radius * (0.22 + rnd(i * 9.7) * 0.6))); plant(p.x, p.z, i + 500); }
-  trees(scene, list, t.trees.kinds.map(([k, tones], i) => treeTex(k, i + 1, tones)));
+  trees(scene, list, t.trees.kinds.map(([k, tones], i) => treeTex(k, i + 1, tones)), t.tint);
 
   t.extras({ scene, cx: (x0 + x1) / 2, half: l.straight / 2, far: -2 * l.radius - wide, mid, near: wide });
   const writeOdds = (odds: string[]) => {
@@ -148,6 +156,11 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
     board(odds)(c.getContext('2d')!, c.width, c.height);
     tote.needsUpdate = true;
   };
+  // Water, lit windows and signs are drawn without lighting, so a dark day has to be told to them.
+  if (t.tint < 1) scene.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+    if (o !== sky && !(o as THREE.InstancedMesh).isInstancedMesh && mat?.isMeshBasicMaterial) mat.color.multiplyScalar(t.tint ** 2.2);
+  });
   return { sky, theme: t, gate, post: writeOdds };
 }
 
@@ -184,7 +197,7 @@ function makeGate(l: Layout) {
   return { group, doors };
 }
 
-function grandstand(scene: THREE.Scene, t: Theme, l: Layout) {
+function grandstand(scene: THREE.Scene, t: Dressed, l: Layout) {
   const s = t.stand, cx = -45, wide = Math.min(230, l.straight * 0.58), z = l.shape.width + 13, trim = flat(s.trim), wall = flat(s.wall);
   const crowd = canvasTex(256, 64, (g, w, h) => {
     g.fillStyle = '#3a3d44'; g.fillRect(0, 0, w, h);

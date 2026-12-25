@@ -296,7 +296,7 @@ export const THEMES: Record<TrackId, Theme> = {
 };
 
 /** Paints a theme's full circle of sky and horizon onto a wide drum around the camera. */
-export function makeSky(t: Theme): THREE.Mesh {
+export function makeSky(t: Theme & { veil: number }): THREE.Mesh {
   const map = canvasTex(4096, 512, (g, w, h) => {
     const y = Math.round(h * 0.776);
     const gr = g.createLinearGradient(0, 0, 0, h);
@@ -328,6 +328,16 @@ export function makeSky(t: Theme): THREE.Mesh {
         }
       },
     });
+    // Rain and fog hide the far scenery, most of all along the horizon.
+    if (t.veil) {
+      const air = `#${t.haze.toString(16).padStart(6, '0')}`, hide = g.createLinearGradient(0, y - 260, 0, y);
+      const clear = `${air}00`, thick = `${air}${Math.round(t.veil * 255).toString(16).padStart(2, '0')}`;
+      hide.addColorStop(0, t.veil > 0.9 ? thick : clear);
+      hide.addColorStop(0.75, thick);
+      hide.addColorStop(1, thick);
+      g.fillStyle = hide;
+      g.fillRect(0, 0, w, h);
+    }
   });
   const m = new THREE.Mesh(new THREE.CylinderGeometry(900, 900, 570, 48, 1, true), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false, depthWrite: false }));
   m.renderOrder = -1;

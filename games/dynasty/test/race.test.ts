@@ -64,20 +64,32 @@ describe('riding', () => {
     expect([...stings].sort((a, b) => b - a)).toEqual(stings);
   });
 
-  it('rewards a cue as the gate opens and punishes one before it', () => {
-    const cue = (at: number) => {
-      let st = start();
-      while (st.t < at) st = apply(st, { type: 'tick' }).state;
-      st = apply(st, { type: 'whip', gate: 1 }).state;
-      while (st.t < 3) st = apply(st, { type: 'tick' }).state;
+  it('rewards a quick tap after the horn, and more taps, and punishes one before it', () => {
+    const once = (seed: number, first: number, every = 0) => {
+      let st = startRace(layoutOf('grange'), field(seed), seed);
+      let next = first;
+      while (st.t < 4) {
+        st = apply(st, { type: 'tick' }).state;
+        if (st.t >= next && st.t < 3.9) {
+          st = apply(st, { type: 'whip', gate: 1 }).state;
+          next = every ? Math.max(st.t, 0) + every : 99;
+        }
+      }
       return st.runners[1]!;
     };
-    const clean = cue(0.03);
-    const early = cue(-1);
-    expect(clean.broke).toBe('clean');
-    expect(early.broke).toBe('slow');
-    expect(clean.s).toBeGreaterThan(early.s + 2);
-    expect(clean.whips).toBe(6);
+    // Horses leave a little unevenly, so compare averages.
+    const from = (first: number, every = 0) => ({ ...once(1, first, every), s: mean([1, 2, 3, 4, 5, 6, 7, 8].map((seed) => once(seed, first, every).s)) });
+    const [never, early, quick, slow] = [from(99), from(-1), from(0.4), from(1)];
+    expect([never.broke, early.broke, quick.broke, slow.broke]).toEqual([null, 'early', 'excellent', 'good']);
+    expect(early.s).toBeLessThan(never.s - 1);
+    expect(slow.s).toBeGreaterThan(never.s + 0.4);
+    expect(quick.s).toBeGreaterThan(slow.s + 0.4);
+    // Up to half a second counts as perfect, for the phone, the network and the TV's speakers.
+    expect(from(0.2).s).toBeLessThan(quick.s + 0.8);
+    // Tapping on helps, but only as much as an ordinary thumb can do.
+    expect(from(0.4, 0.3).s).toBeGreaterThan(quick.s + 0.4);
+    expect(from(0.4, 0.1).s - from(0.4, 0.2).s).toBeLessThan(0.6);
+    expect(from(0.4, 0.1).whips).toBe(6);
   });
 
   it('steers toward the rail on up and away on down', () => {
@@ -98,7 +110,7 @@ describe('riding', () => {
       if (st.t > 0) st = apply(st, { type: 'whip', gate: 5 }).state;
     }
     expect(st.runners[5]!.whips).toBe(6);
-    expect(st.runners[5]!.broke).toBe('clean');
+    expect(st.runners[5]!.broke).toBe('excellent');
     expect(rideView(st, 5).me.free).toBe(true);
   });
 

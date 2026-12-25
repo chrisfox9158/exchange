@@ -30,6 +30,11 @@ export function unlockAudio() {
   }
 }
 
+/** The page's audio context, for a game that makes its own sounds. Null until a click has opened it. */
+export function openAudio(): AudioContext | null {
+  return ctx;
+}
+
 export function soundSettings() {
   return settings;
 }

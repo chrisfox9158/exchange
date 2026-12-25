@@ -135,6 +135,9 @@ export class Horse {
     e[4] = sx * c - sz * s; e[6] = sx * s + sz * c;
   }
 
+  /** How dark the shadow falls: 1 in full sun, near 0 under heavy cloud. */
+  shade(k) { this.shadow.material.opacity = 0.5 * k; }
+
   /** The hooves set the height of every stride. Keep only its smooth part, or the ride would jolt at each footfall. */
   measure() {
     const n = 96, v = []; this.raw = true;
@@ -144,12 +147,12 @@ export class Horse {
     LIFT = out;
   }
 
-  /** gallop 1 = flat out, 0 = standing. */
-  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0, crack = 1, hold = 0 }) {
+  /** gallop 1 = flat out, 0 = standing. launch 1 = driving out of the gate: haunches down, forehand up. */
+  pose({ phase = 0, gallop = 1, t = 0, drive = 0, look = 0, graze = 0, crack = 1, hold = 0, launch = 0 }) {
     const { m, k, s } = this; m.begin();
     const g = gallop, w = Math.PI * 2, run = (deg, stand) => mix(stand, deg, g) * D;
     // Whole-body motion: rocks forward onto the forelegs, back onto the hinds.
-    const pitch = g * (Math.sin(w * (phase - 0.02)) * 4.2) * D;
+    const pitch = (g * Math.sin(w * (phase - 0.02)) * 4.2 + launch * (6.5 + 3 * Math.sin(w * (phase - 0.02)))) * D;
     const flex = g * Math.cos(w * (phase - 0.02)); // +1 gathered, -1 stretched
     const legs = {};
     const HIP = [-0.67, 1.215], ELB = [0.44, 0.955];
@@ -164,7 +167,7 @@ export class Horse {
       const seg = (from, ang, len) => [from[0] + Math.sin(ang) * len, from[1] - Math.cos(ang) * len];
       if (hind) {
         const hip = place(HIP[0] + flex * 0.05, HIP[1]);
-        const a1 = run(HIND.thigh(p), STAND.thigh + (id === 'hl' ? 5 : -3)) + pitch, a2 = run(HIND.gask(p), STAND.gask - rest * 6), a3 = run(HIND.can(p), STAND.can + (id === 'hl' ? 4 : -4)), a4 = a3 + run(HIND.fet(p), STAND.hfet);
+        const a1 = run(HIND.thigh(p), STAND.thigh + (id === 'hl' ? 5 : -3)) + pitch + launch * 9 * D, a2 = run(HIND.gask(p), STAND.gask - rest * 6) - launch * 9 * D, a3 = run(HIND.can(p), STAND.can + (id === 'hl' ? 4 : -4)) + launch * 7 * D, a4 = a3 + run(HIND.fet(p), STAND.hfet);
         const st = seg(hip, a1, 0.35), hk = seg(st, a2, 0.44), ft = seg(hk, a3, 0.385), hf = seg(ft, a4, 0.15);
         pts.push(hip, st, hk, ft, hf); legs[id] = { pts, a: [a1, a2, a3, a4], z: z * 0.15, hind };
       } else {
@@ -180,7 +183,7 @@ export class Horse {
     let lift = Math.max(0.055 - low, float - 1.2);
     if (this.raw) { this.lift = lift; return; }
     let ride = LIFT[0]; for (let h = 1; h < 5; h++) ride += LIFT[h * 2 - 1] * Math.cos(w * h * phase) + LIFT[h * 2] * Math.sin(w * h * phase);
-    this.meanLift = mix(lift, LIFT[0], g); lift = mix(lift, ride, g);
+    this.meanLift = mix(lift, LIFT[0], g); lift = mix(lift, ride, g * (1 - launch));
     this.lift = lift;
     const Y = (y) => y + lift;
 
@@ -221,7 +224,7 @@ export class Horse {
     // Neck and head: reaches as the forelegs land, comes back in the float.
     const reach = Math.cos(w * (phase - 0.46));
     const nod = Math.sin(t * 0.7 + this.seed) * 2.5 * (1 - g);
-    const na = mix(50 + nod + look * 6, 31 - reach * 6 - drive * 4 + hold * 9, g) * D * (1 - graze) - 40 * D * graze + pitch * 0.4;
+    const na = mix(50 + nod + look * 6, 31 - reach * 6 - drive * 4 + hold * 9, g) * D * (1 - graze) + launch * 5 * D - 40 * D * graze + pitch * 0.4;
     const nb = place(0.42, 1.3), NL = mix(0.82, 0.84, g);
     const bend = mix(14, 5, g) * D; // the crest arches a little
     const neckAt = (f) => { const a = na + bend * (0.5 - f); return [nb[0] + Math.cos(a) * NL * f, nb[1] + Math.sin(a) * NL * f, a - bend * f * 0.6]; };

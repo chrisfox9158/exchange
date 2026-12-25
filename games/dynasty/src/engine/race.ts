@@ -18,7 +18,16 @@ const RAIL = 0.95; // closest a horse can run to the rail
 const POWER = 4;
 const STING = 0.7; // metres a second, at the crack of a first whip
 export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
-export const SETTLE = 4; // seconds after the gate before the whip counts, so tapping for a break is safe
+export const SETTLE = 4; // seconds after the horn before the whip counts, so tapping for speed is safe
+
+/** The start. The horn comes without warning, and the sooner the first tap after it the better. Times
+ *  are as the TV hears them, so each allows about a quarter second for the phone, the network and the
+ *  TV's speakers on top of an ordinary reaction. */
+export const REACT = { excellent: 0.5, great: 0.75, good: 1.1 };
+const JUMP = 0.75; // m/s a perfect reaction is worth, fading to nothing by GONE
+const GONE = 1.5;
+const TAPS = 12; // taps after the first that still help, so a fast thumb is enough and a faster one is no better
+const TAP = 0.04; // m/s each
 const HOLD_LINE = 2; // seconds the jockey keeps a player's chosen path before steering again
 /** The luck of the day, as a share of a horse's pace. With the luck of the trip, this is tuned so the
  *  favorite on the predicted odds wins about 38% of the time, as real favorites do. */
@@ -27,13 +36,13 @@ const GATE = 0.0006; // pace allowed per gate outward, so an outside draw is a s
 const GROUND = 0.5; // share of the extra ground on a turn that a wide horse pays for
 const DRIVE_FROM = 560; // metres from the wire where jockeys ask for the rest
 
-/** Whip timing: a marker runs round the whip button, and a tap while it crosses the gold is worth
+/** Whip timing: a marker runs round the whip button, and a tap while it crosses the green is worth
  *  a little more. All times are in seconds from when the marker starts. */
 export interface Cue {
   id: number;
   start: number;
   lasts: number;
-  /** The gold, and the green in the middle of it. */
+  /** The green, and the gold in the middle of it. */
   from: number;
   to: number;
   bestFrom: number;
@@ -42,8 +51,8 @@ export interface Cue {
 export type Timed = 'excellent' | 'great' | 'good' | 'miss';
 /** What a whip does at each timing, as a share of an untimed one. */
 export const TIMING: Record<Timed, number> = { excellent: 1.5, great: 1.2, good: 1, miss: 0.7 };
-const CLOSE = 0.14; // seconds outside the gold that still count as good
-const GREEN = 0.36; // share of the gold that is green
+const CLOSE = 0.14; // seconds outside the green that still count as good
+const GOLD = 0.36; // share of the green that is gold
 
 export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
 
@@ -87,7 +96,12 @@ export interface Runner extends Horse {
   even: number;
   top: number;
   leaves: number;
-  broke: 'clean' | 'fair' | 'slow' | null;
+  /** How the player's first tap met the horn. Null until they tap. */
+  broke: 'early' | 'excellent' | 'great' | 'good' | 'late' | null;
+  /** Speed won by tapping at the start and not yet used, the taps counted, and when the last one was. */
+  kick: number;
+  taps: number;
+  tapped: number;
   boxed: number;
   covered: boolean;
   finish: number | null;
@@ -113,7 +127,6 @@ export type RaceAction =
 
 export type RaceEvent =
   | { type: 'open' }
-  | { type: 'break'; gate: number; how: 'clean' | 'fair' | 'slow' }
   | { type: 'whip'; gate: number }
   | { type: 'finish'; gate: number; place: number };
 
@@ -184,6 +197,9 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
       top: even * (1.068 + (h.speed - 75) * 0.0005 + (h.accel - 75) * 0.0004),
       leaves: 0.16 + (100 - h.accel) * 0.004 + draw(st) * 0.16,
       broke: null,
+      kick: 0,
+      taps: 0,
+      tapped: -9,
       boxed: 0,
       covered: false,
       finish: null,
@@ -218,16 +234,8 @@ export function apply(prev: RaceState, action: RaceAction): { state: RaceState; 
 }
 
 function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?: number) {
-  // At the gate a tap is a cue to jump, not a use of the whip.
-  if (st.t < r.leaves && r.broke === null) {
-    if (st.t < -0.12) r.leaves = Math.max(r.leaves, 0.55); // too soon: the horse is still settling back
-    else {
-      r.leaves = Math.min(r.leaves, Math.max(st.t, 0.05));
-      r.broke = 'clean';
-    }
-    return;
-  }
-  if (st.t < SETTLE || r.whips <= 0 || r.burst > 0.75) return;
+  if (st.t < SETTLE) return start(st, r);
+  if (r.whips <= 0 || r.burst > 0.75) return;
   const used = WHIPS - r.whips;
   r.whips--;
   r.burst = 1;
@@ -246,6 +254,24 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?
   }
   if (r.nextCue !== null) r.nextCue = st.t + 1.9 + draw(st) * 1.3;
   events.push({ type: 'whip', gate });
+}
+
+/** A tap before the whip counts. The first one is a reaction to the horn; the rest add a little each. */
+function start(st: RaceState, r: Runner) {
+  if (st.t < 0) {
+    r.broke = 'early'; // the horse is still settling back when the gate opens
+    r.leaves = Math.max(r.leaves, 0.6);
+    return;
+  }
+  if (r.broke === null) {
+    r.broke = st.t <= REACT.excellent ? 'excellent' : st.t <= REACT.great ? 'great' : st.t <= REACT.good ? 'good' : 'late';
+    r.leaves = Math.min(r.leaves, Math.max(st.t, 0.3)); // nobody hears a horn and taps faster than this
+    r.kick += JUMP * clamp((GONE - st.t) / (GONE - REACT.excellent), 0, 1);
+  } else if (r.taps < TAPS && st.t - r.tapped >= 0.09) {
+    r.taps++;
+    r.kick += TAP;
+  }
+  r.tapped = st.t;
 }
 
 export function timed(c: Pick<Cue, 'from' | 'to' | 'bestFrom' | 'bestTo'>, at: number): Timed {
@@ -268,10 +294,6 @@ function tick(st: RaceState, events: RaceEvent[]) {
   for (const r of runners) prompt(st, r);
   runners.forEach((r, i) => {
     if (st.t < r.leaves) return;
-    if (r.v === 0) {
-      r.broke = r.broke ?? (r.leaves > 0.42 ? 'slow' : 'fair');
-      events.push({ type: 'break', gate: i, how: r.broke });
-    }
     const left = layout.distance - r.s;
     const curve = ground(layout, -left, r.lane).curve;
 
@@ -326,9 +348,12 @@ function tick(st: RaceState, events: RaceEvent[]) {
     r.boxed = stuck ? r.boxed + TICK : Math.max(0, r.boxed - TICK * 3);
 
     // Getting up to speed is quick at first and slow at the top.
-    const push = (5.4 + (r.accel - 75) * 0.02 + (r.broke === 'clean' ? 0.15 : 0)) * (1 - r.v / (r.even * 1.16));
+    const push = (5.4 + (r.accel - 75) * 0.02) * (1 - r.v / (r.even * 1.16));
     const dv = want - r.v;
     r.v = Math.max(0, r.v + clamp(dv, -2.6 * TICK, Math.max(push, 0.55) * TICK));
+    const kick = Math.min(r.kick, 1.8 * TICK);
+    r.kick -= kick;
+    r.v += kick;
 
     if (r.finish === null) {
       const own = r.v - r.burst * r.sting * STING; // the whip's burst was paid for when it landed
@@ -395,7 +420,7 @@ function prompt(st: RaceState, r: Runner) {
   const width = 0.34 - hard * 0.1;
   const from = lasts * (0.45 + draw(st) * 0.3);
   r.lit = true;
-  r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width, bestFrom: from + (width * (1 - GREEN)) / 2, bestTo: from + (width * (1 + GREEN)) / 2 };
+  r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width, bestFrom: from + (width * (1 - GOLD)) / 2, bestTo: from + (width * (1 + GOLD)) / 2 };
 }
 
 /** Where the jockey steers when left alone: save ground when it's free, go around when it isn't. */
@@ -487,8 +512,8 @@ export function rideView(st: RaceState, gate: number): RideView {
       whips: r.whips,
       whipped: r.whipped,
       cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, bestFrom: r.cue.bestFrom, bestTo: r.cue.bestTo, ran: st.t - r.cue.start },
-      ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
-      free: st.t < SETTLE,
+      ready: (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null) || (st.t >= 0 && st.t < SETTLE),
+      free: st.t >= 0 && st.t < SETTLE,
       lit: r.lit,
       time: togo(st, r) < SAVE_UNTIL && r.finish === null,
       path: path(r),
