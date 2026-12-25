@@ -438,7 +438,7 @@ export interface RideView {
   t: number;
   togo: number;
   order: { gate: number; name: string; gap: string; owner: string | null }[];
-  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
+  me: { gate: number; stamina: number; mph: number; whips: number; path: number; place: number; whipped: Runner['whipped']; cue: (Omit<Cue, 'start'> & { ran: number }) | null; /** Whether the whip would do anything now, and whether it is time for it. */ ready: boolean; time: boolean; /** Taps are still free after the gate. */ free: boolean; boxed: boolean; covered: boolean; broke: Runner['broke']; finish: string | null };
 }
 
 export function rideView(st: RaceState, gate: number): RideView {
@@ -456,6 +456,7 @@ export function rideView(st: RaceState, gate: number): RideView {
       whipped: r.whipped,
       cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, ran: st.t - r.cue.start },
       ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
+      free: st.t < SETTLE,
       time: togo(st, r) < SAVE_UNTIL && r.finish === null,
       path: path(r),
       place: o.indexOf(gate) + 1,
