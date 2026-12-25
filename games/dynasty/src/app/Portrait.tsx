@@ -2,7 +2,7 @@
 // A horse's picture on a phone: a stack of small see-through drawings of the TV's own 3D horse.
 // scripts/portraits.mjs draws them.
 import type { CSSProperties } from 'react';
-import { stageOf, type Building, type Levels } from '../engine/buildings';
+import { START, stageOf, type Building, type Levels } from '../engine/buildings';
 import { markings, type Hide } from '../tv/looks';
 
 const PICTURES = import.meta.glob<string>('../pictures/*.png', { eager: true, query: '?url', import: 'default' });
@@ -23,4 +23,8 @@ export const backdrop = (p: Place) => at(`bg-${p}`);
 export const livery = (p: 'map' | 'gate', color: string) => at(`livery-${p}-${color}`);
 /** The buildings that stand on the map, from the back to the front. */
 export const lots = (levels: Levels) => LAYERS.flatMap((b) => at(`lot-${b}-${stageOf(b, levels[b])}`) ?? []);
+/** A building up close, as it looks at a level. */
+export const closeUp = (b: Building, level: number) => at(`view-${b}-${stageOf(b, level)}`);
 export const mapOf = (late: boolean) => at(late ? 'map-autumn' : 'map-spring');
+/** Fetches the ranch while everyone is still gathering, so it never opens on bare ground. */
+export const fetchRanch = () => { for (const src of [mapOf(false), ...lots(START), ...(['racing', 'breeding', 'track'] as const).map((b) => closeUp(b, 1))]) if (src) new Image().src = src; };

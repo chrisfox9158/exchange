@@ -6,6 +6,7 @@ import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
+import { fetchRanch } from './Portrait';
 import { SeasonPhone } from './SeasonPhone';
 import { ROOM, type Say, type See } from './host';
 import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
@@ -44,6 +45,7 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
     return () => l.close();
   }, [code, name]);
   useAwake();
+  useEffect(fetchRanch, []);
   const say = useCallback((s: Say) => void link.current?.say(s), []);
 
   if (refused) return <main className="phone form"><p>{refused}</p><button className="plain" onClick={onLeave}>Back</button></main>;

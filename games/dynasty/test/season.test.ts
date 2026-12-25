@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playStep } from '../src/bots/season';
 import { seasonView } from '../src/app/seasonView';
+import { OPEN, stallsIn } from '../src/engine/buildings';
 import { after, CARDS, OPENING, WEEKS, type Moment, type Step } from '../src/engine/calendar';
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { overall } from '../src/engine/life';
@@ -188,14 +189,14 @@ it('survives anything a table of players might press, for three years', () => {
         { type: 'job', stable, horse, job: { name: any(['speed', 'rest', 'school']), hard: !dice(2) } }, { type: 'feed', stable, horse, feed: any(['oats', 'mash', 'protein']) }, { type: 'enter', stable, slot: any(['main', 'minor']), horse }, { type: 'vote', stable, ride: !dice(2) },
         { type: 'claim', stable, target }, { type: 'bye', stable, on: !dice(2) }, { type: 'buy', stable, target }, { type: 'buyPlain', stable, age: 3 }, { type: 'sell', stable, horse }, { type: 'ask', stable, horse, price: dice(3) ? amount : null }, { type: 'consign', stable, horse, on: true },
         { type: 'offer', stable, target, amount }, ...(st.offers[0] ? [{ type: 'answer', stable: st.horses[st.offers[0].horse]!.owner!, horse: st.offers[0].horse, from: st.offers[0].from, yes: !dice(3) } as SeasonAction] : []), { type: 'bid', stable, lot: Math.max(0, st.sale.at), amount },
-        { type: 'breed', stable, horse, stud: any([...st.sires.map((x) => x.id), ...all]) }, { type: 'fee', stable, horse, fee: amount }, { type: 'retire', stable, horse }, { type: 'swap', stable, horse, out: own.length ? any(own) : null }, { type: 'geld', stable, horse }, { type: 'rename', stable, horse, name: `N${dice(999)}` },
+        { type: 'breed', stable, horse, stud: any([...st.sires.map((x) => x.id), ...all]) }, { type: 'fee', stable, horse, fee: amount }, { type: 'retire', stable, horse }, { type: 'swap', stable, horse, out: own.length ? any(own) : null }, { type: 'geld', stable, horse }, { type: 'build', stable, what: any(OPEN) }, { type: 'rename', stable, horse, name: `N${dice(999)}` },
       ]);
       const next = apply(st, a);
       if (next.state !== st) kinds.add(a.type);
       st = next.state;
     }
     for (const s of st.stables) {
-      for (const place of ['racing', 'breeding'] as const) expect(horsesOf(st, s.id, place).length).toBeLessThanOrEqual(s.stalls[place]);
+      for (const place of ['racing', 'breeding'] as const) expect(horsesOf(st, s.id, place).length).toBeLessThanOrEqual(stallsIn(s.levels)[place]);
       seasonView(st, s.id, { left: null, racing: false });
     }
     for (const h of Object.values(st.horses)) expect(st.tree[h.id]).toBeDefined();

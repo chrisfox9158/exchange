@@ -10,3 +10,42 @@ export const START: Levels = { track: 1, racing: 1, breeding: 1, vet: 0, scoutin
 export const GROWS: Record<Building, number[]> = { track: [1, 3, 5, 9], racing: [1, 2, 4, 7, 10], breeding: [1, 3, 6, 8], vet: [1, 3, 7], scouting: [1, 5, 8], bunkhouse: [1, 4, 7], office: [1, 3, 6] };
 /** How far along a building looks: 0 for an empty lot, then 1 and up. */
 export const stageOf = (b: Building, level: number) => GROWS[b].filter((l) => l <= level).length;
+
+/** The buildings a stable can work on now. The rest open together with what goes on inside them. */
+export const OPEN: Building[] = ['racing', 'breeding', 'track'];
+export const BUILDING_NAMES: Record<Building, string> = { track: 'Training track', racing: 'Racing barn', breeding: 'Breeding barn', vet: 'Vet clinic', scouting: 'Scouting office', bunkhouse: 'Bunkhouse', office: 'Front office' };
+export const TOP = 10;
+/** Levels a stable may add in one year. */
+export const BUILDS = 2;
+/** What it costs to reach each level, from 1 to 10. */
+const PRICES = [40_000, 30_000, 50_000, 75_000, 110_000, 150_000, 200_000, 260_000, 330_000, 420_000];
+/** The price of the next level, or null at the top. */
+export const priceOf = (level: number): number | null => PRICES[level] ?? null;
+
+/** How many of these levels a building has passed. */
+const past = (level: number, ...steps: number[]) => steps.filter((l) => l <= level).length;
+export const stallsIn = (l: Levels) => ({ racing: 4 + past(l.racing, 2, 4, 7, 10), breeding: 2 + past(l.breeding, 3, 6) });
+/** Mares from other stables that each of its stallions can take in a year. */
+export const visitsOf = (l: Levels) => (l.breeding >= 8 ? 5 : 3);
+/** Multiplies how much a race tires a horse. */
+export const easeOf = (l: Levels) => 1 - 0.04 * (l.racing - 1);
+/** How much of its training a foal is born with. */
+export const headStart = (l: Levels) => 0.08 * (l.breeding - 1);
+/** Multiplies training gains. */
+export const drillOf = (l: Levels) => 1 + 0.06 * (l.track - 1);
+export const PAIRS_AT = 5;
+/** How far training can take an ability, where 1 is the horse's natural best. A great track takes young horses up to two points past it. */
+export const reachOf = (l: Levels, age: number) => (l.track >= 9 && age <= 3 ? 1.25 : 1);
+
+/** What every level adds, as it stands at this level. */
+export function gives(b: Building, level: number): string {
+  const n = level - 1;
+  return b === 'racing' ? `Races tire your horses ${n * 4}% less` : b === 'breeding' ? `Foals are born ${n * 8}% trained` : b === 'track' ? `Training counts for ${n * 6}% more` : '';
+}
+/** The big steps, by level. */
+export const STEPS: Record<Building, Record<number, string>> = {
+  racing: { 2: 'A 5th racing stall', 4: 'A 6th racing stall', 7: 'A 7th racing stall', 10: 'An 8th racing stall' },
+  breeding: { 3: 'A 3rd breeding stall', 6: 'A 4th breeding stall', 8: 'Each stallion takes 5 outside mares a year, not 3' },
+  track: { 5: 'Horses work on two abilities at once', 9: 'Horses of 2 and 3 can train a little past their natural best' },
+  vet: {}, scouting: {}, bunkhouse: {}, office: {},
+};

@@ -1,5 +1,6 @@
 // What a season is made of, and the small helpers every part of its rules shares.
 // The rules themselves: season.ts (the week), market.ts (buying and selling), breeding.ts (families).
+import { stallsIn, type Levels } from './buildings';
 import { cardsOf, type Moment, type Slot } from './calendar';
 import { bell, roll } from './dice';
 import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
@@ -8,8 +9,6 @@ import type { Ability } from './horse';
 import type { Weather } from './weather';
 
 export const START_CASH = 200_000;
-export const RACING_STALLS = 4;
-export const BREEDING_STALLS = 2;
 /** For each horse of two or more, each week. A foal lives with its mother for free. */
 export const STALL_COST = 2_500;
 /** The sale barn always has a plain horse at this price, so nobody is ever left with nothing to run. */
@@ -28,6 +27,8 @@ export type JobName = Ability | 'school' | 'rest';
 export interface Job {
   name: JobName;
   hard: boolean;
+  /** A second ability to work on, once the training track is good enough. */
+  also?: Ability;
 }
 export const JOB_NAMES: Record<JobName, string> = { speed: 'Fast work', accel: 'Gate practice', stamina: 'Long gallops', strength: 'Hill work', heart: 'Paired work', school: 'Schooling', rest: 'Rest' };
 export const JOBS = Object.keys(JOB_NAMES) as JobName[];
@@ -89,7 +90,9 @@ export interface Stable {
   legend: number;
   /** Legend as this year began. */
   before: number;
-  stalls: { racing: number; breeding: number };
+  levels: Levels;
+  /** Levels added this year. */
+  built: number;
   /** The week this year's bye was taken, or null. */
   bye: number | null;
   book: Line[];
@@ -149,7 +152,7 @@ export interface Season {
 
 export const stableOf = (st: Season, id: string | null) => st.stables.find((s) => s.id === id);
 export const horsesOf = (st: Season, id: string, place?: GameHorse['place']) => Object.values(st.horses).filter((h) => h.owner === id && (!place || h.place === place));
-export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => s.stalls[place] - horsesOf(st, s.id, place).length;
+export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => stallsIn(s.levels)[place] - horsesOf(st, s.id, place).length;
 export const isCrown = (h: GameHorse, year: number) => h.record.classics.filter((y) => y === year).length === 3;
 /** On a bye a stable may still run one horse, which then gets no rest. */
 export const onBye = (st: Season, s: Stable) => s.bye === st.now.week;

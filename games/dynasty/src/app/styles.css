@@ -490,10 +490,14 @@ button:disabled { opacity: 0.35; cursor: default; }
 .seg3 button { min-height: 44px; border-radius: 20px; font-size: 16px; font-weight: 700; }
 .season .seg3 [aria-pressed='true'] { background: #fff; box-shadow: 0 1px 4px rgba(10, 30, 15, 0.25); }
 /* Training */
-.chips { display: flex; align-items: center; gap: 6px; }
-.chips button { border: 3px solid transparent; border-radius: 50%; }
+.chips { display: flex; align-items: center; gap: 2px; }
+.chips button { flex: 0 1 54px; min-width: 0; border: 3px solid transparent; border-radius: 50%; }
+.yard .chips .portrait.head { width: 100%; height: auto; aspect-ratio: 1; }
 .season .chips [aria-pressed='true'] { background: none; border-color: var(--red); }
-.chips .feedbtn { margin-left: auto; min-height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--hay); font-weight: 700; }
+.fed { display: flex; align-items: center; gap: 6px; }
+.fed span { flex: 1; }
+.fed button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--tint); font-weight: 700; color: var(--ink); }
+.fed .feedbtn { padding: 0 20px; border: 0; border-radius: 22px; background: var(--hay); font-weight: 700; }
 .works { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .works button { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 5px 9px; border-radius: 12px; background: var(--tint); text-align: left; }
 .works b { flex: 1; font-size: 14.5px; line-height: 1.1; }
@@ -617,3 +621,41 @@ button:disabled { opacity: 0.35; cursor: default; }
 .readybar.tall .silks { width: 84px; height: 84px; }
 .season.yard > footer .go { min-height: 48px; border: 0; border-radius: 24px; background: var(--red); color: #fff; font: 700 17px Barlow, sans-serif; }
 .season.yard > footer .go.set[aria-pressed='true'] { background: var(--leaf); }
+
+/* The build menu. */
+.build .seg3 button { padding-inline: 4px; line-height: 1.1; }
+.build .seg3 small { display: block; font-size: 12.5px; opacity: 0.8; }
+.ladder { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.ladder i { display: grid; place-items: center; height: 30px; border-radius: 6px; background: var(--tint); color: var(--dim); font: 600 13.5px Barlow, sans-serif; }
+.ladder .big { box-shadow: inset 0 -4px 0 var(--hay); }
+.ladder .on { background: var(--leaf); color: #fff; }
+.ladder .next { outline: 2px solid var(--ink); color: var(--ink); }
+.offer { padding: 10px 13px 12px; border-radius: 12px; background: var(--tint); }
+.offer h2 { padding: 0; font-size: 18px; }
+.yard .offer h2 em { font: 700 17px Barlow, sans-serif; color: var(--leaf); }
+.offer p { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 5px; }
+.offer p small { flex: none; color: var(--dim); }
+.ahead p { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ahead p:last-child { border: 0; }
+.ahead i { flex: none; width: 24px; height: 22px; border-radius: 6px; background: var(--tint); box-shadow: inset 0 -3px 0 var(--hay); font: 600 13px/20px Barlow, sans-serif; text-align: center; }
+.foot .fine { margin-top: 6px; text-align: center; }
+.yard .mine2.many button { min-height: 44px; }
+.yard .mine2.many .portrait.head { width: 36px; height: 36px; }
+.yard .mine2.many b { font-size: 13.5px; }
+.yard .mine2.many small { margin-top: 0; font-size: 12px; }
+.yard .mine2.many b { color: var(--ink); }
+/* On a short phone a big barn is two rows of faces, ringed by how fresh each horse is, so the map keeps its room. */
+@media (max-height: 720px) {
+  .mine2.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 6px; }
+  .yard .mine2.many button { flex-direction: column; gap: 2px; }
+  .yard .mine2.many .portrait.head { border: 2px solid currentColor; }
+  .yard .mine2.many .none .portrait.head { border: 2px dashed #9db3a0; }
+  .yard .mine2.many b { width: 100%; overflow: hidden; text-align: center; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+  .yard .mine2.many small { display: none; }
+}
+@media (max-width: 374px) {
+  .works button { gap: 6px; padding-inline: 8px; }
+  .works .icon { width: 19px; }
+  .works b { font-size: 13.5px; }
+  .works small { font-size: 12px; }
+}

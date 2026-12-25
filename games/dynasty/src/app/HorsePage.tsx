@@ -1,6 +1,7 @@
 // One horse on the phone: a picture, then a tab each for its numbers, its work, its feed, its family
 // and what else can be done with it. Other people's horses show letters instead of numbers.
 import { useState, type ReactNode } from 'react';
+import { PAIRS_AT } from '../engine/buildings';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { FEED, FEEDS } from '../engine/life';
 import { JOB_NAMES, JOBS, type JobName } from '../engine/season';
@@ -25,9 +26,9 @@ const ICONS: Record<JobName, string> = {
 const Icon = ({ name }: { name: JobName }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 
 /** The picture across the top of every page at the ranch, with the way back. */
-export function Scene({ place, color, onBack, children }: { place: Place; color?: string; onBack: () => void; children?: ReactNode }) {
+export function Scene({ place, picture = backdrop(place), color, onBack, children }: { place: Place; picture?: string; color?: string; onBack: () => void; children?: ReactNode }) {
   return (
-    <div className="scene" style={{ backgroundImage: [...(color && place === 'gate' ? [livery(place, color)] : []), backdrop(place)].map((u) => `url(${u})`).join() }}>
+    <div className="scene" style={{ backgroundImage: [...(color && place === 'gate' ? [livery(place, color)] : []), picture].map((u) => `url(${u})`).join() }}>
       <button className="back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg></button>
       {children}
     </div>
@@ -82,22 +83,32 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
   const [last, setLast] = useState<JobName>(() => (rests ? WORKS.reduce((a, b) => (h.jobs[b].easy.gain > h.jobs[a].easy.gain ? b : a)) : job.name));
   if (view.me.onBye) return <p className="say">Your stable is on its bye, so every horse rests.</p>;
   if (h.carrying) return <p className="say">She is in foal, so she rests for the year.</p>;
-  const set = (name: JobName, hard: boolean) => { if (name !== 'rest') setLast(name); tell({ type: 'job', horse: h.id, job: { name, hard } }); };
-  const now = h.jobs[job.name][job.hard ? 'hard' : 'easy'], builds = TEACHES[job.name];
+  const two = view.me.levels.track >= PAIRS_AT, also = two ? job.also : undefined;
+  const set = (name: JobName, hard: boolean, second?: Ability) => { if (name !== 'rest') setLast(name); tell({ type: 'job', horse: h.id, job: { name, hard, ...(second && { also: second }) } }); };
+  /** On a good track a second tap adds an ability, a third replaces the older one, and tapping a chosen one drops it. */
+  const choose = (j: JobName) => {
+    const had = TEACHES[job.name], a = TEACHES[j];
+    if (!two || !had || !a) set(j, job.hard);
+    else if (j === job.name) set(also ?? j, job.hard);
+    else if (j === also) set(job.name, job.hard);
+    else set(also ?? job.name, job.hard, a);
+  };
+  const pace = job.hard ? 'hard' : 'easy', now = h.jobs[job.name][pace], builds = [TEACHES[job.name], also].filter((a): a is Ability => !!a);
+  const up = (a: Ability) => { const { gain } = h.jobs[a][pace]; return `${ABILITY[a]} ${gain >= 0.05 ? `+${gain.toFixed(1)}` : 'at its best'}`; };
   return (
     <>
       <div className="works">
         {WORKS.map((j) => {
-          const g = h.jobs[j][job.hard ? 'hard' : 'easy'], a = TEACHES[j];
-          return <button key={j} aria-pressed={job.name === j} disabled={!ranch} onClick={() => set(j, job.hard)}><Icon name={j} /><b>{JOB_NAMES[j]}<small>{a ? `${ABILITY[a]} ${h.abilities[a]}` : 'Manners'}</small></b>{a && <em>{g.gain >= 0.05 ? `+${g.gain.toFixed(1)}` : 'Best'}</em>}</button>;
+          const g = h.jobs[j][pace], a = TEACHES[j];
+          return <button key={j} aria-pressed={job.name === j || also === j} disabled={!ranch} onClick={() => choose(j)}><Icon name={j} /><b>{JOB_NAMES[j]}<small>{a ? `${ABILITY[a]} ${h.abilities[a]}` : 'Manners'}</small></b>{a && <em>{g.gain >= 0.05 ? `+${g.gain.toFixed(1)}` : 'Best'}</em>}</button>;
         })}
       </div>
       <div className="seg3">
         <button aria-pressed={rests} disabled={!ranch} onClick={() => set('rest', false)}>Rest</button>
-        <button aria-pressed={!rests && !job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, false)}>Easy</button>
-        <button aria-pressed={!rests && job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, true)}>Hard</button>
+        <button aria-pressed={!rests && !job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, false, also)}>Easy</button>
+        <button aria-pressed={!rests && job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, true, also)}>Hard</button>
       </div>
-      <p className="then">{ranch ? <><b>{rests ? 'Recovers fastest' : builds ? `${ABILITY[builds]} ${now.gain >= 0.05 ? `up ${now.gain.toFixed(1)}` : 'at its best'}` : 'Calmer, and steadier in traffic'}</b><span className={now.shape}>{now.shape} by race day</span></> : 'Work is set at the ranch.'}</p>
+      <p className="then">{ranch ? <><b>{rests ? 'Recovers fastest' : builds.length ? builds.map(up).join(', ') : 'Calmer, and steadier in traffic'}</b><span className={now.shape}>{now.shape} by race day</span></> : 'Work is set at the ranch.'}</p>
     </>
   );
 }
@@ -130,7 +141,7 @@ function Family({ h, view, tell, onBreed }: { h: HorseView; view: SeasonView; te
       <div className="tree"><Kin label="Sire" b={tree.sire} /><Kin label="Dam" b={tree.dam} /></div>
       {h.carrying && <p className="say">In foal to {h.carrying}. {view.now.week < 4 ? 'The foal comes in week 4.' : ''}</p>}
       {h.sex === 'filly' && !h.foal && !h.carrying && (h.breed || !onBreed ? <p className="fine">{h.breed ?? 'Breeding is done at the ranch'}.</p> : <><button className="main" onClick={onBreed}>Choose a stallion</button>{h.place === 'racing' && <p className="fine">She would sit out the rest of this year’s races.</p>}</>)}
-      {h.sex === 'colt' && h.place === 'breeding' && <Fee h={h} tell={tell} />}
+      {h.sex === 'colt' && h.place === 'breeding' && <Fee h={h} visits={view.me.visits} tell={tell} />}
       {h.foal && <Rename h={h} tell={tell} />}
     </>
   );
@@ -141,11 +152,11 @@ function Price({ value, set, min = 1_000 }: { value: number; set: (n: number) =>
   const step = (n: number) => (n < 20_000 ? 1_000 : n < 100_000 ? 5_000 : n < 500_000 ? 25_000 : 100_000);
   return <div className="price"><button aria-label="Lower" onClick={() => set(Math.max(min, value - step(value - 1)))}>−</button><b>{money(value)}</b><button aria-label="Higher" onClick={() => set(value + step(value))}>+</button></div>;
 }
-function Fee({ h, tell }: { h: HorseView; tell: Tell }) {
+function Fee({ h, visits, tell }: { h: HorseView; visits: number; tell: Tell }) {
   const [fee, setFee] = useState(h.fee ?? h.fair);
   return (
     <div className="box">
-      <h3>His stud fee<em>{h.covers} of 3 visits taken</em></h3>
+      <h3>His stud fee<em>{h.covers} of {visits} visits taken</em></h3>
       <Price value={fee} set={setFee} />
       <div className="pick2"><button className="yes" disabled={h.fee === fee} onClick={() => tell({ type: 'fee', horse: h.id, fee })}>{h.fee === fee ? 'Open to all' : 'Set this fee'}</button><button disabled={h.fee === null} onClick={() => tell({ type: 'fee', horse: h.id, fee: null })}>{h.fee === null ? 'Closed to others' : 'Close his book'}</button></div>
       <p className="fine">Your own mares never pay.</p>

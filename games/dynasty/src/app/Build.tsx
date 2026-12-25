@@ -1,0 +1,35 @@
+// The build menu: one page for all the buildings. Pick one, see what the next level brings, and pay for it.
+import { BUILDING_NAMES, BUILDS, gives, OPEN, priceOf, STEPS, TOP, type Building } from '../engine/buildings';
+import { Scene } from './HorsePage';
+import type { Tell } from './Lists';
+import { money, short } from './pieces';
+import { closeUp } from './Portrait';
+import type { SeasonView } from './seasonView';
+
+export function Build({ what, view: { me }, choose, onBack, tell }: { what: Building; view: SeasonView; choose: (b: Building) => void; onBack: () => void; tell: Tell }) {
+  const level = me.levels[what], next = level + 1, price = priceOf(level), left = BUILDS - me.built, steps = STEPS[what];
+  const ahead = Object.entries(steps).filter(([l]) => Number(l) > next);
+  const why = price === null ? 'It can’t get any better' : left < 1 ? 'Building opens again next year' : me.cash < price ? `You need ${money(price)}` : null;
+  return (
+    <>
+      <Scene place="red" key={closeUp(what, level)} picture={closeUp(what, level)} onBack={onBack} />
+      <div className="pane build">
+        <div className="seg3">{OPEN.map((b) => <button key={b} aria-pressed={b === what} onClick={() => choose(b)}>{BUILDING_NAMES[b]}<small>Level {me.levels[b]}</small></button>)}</div>
+        <div className="ladder" role="img" aria-label={`Level ${level} of ${TOP}`}>{Array.from({ length: TOP }, (_, i) => <i key={i} className={`${i < level ? 'on' : i === level ? 'next' : ''}${steps[i + 1] ? ' big' : ''}`}>{i + 1}</i>)}</div>
+        {price !== null && (
+          <div className="offer">
+            <h2>Level {next}<em>{short(price)}</em></h2>
+            {steps[next] && <p><b>{steps[next]}</b></p>}
+            <p>{gives(what, next)}{level > 1 && <small>Now {gives(what, level).match(/\d+%/)![0]}</small>}</p>
+          </div>
+        )}
+        {price === null && <p className="say">{gives(what, level)}. There is nothing left to improve.</p>}
+        {ahead.length > 0 && <div className="ahead"><h3>Further on</h3>{ahead.map(([l, s]) => <p key={l}><i>{l}</i>{s}</p>)}</div>}
+      </div>
+      <div className="foot">
+        <button className="main" disabled={!!why} onClick={() => tell({ type: 'build', what })}>{why ?? `Build level ${next} for ${money(price!)}`}</button>
+        <p className="fine">{left > 0 ? `${left} of ${BUILDS} levels left this year` : `You added ${BUILDS} levels this year`}</p>
+      </div>
+    </>
+  );
+}

@@ -12,7 +12,6 @@ import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
 import { Ranch } from '../tv/ranch';
 import { SaleScene } from '../tv/yard';
-import { START } from '../engine/buildings';
 import { horsesOf, whereabouts } from '../engine/season';
 import { hideOf } from './seasonView';
 import { goingOf, RaceScene } from '../tv/raceScene';
@@ -83,9 +82,9 @@ export function TV({ onExit }: { onExit: () => void }) {
         }
         const at = st.stables[visit % st.stables.length]!, own = horsesOf(st, at.id).sort((a, b) => b.record.earned - a.record.earned);
         const out = own.flatMap((h) => { const spot = whereabouts(st, h); return spot === 'barn' ? [] : [{ h, works: spot === 'track' }]; }), { main, trim } = colors(at.color);
-        const key = `${at.id} ${out.map(({ h, works }) => `${h.id}${works}`).join()}`;
+        const key = `${at.id} ${Object.values(at.levels).join()} ${out.map(({ h, works }) => `${h.id}${works}`).join()}`;
         if (yard.shown !== key) {
-          yard.ranch.build(START);
+          yard.ranch.build(at.levels);
           yard.ranch.show(main, trim, out.map(({ h, works }) => ({ look: wears(hideOf(h)), foal: h.life.age < 2, works })));
           yard.shown = key;
           host.featured = at.id;

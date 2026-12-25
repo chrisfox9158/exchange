@@ -2,7 +2,8 @@
 // by what a player could see: the tier, age, record and price.
 import { cardsOf, type Slot } from '../engine/calendar';
 import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
-import { ABILITIES } from '../engine/horse';
+import { BUILDS, OPEN, PAIRS_AT, priceOf, stallsIn, type Building } from '../engine/buildings';
+import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
 import { appraise, cantBid, nextBid, round } from '../engine/market';
 import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
@@ -18,6 +19,8 @@ function opinion(id: string, h: GameHorse): number {
 const fancy = (st: Season, id: string, h: GameHorse) => appraise(st, h) * (0.7 + opinion(id, h) * 0.65);
 /** Money it keeps back for upkeep. */
 const RESERVE = 45_000;
+/** Money it keeps when it builds, enough to see out a bad year. */
+const NEST = 130_000;
 
 /** The bid this stable would make on the horse in the ring, or null. */
 export function bidFor(st: Season, id: string): number | null {
@@ -53,7 +56,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     let kept = 0;
     for (const h of best) {
       const old = h.life.age >= 7 || (h.life.age >= 5 && h.life.sex === 'colt' && h.record.grand >= 2) || (h.life.age >= 5 && h.life.sex === 'filly' && beds > 0);
-      if (!old && kept < (cash > 150_000 ? 2 : 3)) { kept++; continue; }
+      if (!old && kept < stallsIn(s.levels).racing - (cash > 150_000 ? 2 : 1)) { kept++; continue; }
       if (h.life.age >= 3 && h.life.sex !== 'gelding' && beds > 0 && (h.life.sex === 'filly' || h.record.grand)) { out.push({ type: 'retire', stable: id, horse: h.id }); beds--; }
       else out.push({ type: 'sell', stable: id, horse: h.id });
     }
@@ -84,8 +87,8 @@ export function manage(st: Season, id: string): SeasonAction[] {
     const mean = racing.reduce((n, h) => n + h.life.condition, 0) / Math.max(1, racing.length);
     if (s.bye === null && week >= 2 && week < 6 && mean < 62) out.push({ type: 'bye', stable: id, on: true });
     else for (const h of racing) {
-      const least = ABILITIES.reduce((a, b) => (h.life.trained[b] < h.life.trained[a] ? b : a));
-      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90 } });
+      const [least, next] = [...ABILITIES].sort((a, b) => h.life.trained[a] - h.life.trained[b]) as [Ability, Ability];
+      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
       // It pays for better feed only when there is money about.
       out.push({ type: 'feed', stable: id, horse: h.id, feed: cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats' });
     }
@@ -100,6 +103,19 @@ export function manage(st: Season, id: string): SeasonAction[] {
       if (!best || (slot === 'minor' && (cardsOf(week).minor.claiming ?? Infinity) < appraise(st, best))) continue; // don't risk a good one in a claimer
       out.push({ type: 'enter', stable: id, slot, horse: best.id });
       left = left.filter((h) => h !== best);
+    }
+  }
+  if (step === 'ranch' && st.now.year < st.years) {
+    // Each has its own favorite, but a cheaper level can be the better buy. It keeps enough for the year.
+    const levels = { ...s.levels };
+    const taste = (b: Building) => priceOf(levels[b])! * (0.6 + 0.8 * (([...id].reduce((n, c) => n + c.charCodeAt(0), 0) * 7 + b.length * 5) % 11) / 10);
+    for (let n = s.built; n < BUILDS; n++) {
+      const what = OPEN.filter((b) => priceOf(levels[b]) !== null).sort((a, b) => taste(a) - taste(b))[0];
+      const price = what && priceOf(levels[what])!;
+      if (!what || !price || cash - price < NEST) break;
+      out.push({ type: 'build', stable: id, what });
+      levels[what]++;
+      cash -= price;
     }
   }
   if (step === 'gate') {
