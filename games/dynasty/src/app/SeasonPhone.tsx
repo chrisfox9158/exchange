@@ -78,10 +78,11 @@ function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: O
     case 'gate': return <Gate view={view} tell={tell} open={open} />;
     case 'race': return <><h2>{cards.main.name}</h2><p className="say">{me.wants.main ? 'The table voted to watch. Your horse is on the TV.' : 'You have no horse in this one. Watch the TV.'}</p></>;
     case 'results': return <Results view={view} />;
-    case 'ceremony': return <><Medal view={view} title={`${yearName(now.year)} is over`} /><div className="card">{view.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a} className="kv"><span>{t}</span><b>{w.join(': ')}</b></p>; })}</div><p className="fine">Every horse turns a year older next, and rests until spring.</p></>;
+    case 'ceremony': return <><Medal view={view} title={`${yearName(now.year)} is over`} /><div className="card">{view.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a} className="kv"><span>{t}</span><b>{w.join(': ')}</b></p>; })}</div>{view.report.slice(0, 2).map((r) => <p key={r.says} className={r.bad ? 'say Tired' : 'fine'}>{r.says}</p>)}<p className="fine">Every horse turns a year older next, and rests until spring.</p></>;
   }
 }
 
+export const names = (all: string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`);
 export const terms = (v: SeasonView, slot: Slot) => {
   const c = v.cards[slot];
   return `${distanceName(c.distance).replace(' furlongs', 'f')}${c.turf ? ' turf' : ''}, ${agesName(c.ages).replace('-year-olds', 'yo').replace(' and up', '+')}, ${short(c.purse)}`;
@@ -192,6 +193,7 @@ function Results({ view }: { view: SeasonView }) {
       </div> : <p className="say">You had no horse in this one.</p>}
       <div className="card"><ol>{top.map((t, i) => <li key={t.name}><b>{ordinal(i + 2)}. {t.name}</b><span>{t.stable}</span></li>)}</ol></div>
       <div className="card"><p className="kv"><span>Your whole week, after upkeep and feed</span><b className={total < 0 ? 'owed' : 'Peak'}>{money(total)}</b></p></div>
+      {view.sampled.length > 0 && <p className="fine">The stewards took samples from {names(view.sampled)}. Results come next week.</p>}
       {view.news.filter((n) => !/ won The /.test(n)).slice(0, 2).map((n) => <p key={n} className="fine">{n}</p>)}
     </>
   );

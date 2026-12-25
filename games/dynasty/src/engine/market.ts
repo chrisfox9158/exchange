@@ -2,6 +2,7 @@
 import { pick, roll } from './dice';
 import type { Grade } from './generator';
 import { overall, tierOf, type Tier } from './life';
+import { PITCHES_AT } from './sponsors';
 import { add, freeStalls, pay, PLAIN_PRICE, stableOf, type GameHorse, type Season, type Stable } from './state';
 
 // --- What it is worth ---
@@ -23,7 +24,7 @@ export function appraise(st: Season, h: GameHorse): number {
   return round(base * run * blood * fit + (h.life.sex === 'gelding' ? 0 : proven));
 }
 /** The sale barn takes any horse on the spot, for less than it might fetch. */
-export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * 0.6);
+export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * ((stableOf(st, h.owner)?.levels.office ?? 0) >= PITCHES_AT ? 0.7 : 0.6));
 
 /** Moves a horse to a new stable, wherever it has room. */
 export function hand(st: Season, h: GameHorse, to: Stable) {

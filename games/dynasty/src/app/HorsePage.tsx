@@ -31,8 +31,9 @@ export const stateOf = (h: HorseView): [string, string] => (h.out ? [h.out, 'Exh
 export const State = ({ h }: { h: HorseView }) => { const [says, look] = stateOf(h); return <em className={look}>{says}</em>; };
 
 /** The picture across the top of every page at the ranch, with the way back. */
-export function Scene({ place, picture = backdrop(place), color, onBack, children }: { place: Place; picture?: string; color?: string; onBack: () => void; children?: ReactNode }) {
-  const dressed = useTint(color && place === 'gate' ? 'livery-gate' : null, color);
+/** `livery` names the part of the picture that wears the stable's colors. */
+export function Scene({ place, picture = backdrop(place), livery, color, onBack, children }: { place: Place; picture?: string; livery?: string; color?: string; onBack: () => void; children?: ReactNode }) {
+  const dressed = useTint(color ? livery ?? (place === 'gate' ? 'livery-gate' : null) : null, color);
   return (
     <div className="scene" style={{ backgroundImage: [...(dressed ? [dressed] : []), picture].map((u) => `url(${u})`).join() }}>
       <button className="back" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg></button>
@@ -97,7 +98,7 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
   // Coming back from a rest goes to the work it last did here, or the one it needs most.
   const [last, setLast] = useState<JobName>(() => (rests ? WORKS.reduce((a, b) => (h.jobs[b].easy.gain > h.jobs[a].easy.gain ? b : a)) : job.name));
   if (view.me.onBye) return <p className="say">Your stable is on its bye, so every horse rests.</p>;
-  if (h.out) return <p className="say">{h.out}. It rests until it heals.</p>;
+  if (h.out) return <p className="say">{h.out}. {h.out.startsWith('Suspended') ? 'It stays home until the ban is over' : 'It rests until it heals'}.</p>;
   if (h.carrying) return <p className="say">She is in foal, so she rests for the year.</p>;
   const two = view.me.levels.track >= PAIRS_AT, also = two ? job.also : undefined;
   const set = (name: JobName, hard: boolean, second?: Ability) => { if (name !== 'rest') setLast(name); tell({ type: 'job', horse: h.id, job: { name, hard, ...(second && { also: second }) } }); };
@@ -149,11 +150,12 @@ export function Feeding({ h, tell, ranch }: { h: HorseView; tell: Tell; ranch: b
 /** What the vet sees, and what can be done about it this week. */
 function Vet({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell }) {
   const { me, now } = view, half = me.levels.vet > 0 ? 0.5 : 1;
+  if (h.out?.startsWith('Suspended')) return <><Rows rows={[['Drug test', 'Failed'], ['Ban', h.out]]} /><p className="fine">It can’t race or train until the ban is over.</p></>;
   if (h.out) return <><Rows rows={[['Injury', h.hurt![0]!.toUpperCase() + h.hurt!.slice(1)], ['Back', h.out]]} /><p className="fine">{h.out === 'Racing days are over' ? h.sex === 'gelding' ? 'You can sell it under Options, to a quiet home.' : 'It can still have foals. Retire it to your breeding barn under Options.' : 'It rests until it heals. Only time helps now.'}</p></>;
   const ranch = now.step === 'ranch', known = h.legs !== null, done = !!h.care;
   return (
     <>
-      <Rows rows={[['Legs', known ? LEGS[h.legs!] : 'Nothing shows', known && h.legs ? (h.legs === 2 ? 'Tired' : 'Fair') : undefined], ['Condition', h.points === null ? h.shape : `${h.shape}, ${h.points}`, h.shape]]} />
+      <Rows rows={[['Legs', known ? LEGS[h.legs!] : 'Nothing shows', known && h.legs ? (h.legs === 2 ? 'Tired' : 'Fair') : undefined], ['Condition', h.points === null ? h.shape : `${h.shape}, ${h.points}`, h.shape], ...(h.dope ? [['On the quiet', h.dope] as [string, string]] : [])]} />
       {!known && <button className="act" disabled={!ranch || me.cash < CHECK * half} onClick={() => tell({ type: 'vet', horse: h.id, care: 'check' })}><b>Have the vet look<small>Finds soreness before it shows</small></b><em>{money(CHECK * half)}</em></button>}
       <div className="choices">
         {CARES.map((c) => <button key={c} aria-pressed={h.care === c} disabled={!ranch || done || me.cash < CARE[c].cost * half || (h.legs === 0)} onClick={() => tell({ type: 'vet', horse: h.id, care: c })}><b>{CARE[c].name}<small>{CARE[c].does}</small></b><em>{h.care === c ? 'Done' : money(CARE[c].cost * half)}</em></button>)}

@@ -22,7 +22,7 @@ const vet = (horse: string, care: 'check' | 'ice' | 'inject' | 'bute'): SeasonAc
 const out = (kind: Injury['kind'], weeks: number) => ({ out: { name: 'a pulled muscle', kind, weeks } });
 /** What happens to a horse over many races from the same start. */
 const many = (change: Partial<GameHorse>, condition = 100, n = 3000) => {
-  const { st, id } = ranch(change), kinds = { none: 0, week: 0, season: 0, career: 0 };
+  const { st, id } = ranch(change), kinds = { none: 0, week: 0, season: 0, career: 0, ban: 0 };
   for (let i = 0; i < n; i++) { const h = structuredClone(st.horses[id]!); h.life.condition = condition; kinds[afterRun(st, h, 'main', null)?.kind ?? 'none']++; }
   return { ...kinds, all: 1 - kinds.none / n };
 };

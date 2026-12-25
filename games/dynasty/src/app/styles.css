@@ -679,7 +679,8 @@ button.main { display: block; width: 100%; min-height: 48px; border-radius: 24px
 .caller span b { display: block; font-size: 14px; }
 .caller .face { width: 58px; height: 58px; }
 .caller .fine { color: #5d5222; }
-.knock { position: absolute; z-index: 58; left: 10px; top: 62px; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 5px; border-radius: 27px; background: #fbe7a6; box-shadow: 0 3px 0 rgba(20, 40, 20, 0.45), 0 5px 12px rgba(10, 30, 15, 0.3); text-align: left; font-size: 15px; line-height: 1.15; }
+.knocks { position: absolute; z-index: 58; left: 10px; right: 70px; top: 62px; display: grid; justify-items: start; gap: 8px; }
+.knock { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 5px; border-radius: 27px; background: #fbe7a6; box-shadow: 0 3px 0 rgba(20, 40, 20, 0.45), 0 5px 12px rgba(10, 30, 15, 0.3); text-align: left; font-size: 15px; line-height: 1.15; }
 .yard .knock small { color: #5d5222; }
 .yard > header > .us { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0; text-align: left; }
 .us b { flex: 1; min-width: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -891,3 +892,41 @@ button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
 .card.slip .kv { padding: 3px 10px; }
 .card.slip .kv.sum { margin-top: 3px; padding: 6px 10px 7px; border-top: 1px solid var(--line); }
 .card.slip .kv.sum b { font-size: 19px; font-weight: 700; }
+
+/* --- Sponsors, the front office and Ray --- */
+.seg3.six { grid-template-columns: repeat(3, 1fr); border-radius: 20px; }
+.seg3.six button { min-height: 42px; }
+.knock.slim { min-height: 44px; padding-left: 18px; background: #fbfaf4; }
+.knock.slim.bad { background: #a3261b; color: #fff; }
+.yard .knock.slim.bad small { color: #f6d3cd; }
+.pitches { display: grid; gap: 8px; }
+.pitches button { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; align-items: baseline; padding: 10px 14px 11px; border-radius: 12px; background: var(--tint); text-align: left; }
+.pitches b { font-size: 17px; }
+.pitches em, .pitches i { text-align: right; font-weight: 700; }
+.pitches small { display: inline; margin-left: 5px; font-weight: 500; color: var(--dim); }
+.pitches span { font-size: 14.5px; line-height: 1.2; color: var(--dim); }
+.season .pitches [aria-pressed='true'] { background: var(--ink); color: #fff; }
+.pitches [aria-pressed='true'] small, .pitches [aria-pressed='true'] span { color: #c9d8cc; }
+.bar { height: 12px; border-radius: 6px; background: #fff; overflow: hidden; }
+.bar u { display: block; height: 100%; border-radius: 6px; background: var(--leaf); }
+.yard .deal .kv { padding: 0; }
+.heat { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 4px; align-items: center; font-size: 13.5px; font-weight: 600; }
+.heat span { margin-right: 8px; font-size: 15px; }
+.heat i { padding: 5px 0; border-radius: 6px; background: var(--tint); color: var(--dim); text-align: center; }
+.heat .on { color: #17301f; background: #bfd8b4; }
+.heat .h1 { background: #f3dc8b; }
+.heat .h2 { background: #eaa562; }
+.heat .h3 { background: #c8402f; color: #fff; }
+.risk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.risk span { padding: 7px 10px; border-radius: 10px; background: #fff; font-size: 13.5px; color: var(--dim); }
+.risk b { display: block; font-size: 19px; color: var(--ink); }
+.season .ray .hr { padding-inline: 8px; border-radius: 12px; }
+.season .ray .hr[aria-pressed='true'] { background: #cfe0cc; }
+.ray .hr:disabled { opacity: 0.5; }
+.peekname small { font-size: 25px; font-weight: 500; color: #4c6353; }
+.paper h3.scandal { color: #a3261b; }
+.news .scandal b { font-weight: 600; }
+.payout .tests { padding: 7px 18px 9px; border-top: 2px solid var(--edge); font-size: 23px; line-height: 1.1; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The map keeps room for what matters most. */
+.knocks > :nth-child(n + 4) { display: none; }
+@media (max-height: 700px) { .knocks > :nth-child(n + 3) { display: none; } }

@@ -17,7 +17,8 @@ export interface Injury {
   name: string;
   /** Racing weeks it still misses. */
   weeks: number;
-  kind: 'week' | 'season' | 'career';
+  /** A ban is not an injury, but it keeps a horse home the same way. */
+  kind: 'week' | 'season' | 'career' | 'ban';
 }
 
 /** One treatment a horse a week. Each works at once. */
@@ -36,11 +37,11 @@ const frail = (l: Life) => 1.25 - toughness(l.genes) / 200;
 /** Tired legs give way sooner. */
 const weary = (condition: number) => (condition >= 65 ? 1 : condition >= 45 ? 1.6 : condition >= 25 ? 2.4 : 3.2);
 /** What soreness costs it on the day. */
-export const ailing = (h: GameHorse) => (h.care === 'bute' ? 0 : AILS[h.sore]!);
+export const ailing = (h: GameHorse) => (h.care === 'bute' || h.dope?.what === 'block' ? 0 : AILS[h.sore]!);
 
 const HURT = [0.045, 0.14, 0.3];
 /** The chance that a race at this condition injures it. */
-export const danger = (h: GameHorse) => Math.min(0.6, HURT[h.sore]! * frail(h.life) * weary(h.life.condition) * (h.care === 'bute' ? 1.3 : 1));
+export const danger = (h: GameHorse) => Math.min(0.6, HURT[h.sore]! * frail(h.life) * weary(h.life.condition) * (h.dope?.what === 'block' ? 1.8 : h.care === 'bute' ? 1.3 : 1));
 
 /** A week on the ranch: rest always takes soreness down a step, easier work sometimes does, and hard work can add some. */
 export function settleLegs(st: Season, h: GameHorse, week: Week, s: Stable | null) {
@@ -50,7 +51,7 @@ export function settleLegs(st: Season, h: GameHorse, week: Week, s: Stable | nul
   if (h.sore < 2) h.pushed = 0;
 }
 
-const NAMES: Record<Injury['kind'], string[]> = { week: ['a bruised foot', 'a pulled muscle', 'a cut leg', 'a stiff back'], season: ['a strained tendon', 'a chipped ankle', 'a cracked shin'], career: ['a torn tendon'] };
+const NAMES: Record<Exclude<Injury['kind'], 'ban'>, string[]> = { week: ['a bruised foot', 'a pulled muscle', 'a cut leg', 'a stiff back'], season: ['a strained tendon', 'a chipped ankle', 'a cracked shin'], career: ['a torn tendon'] };
 /** What a race did to its legs. Call it with the horse as it went to the gate, before the race tired it. */
 export function afterRun(st: Season, h: GameHorse, slot: Slot, s: Stable | null): Injury | null {
   const was = h.sore, tough = frail(h.life) * weary(h.life.condition);
@@ -76,9 +77,9 @@ export function mend(h: GameHorse) {
 /** For the news, the day it happens. */
 export const misses = ({ kind, weeks }: Injury) => (kind === 'career' ? 'Its racing days are over' : weeks > 6 ? 'It is out for the year' : `It misses ${weeks === 1 ? 'a week' : `${weeks} weeks`}`);
 /** The chance that the track vet won't let a very sore horse run. A painkiller fools most of them. */
-export const scratchOdds = (h: GameHorse) => (h.sore < 2 ? 0 : h.care === 'bute' ? 0.12 : 0.35);
+export const scratchOdds = (h: GameHorse) => (h.sore < 2 ? 0 : h.dope?.what === 'block' ? 0.04 : h.care === 'bute' ? 0.12 : 0.35);
 /** "Out this week", for screens and for anyone looking over the fence. */
-export const outFor = ({ kind, weeks }: Injury) => (kind === 'career' ? 'Racing days are over' : weeks > 6 ? 'Out for the year' : weeks === 1 ? 'Out this week' : `Out ${weeks} weeks`);
+export const outFor = ({ kind, weeks }: Injury) => (kind === 'ban' ? (weeks === 1 ? 'Suspended this week' : `Suspended ${weeks} weeks`) : kind === 'career' ? 'Racing days are over' : weeks > 6 ? 'Out for the year' : weeks === 1 ? 'Out this week' : `Out ${weeks} weeks`);
 
 /** What its owner knows. Anyone can see a horse that is very sore. A little soreness takes a vet, or a good clinic. */
 export function legsOf(h: GameHorse, s: Stable): Sore | null {

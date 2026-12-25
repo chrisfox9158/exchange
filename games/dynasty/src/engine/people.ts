@@ -50,6 +50,8 @@ export interface Person {
   /** Asked for an opinion this week, and taken to dinner this year. */
   asked: boolean;
   fed: boolean;
+  /** Racing weeks a trainer is still suspended for. */
+  banned: number;
 }
 
 /** What everyone gets in the first year, so nobody starts ahead. */
@@ -94,7 +96,7 @@ export const NATURE: Record<Nature, { name: string; does: string }> = {
 // --- Who is around ---
 
 export const staffOf = (st: Season, id: string, role: Role) => st.people.filter((p) => p.boss === id && p.role === role).sort((a, b) => b.skill - a.skill);
-export const trainerOf = (st: Season, id: string | null) => (id ? st.people.find((p) => p.boss === id && p.role === 'trainer') ?? null : null);
+export const trainerOf = (st: Season, id: string | null) => (id ? st.people.find((p) => p.boss === id && p.role === 'trainer' && !p.banned) ?? null : null);
 export const personOf = (st: Season, id: string | null | undefined) => st.people.find((p) => p.id === id) ?? null;
 /** At least two more than there are stables, so everyone has a choice. */
 export const enough = (st: Season, role: Role) => (role === 'jockey' ? Math.max(10, st.stables.length + 3) : Math.max(8, st.stables.length + 2));
@@ -108,7 +110,7 @@ export function newPerson(st: Season, role: Role, how: { fresh?: boolean; even?:
     id: `${role[0]}${st.nextId++}`, role, name: newPersonName(st, taken, role), skill, best,
     years: how.fresh ? 0 : 2 + Math.floor(roll(st) * 9), left: how.fresh ? 6 + Math.floor(roll(st) * 3) : how.even ? 4 + Math.floor(roll(st) * 3) : 2 + Math.floor(roll(st) * 5),
     gift: role === 'jockey' ? pick(st, GIFTS) : pick(st, CRAFTS), nature: pick(st, NATURES), way: role === 'jockey' ? pick(st, ['front', 'stalker', 'midpack', 'closer'] as Style[]) : pick(st, WAYS),
-    boss: how.even ?? null, loyal: {}, knows: {}, hurt: 0, starts: 0, wins: 0, grand: 0, purse: 0, year: { starts: 0, wins: 0, purse: 0 }, asked: false, fed: false,
+    boss: how.even ?? null, loyal: {}, knows: {}, hurt: 0, starts: 0, wins: 0, grand: 0, purse: 0, year: { starts: 0, wins: 0, purse: 0 }, asked: false, fed: false, banned: 0,
   };
   st.people.push(p);
   return p;

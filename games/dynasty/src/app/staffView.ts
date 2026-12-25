@@ -68,7 +68,7 @@ export function cardFor(st: Season, s: Stable, p: Person): PersonView {
   const own = p.boss === s.id, boss = stableOf(st, p.boss), jockey = p.role === 'jockey';
   return {
     id: p.id, role: p.role, name: p.name, letter: gradeOf(p.skill), skill: own ? p.skill : null, gift: talentOf(p), way: jockey ? SEAT[p.way as Style] : WAY[p.way as Way], nature: NATURE[p.nature],
-    feels: feels(p, s.id), career: careerOf(p), hurt: p.hurt ? `Hurt, back in ${p.hurt === 1 ? 'a week' : `${p.hurt} weeks`}` : null, boss: boss ? { id: boss.id, name: boss.name, color: boss.color } : null, asks: wants(p, s), late: lateFee(st, p, s),
+    feels: feels(p, s.id), career: careerOf(p), hurt: p.banned ? `Suspended, back in ${p.banned === 1 ? 'a week' : `${p.banned} weeks`}` : p.hurt ? `Hurt, back in ${p.hurt === 1 ? 'a week' : `${p.hurt} weeks`}` : null, boss: boss ? { id: boss.id, name: boss.name, color: boss.color } : null, asks: wants(p, s), late: lateFee(st, p, s),
     record: p.starts ? `${p.starts} ${p.starts === 1 ? 'race' : 'races'}, ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}` : 'No races yet', purse: p.purse, asked: p.asked, fed: p.fed,
     horses: !own ? [] : horsesOf(st, s.id, 'racing').map((h) => {
       const n = p.knows[h.id] ?? 0;

@@ -4,8 +4,8 @@ import { frugal, seatsIn } from './buildings';
 import { pick, roll } from './dice';
 import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Ability } from './horse';
 import { abilitiesNow, ageGap, ceiling, habitsOf, overall } from './life';
-import { badHabit, bigRace, enough, FALLS, feels, NATURE, newPerson, personOf, please, riderOf, staffOf, warmth, type Known, type Person, type Role } from './people';
-import { barred, horsesOf, onBye, pay, stableOf, type GameHorse, type Season, type Stable } from './state';
+import { badHabit, bigRace, enough, FALLS, feels, NATURE, newPerson, personOf, please, riderOf, staffOf, trainerOf, warmth, type Known, type Person, type Role } from './people';
+import { barred, horsesOf, onBye, pay, racesOf, stableOf, type GameHorse, type Season, type Stable } from './state';
 
 /** Names a stable may put an offer to, for each kind of job. */
 export const OFFERS = 3;
@@ -129,10 +129,10 @@ export const kept = (place: number, trainer = true) => 1 - (RIDER_CUT[place] ?? 
 
 /** Writes a race into its people's records, pays them, and moves their feelings. Returns news of anyone hurt. */
 export function settlePeople(st: Season, slot: Slot): string[] {
-  const card = cardsOf(st.now.week)[slot], news: string[] = [];
+  const card = racesOf(st)[slot], news: string[] = [];
   st.finish[slot]!.forEach((id, place) => {
     const h = st.horses[id]!, s = stableOf(st, h.owner), won = card.purse * (SPLIT[place] ?? 0);
-    const jockey = personOf(st, st.riders[slot][st.field[slot].indexOf(id)]), trainer = s ? staffOf(st, s.id, 'trainer')[0] : undefined;
+    const jockey = personOf(st, st.riders[slot][st.field[slot].indexOf(id)]), trainer = s ? trainerOf(st, s.id) : null;
     for (const [p, cut] of [[jockey, RIDER_CUT[place] ?? 0], [trainer, TRAINER_CUT]] as const) {
       if (!p) continue;
       const money = Math.round(won * cut);
@@ -185,7 +185,7 @@ export function knock(st: Season) {
   for (const p of st.people) p.asked = false;
   for (const s of st.stables) {
     if (roll(st) > 0.48 || onBye(st, s)) continue;
-    const jockeys = staffOf(st, s.id, 'jockey').filter((p) => !p.hurt), trainer = staffOf(st, s.id, 'trainer')[0], racing = horsesOf(st, s.id, 'racing').filter((h) => !h.out && h.bred !== st.now.year);
+    const jockeys = staffOf(st, s.id, 'jockey').filter((p) => !p.hurt), trainer = trainerOf(st, s.id), racing = horsesOf(st, s.id, 'racing').filter((h) => !h.out && h.bred !== st.now.year);
     const asks: Visit[] = [];
     const big = [st.now.week, st.now.week + 1].find((w) => w <= WEEKS && bigRace(cardsOf(w).main) && !st.promises.some((x) => x.stable === s.id && x.week === w));
     for (const p of jockeys) {
@@ -282,7 +282,7 @@ export function plan(st: Season, s: Stable, p: Project | null): string | null {
   if (!p) { delete st.projects[s.id]; return null; }
   const h = st.horses[p.horse];
   if (!onBye(st, s)) return 'That waits for your bye week';
-  if (!staffOf(st, s.id, 'trainer').length) return 'You need a trainer for that';
+  if (!trainerOf(st, s.id)) return 'You need a trainer for that';
   if (h?.owner !== s.id || h.place !== 'racing' || h.out) return 'That horse can’t work now';
   if (p.kind === 'cure' && !badHabit(h.life)) return 'It has no bad habits';
   st.projects[s.id] = p;

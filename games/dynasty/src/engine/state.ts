@@ -1,7 +1,7 @@
 // What a season is made of, and the small helpers every part of its rules shares.
 // The rules themselves: season.ts (the week), market.ts (buying and selling), breeding.ts (families).
 import { stallsIn, type Levels } from './buildings';
-import { cardsOf, type Moment, type Slot } from './calendar';
+import { cardsOf, type Moment, type RaceCard, type Slot } from './calendar';
 import { bell, roll } from './dice';
 import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
 import { overall, promise, type Feed, type Life, type Sex } from './life';
@@ -10,6 +10,8 @@ import type { Ability } from './horse';
 import type { Known, Person } from './people';
 import type { Project, Visit } from './staff';
 import type { Avatar } from './avatar';
+import type { Call, Dope, Report, Sample } from './shady';
+import { HOSTED, noTally, type Deal, type Tally } from './sponsors';
 import type { Weather } from './weather';
 
 export const START_CASH = 200_000;
@@ -75,6 +77,11 @@ export interface GameHorse {
   checked: boolean;
   /** What its jockey has told its owner about it. */
   told: Known[];
+  /** Something it shouldn't have in it, and whether it was ever on steroids. */
+  dope: Dope | null;
+  juiced: boolean;
+  /** Races it was thrown out of. */
+  asterisk: number;
 }
 /** Every horse with a place in somebody's family, for as long as its family is around. */
 export interface Kin {
@@ -109,7 +116,25 @@ export interface Stable {
   /** The week this year's bye was taken, or null. */
   bye: number | null;
   book: Line[];
+  /** This year's sponsor, or the three that would like to be, and the year's tally for its goal. */
+  deal: Deal | null;
+  pitches: Deal[];
+  tally: Tally;
+  /** The sponsor whose goal was met last year. */
+  friend: string | null;
+  /** Caught cheating since the last offers. */
+  shamed: boolean;
+  /** Whether it has put up money for a race this year. */
+  hosted: boolean;
+  /** Suspicion, 0 to 100. Its owner sees one of four words. */
+  heat: number;
+  caught: number;
+  /** Has bought from the man with the bag, who now takes its calls, and the weeks he comes round this year. */
+  ray: boolean;
+  rays: number[];
 }
+/** What every stable starts with besides its name, horses and cash. */
+export const clean = (): Pick<Stable, 'deal' | 'pitches' | 'tally' | 'friend' | 'shamed' | 'hosted' | 'heat' | 'caught' | 'ray' | 'rays'> => ({ deal: null, pitches: [], tally: noTally(), friend: null, shamed: false, hosted: false, heat: 0, caught: 0, ray: false, rays: [] });
 export interface Lot {
   horse: string;
   start: number;
@@ -202,10 +227,28 @@ export interface Season {
   /** The last thing somebody told each stable this week. */
   words: Record<string, { who: string; says: string }>;
   projects: Record<string, Project>;
+  /** Samples the stewards took from the last races. What they found stays secret for a week. */
+  samples: Sample[];
+  /** What those samples showed, told a week later. */
+  report: Report[];
+  /** The horse each stable has paid to have tested. */
+  tips: Record<string, string>;
+  /** Who has a visitor with a bag this week. */
+  calls: Record<string, Call>;
+  /** Talk on the backstretch, and what each stable alone has noticed. */
+  rumor: string | null;
+  hints: Record<string, string>;
+  /** The stable that has put more money into this week's main race. */
+  host: string | null;
   news: string[];
   awards: string[];
 }
 
+/** This week's two races, with whatever a stable has added to the purse. */
+export function racesOf(st: Season): Record<Slot, RaceCard> {
+  const { main, minor } = cardsOf(st.now.week);
+  return { main: st.host ? { ...main, purse: main.purse * HOSTED } : main, minor };
+}
 export const stableOf = (st: Season, id: string | null) => st.stables.find((s) => s.id === id);
 export const horsesOf = (st: Season, id: string, place?: GameHorse['place']) => Object.values(st.horses).filter((h) => h.owner === id && (!place || h.place === place));
 export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => stallsIn(s.levels)[place] - horsesOf(st, s.id, place).length;
@@ -229,7 +272,7 @@ export function barred(st: Season, h: GameHorse, slot: Slot): string | null {
   const [low, high] = cardsOf(st.now.week)[slot].ages;
   if (h.place === 'breeding') return 'Retired';
   if (h.place === 'field') return 'Needs a stall';
-  if (h.out) return h.out.kind === 'career' ? 'Racing days are over' : h.out.weeks > 6 ? 'Out for the year' : 'Injured';
+  if (h.out) return h.out.kind === 'ban' ? 'Suspended' : h.out.kind === 'career' ? 'Racing days are over' : h.out.weeks > 6 ? 'Out for the year' : 'Injured';
   if (h.care === 'inject') return 'Treated this week';
   if (inFoal(st, h)) return 'Bred this year';
   if (h.life.age < low) return 'Too young';
@@ -252,11 +295,11 @@ export const progress = (st: Season) => (st.now.year - 1) * 0.5;
 export function namesTaken(st: Season): Set<string> {
   return new Set([...Object.values(st.tree).map((k) => k.name), ...Object.values(st.horses).map((h) => h.life.name)]);
 }
-export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked' | 'told'> => ({
-  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, told: [],
+export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked' | 'told' | 'dope' | 'juiced' | 'asterisk'> => ({
+  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, told: [], dope: null, juiced: false, asterisk: 0,
 });
 /** Everything about people, before there are any. */
-export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects'> => ({ people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
+export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects' | 'samples' | 'report' | 'tips' | 'calls' | 'rumor' | 'hints' | 'host'> => ({ samples: [], report: [], tips: {}, calls: {}, rumor: null, hints: {}, host: null, people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
 export function add(st: Season, owner: string | null, want: { age: number; sex?: 'colt' | 'filly'; grade?: Grade }): GameHorse {
   const grade = want.grade ?? newGrade(st, 'barn');
   const { life, sire, dam, marks } = newHorse(st, st.sires, namesTaken(st), { ...want, grade }, want.grade ? progress(st) : progress(st) / 2);
