@@ -33,8 +33,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .title { left: 44px; top: 36px; padding: 13px 24px 14px; border-left: 8px solid var(--gold); }
 .title b { display: block; font: 800 46px/1.05 'Barlow Condensed', sans-serif; }
 .title span { font-size: 27px; color: var(--dim); }
-.call { position: absolute; left: 50%; top: 52px; translate: -50% 0; padding: 16px 54px 20px; background: linear-gradient(#e6bc50, #b8872a); border: 3px solid #f7dc92; color: #14110a; font: 800 92px/1 'Barlow Condensed', sans-serif; white-space: nowrap; animation: call 0.35s ease-out; }
-@keyframes call { from { opacity: 0; transform: translateY(-40px); } }
+/* Hangs from the distance panel, so nothing covers the horses. */
+.call { position: absolute; right: 44px; top: 186px; padding: 10px 24px 13px; background: linear-gradient(#e6bc50, #b8872a); border: 2px solid #f7dc92; color: #14110a; font: 800 50px/1 'Barlow Condensed', sans-serif; white-space: nowrap; animation: call 0.3s ease-out; }
+@keyframes call { from { opacity: 0; transform: translateX(60px); } }
 @media (prefers-reduced-motion: reduce) { .call { animation: none; } }
 .togo { right: 44px; top: 36px; padding: 12px 24px 14px; text-align: right; }
 .togo b { display: block; font: 800 60px/1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
