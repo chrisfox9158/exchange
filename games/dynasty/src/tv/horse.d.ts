@@ -23,6 +23,8 @@ export class Horse {
   pose(p: { phase?: number; gallop?: number; t?: number; drive?: number; look?: number; graze?: number; crack?: number; hold?: number; launch?: number }): void;
   /** Tip into a turn; keep the shadow falling (sx, sz) metres per metre of height whatever the heading. */
   lean(angle: number, heading: number, sx?: number, sz?: number): void;
+  /** How much mud is stuck to it, 0 to 1, and the colour of today's mud. */
+  dirty(k: number, color?: THREE.Color): void;
   /** How dark the shadow falls: 1 in full sun, near 0 under heavy cloud. */
   shade(strength: number): void;
 }

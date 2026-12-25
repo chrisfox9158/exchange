@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeCode, PhoneLink, type LinkStatus } from '@shared/net';
 import { PICKS, STYLE_NAMES } from '../engine/names';
+import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
 import { ROOM, type Say, type See } from './host';
-import { Cloth, conditions, ordinal, Silks, STYLE_TIPS } from './pieces';
+import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
 
 const NAME = 'dynasty.name';
 const tokenKey = (code: string) => `dynasty.token.${code}`;
@@ -86,6 +87,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
         ))}
       </div>
       <p className="tip">{STYLE_TIPS[pick.style]}</p>
+      <p className="tip">{[TEMPER_NAMES[pick.temper], wetName(pick.wet), ...pick.quirks.map((q) => QUIRK_NAMES[q])].join('. ')}. {TEMPER_TIPS[pick.temper]}</p>
       <h2>Your colors</h2>
       <div className="wear">
         {COLORS.map((c) => (
@@ -98,6 +100,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
         {see.card.timing && <li><b>Whip timing</b> is on. Tap in the green for a little extra, and in the gold for the most. Miss it completely and the whip does less.</li>}
+        {see.card.weather === 'light' || see.card.weather === 'heavy' ? <li><b>Mud</b> flies back at any horse behind another. A clear path saves stamina.</li> : null}
         <li>You have <b>six whips</b>. {see.card.timing ? 'Save them for the last quarter mile or so, when the ring appears.' : 'Save them until the button lights up, just over a quarter mile out.'}</li>
       </ul>
       <p className="tip">Your jockey steers whenever you leave the pad alone.</p>
@@ -157,7 +160,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? (me.broke ? 'Too early' : 'Listen for the horn') : me.free ? (me.broke ? STARTS[me.broke] : 'Tap!') : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.covered ? 'Good cover, saving stamina' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? (me.broke ? 'Too early' : 'Listen for the horn') : me.free ? (me.broke ? STARTS[me.broke] : 'Tap!') : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? { excellent: 'Excellent', great: 'Great', good: 'Good', miss: 'Miss' }[me.whipped] : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.muddy ? 'Mud in the face. Find clear air.' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>

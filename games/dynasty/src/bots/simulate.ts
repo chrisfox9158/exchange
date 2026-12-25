@@ -1,6 +1,7 @@
 // Runs many races without a screen and prints what matters for balance.
 //   npm run simulate:dynasty -- 300
 import { CIRCUIT, layoutOf, type TrackId } from '../engine/circuit';
+import { DRY, type Ground } from '../engine/conditions';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, LENGTH, order, rideView, SETTLE, startRace, togo, type Horse, type RaceState, type Style } from '../engine/race';
 import { nextRandom } from '@shared/rng';
@@ -9,15 +10,15 @@ import { mood, ride, type RiderMood } from './rider';
 /** Ways a person might ride, for comparing. */
 export type Plan = 'cpu' | 'hands off' | 'good' | 'greedy' | 'wide';
 
-export function runRace(id: TrackId, field: Horse[], seed: number, plans: (Plan | undefined)[] = []): { st: RaceState; places: number[]; margins: number[]; mid: number } {
-  let st = startRace(layoutOf(id), field, seed);
+export function runRace(id: TrackId, field: Horse[], seed: number, plans: (Plan | undefined)[] = [], on: Ground = DRY): { st: RaceState; places: number[]; margins: number[]; mid: number } {
+  let st = startRace(layoutOf(id), field, seed, [], on);
   let s = seed ^ 0x5bd1;
   const random = () => {
     const r = nextRandom(s);
     s = r.seed;
     return r.value;
   };
-  const moods: RiderMood[] = field.map((h) => mood(h.style, random));
+  const moods: RiderMood[] = field.map((h) => mood(h, random));
   let mid = 0;
   for (let n = 0; n < 30 * 220 && st.finished < 8; n++) {
     st = apply(st, { type: 'tick' }).state;

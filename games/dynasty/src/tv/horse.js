@@ -101,6 +101,20 @@ function clothTexture(n, bg, fg) {
   return t;
 }
 
+/** Speckles a horse with mud in square flecks. Flecks sit in the horse's own space and only ever get added. */
+function splatter(sh, uniforms) {
+  Object.assign(sh.uniforms, uniforms);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    uniform float grime; uniform vec3 mudColor; varying vec3 vRest;
+    float speck(vec3 c){ return fract(sin(dot(floor(c), vec3(12.99, 78.23, 37.72))) * 43758.54); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    float low = 1. - smoothstep(.35, 1.25, vRest.y), fore = smoothstep(.1, 1.1, vRest.x), high = smoothstep(1.55, 1.9, vRest.y);
+    float cover = grime * clamp(.42 + low * .5 + fore * .4 - high * .22, 0., 1.);
+    float fleck = max(step(speck(vRest * 17.), cover * .75), step(speck(vRest * 34. + 9.), cover));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mudColor * (.8 + .4 * speck(vRest * 30.)), max(fleck * .92, cover * .45));`);
+}
+
 export class Horse {
   constructor({ coat = 'bay', socks = [], blaze = false, number = 1, cloth = ['#fff', '#111'], silk = ['#0f6b45', '#d9a91f', 'sash'], cap, rider = true, seed = 0 }) {
     const k = COATS[coat];
@@ -111,6 +125,8 @@ export class Horse {
     this.group = new THREE.Group();
     this.geo = new THREE.BufferGeometry();
     this.mat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x2c2824, side: THREE.DoubleSide });
+    this.mud = { grime: { value: 0 }, mudColor: { value: new THREE.Color('#4a3626') } };
+    this.mat.onBeforeCompile = (sh) => splatter(sh, this.mud);
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false;
     this.group.add(this.mesh);
     this.shadow = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: 0x120b06, transparent: true, opacity: 0.5, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -137,6 +153,13 @@ export class Horse {
 
   /** How dark the shadow falls: 1 in full sun, near 0 under heavy cloud. */
   shade(k) { this.shadow.material.opacity = 0.5 * k; }
+
+  /** How much mud is stuck to it, 0 to 1. It starts on the legs, chest and face and spreads. */
+  dirty(k, color) {
+    this.mud.grime.value = k;
+    if (color) this.mud.mudColor.value.copy(color);
+    this.clothMesh?.material.color.setRGB(1, 1, 1).lerp(this.mud.mudColor.value, k * 0.4); // the number stays readable
+  }
 
   /** The hooves set the height of every stride. Keep only its smooth part, or the ride would jolt at each footfall. */
   measure() {
@@ -273,6 +296,7 @@ export class Horse {
     if (m.first) {
       this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.p), 3));
       this.geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.c), 3));
+      this.geo.setAttribute('rest', new THREE.BufferAttribute(new Float32Array(m.p), 3)); // where each point was in the first pose, so mud stays put as the horse moves
       this.geo.setIndex(m.i); m.first = false;
     } else { this.geo.attributes.position.array.set(m.p); this.geo.attributes.position.needsUpdate = true; }
     this.geo.computeVertexNormals();

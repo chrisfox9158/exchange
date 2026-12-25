@@ -3,6 +3,7 @@
 import { HostLink } from '@shared/net';
 import { mood, ride, type RiderMood } from '../bots/rider';
 import { CIRCUIT, layoutOf, meeting, type TrackId } from '../engine/circuit';
+import { groundFor } from '../engine/conditions';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
 import type { Weather } from '../engine/weather';
@@ -171,8 +172,8 @@ export class RaceHost {
       if (n > 1) h.name = `${h.name} ${['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n]}`;
     }
     for (const s of this.seats) s.gate = field.findIndex((h) => h.owner === s.id);
-    this.now = this.prev = startRace(layoutOf(this.track), field, next, this.timing ? this.seats.filter((s) => s.token !== 'keyboard').map((s) => s.gate!) : []);
-    this.moods = field.map((h) => mood(h.style, Math.random));
+    this.now = this.prev = startRace(layoutOf(this.track), field, next, this.timing ? this.seats.filter((s) => s.token !== 'keyboard').map((s) => s.gate!) : [], groundFor(this.weather, !!meeting(this.track).turf));
+    this.moods = field.map((h) => mood(h, Math.random));
     this.owed = this.ticks = this.rest = 0;
     this.race++;
     this.phase = 'race';

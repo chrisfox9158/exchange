@@ -1,5 +1,5 @@
 // Small shared bits of both screens.
-import type { Style } from '../engine/race';
+import type { Style, Temper } from '../engine/horse';
 import { weatherName } from '../engine/weather';
 import { distanceName } from '../engine/track';
 import { CLOTHS, colors, type Colors } from '../tv/looks';
@@ -45,6 +45,14 @@ export const STYLE_TIPS: Record<Style, string> = {
   stalker: 'Sits just behind the leaders and moves on the last turn.',
   midpack: 'Settles in the middle. Finds cover, then needs a path.',
   closer: 'Drops back early and finishes hardest. Watch for traffic.',
+};
+
+export const TEMPER_TIPS: Record<Temper, string> = {
+  calm: 'Every whip does about the same.',
+  fiery: 'The first whips do the most.',
+  stubborn: 'The last whips do the most.',
+  timid: 'Give it room. Traffic costs it.',
+  bold: 'Traffic hardly bothers it.',
 };
 
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n > 10 && n < 14) ? 0 : n % 10]}`;
