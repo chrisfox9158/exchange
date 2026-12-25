@@ -3877,3 +3877,8 @@ button.danger {
 .setup-count button {
   white-space: nowrap;
 }
+
+/* In Holding: what you have, minus what you owe, in red. */
+.cash.cash-owed {
+  color: #c62828;
+}

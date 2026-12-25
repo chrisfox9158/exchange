@@ -508,6 +508,9 @@ export function apply(prev: GameState, action: Action): ApplyResult {
     }
   }
 
+  // Money that reaches a player in Holding (a dividend, a toll, earnings) goes straight to what
+  // they owe: a held player never sits on cash while in debt.
+  for (const p of Object.values(state.players)) if (p.inHolding && !p.out && p.cash > 0) settleDebts(ctx, p);
   checkEnding(ctx);
   recordStats(state, events);
   return { state, events };

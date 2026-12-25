@@ -252,3 +252,24 @@ describe('host tools and the post-game record', () => {
     expect(Object.keys(s.stats!.worth[1]!.values).sort()).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('Holding', () => {
+  it('sends money a held player receives straight to their debt', () => {
+    let s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 1, DEFAULT_CONFIG);
+    const p = s.players.b!;
+    p.cash = 0;
+    p.inHolding = true;
+    p.debts = [{ creditor: 'c', amount: 300 }];
+    // b receives 100 (say, a dividend) mid-game: it goes to c at once.
+    p.cash = 100;
+    const cBefore = s.players.c!.cash;
+    // Someone else's turn ends (not b's own turn starting, which would bring the margin call).
+    s.current = s.turnOrder.indexOf('b');
+    s.phase = { kind: 'end-turn' };
+    s = apply(s, { type: 'skipTurn' }).state;
+    expect(s.players.b!.cash).toBe(0);
+    expect(s.players.b!.debts[0]!.amount).toBe(200);
+    expect(s.players.c!.cash).toBe(cBefore + 100);
+    expect(s.players.b!.inHolding).toBe(true);
+  });
+});

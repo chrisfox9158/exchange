@@ -15,6 +15,7 @@ import { sideValue } from '../../engine/deals';
 import { Co, LotName, Rich, lotRef } from '../Rich';
 import { pendingMerger, previewMerger, type MergerPreview } from '../../engine/preview';
 import { GameSummary } from '../Summary';
+import { totalDebt } from '../../engine/debts';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
 import { useHeld } from '../useHeld';
@@ -57,7 +58,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
           <div className="me-name">
             {player.name} <span className="me-piece">the {pieceFor(state, me).name}</span>
           </div>
-          <div className="me-where">{shown.out ? 'Out of the game' : shown.inHolding ? 'In the holding square' : getSquare(BOARD, shown.position).name}</div>
+          <div className="me-where">{shown.out ? 'Out of the game' : shown.inHolding ? `In Holding: you owe ${money(totalDebt(shown))}` : getSquare(BOARD, shown.position).name}</div>
           {!shown.out && (
             <div className="me-worth">
               Worth {money(netWorth(held.state, me))}
@@ -65,7 +66,8 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
             </div>
           )}
         </div>
-        <div className="cash">{money(shown.cash)}</div>
+        {/* In Holding, your money is what you have minus what you owe: below zero, or you'd be out of Holding. */}
+        <div className={shown.inHolding ? 'cash cash-owed' : 'cash'}>{money(shown.cash - (shown.inHolding ? totalDebt(shown) : 0))}</div>
       </header>
 
       <nav className="phone-tabs-top" aria-label="Views">
@@ -363,7 +365,13 @@ function Now({ state, me, act, clock }: P & { clock: HostSnapshot['clock'] }) {
     case 'end-turn':
       return mine ? (
         <Card title={p.inHolding ? 'You sit this turn out' : 'Anything else?'}>
-          <p className="muted">{isOnExchange(BOARD, p.position) && !p.inHolding ? 'You’re on the Exchange: trade shares or propose a deal below.' : state.hqOffer ? 'You’re on your company’s HQ: buy shares at a discount below.' : 'Nothing else to do here.'}</p>
+          {p.inHolding ? (
+            <p>
+              You owe {money(totalDebt(p))}. Anything you earn goes straight to it. Each turn the bank sells your shares to cover it, biggest holding first; with none left, your lots go to a fire sale. Pay it all off and you're free. If even that can't cover it, you're out.
+            </p>
+          ) : (
+            <p className="muted">{isOnExchange(BOARD, p.position) ? 'You’re on the Exchange: trade shares or propose a deal below.' : state.hqOffer ? 'You’re on your company’s HQ: buy shares at a discount below.' : 'Nothing else to do here.'}</p>
+          )}
           <button className="primary huge" onClick={() => act({ type: 'endTurn', player: me })}>
             End turn
           </button>

@@ -223,7 +223,7 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'sent-to-holding':
       return [
         { text: `${who(e.player)} is ${money(e.owed)} short and goes to the holding square.`, big: true },
-        { text: `You're ${money(e.owed)} short, so you're in the holding square. Each round the bank sells your shares to cover it.`, privateTo: e.player, alert: 'pay' },
+        { text: `You're ${money(e.owed)} short, so you're in Holding. Anything you earn now goes straight to the debt, and each turn the bank sells your shares to cover the rest.`, privateTo: e.player, alert: 'pay' },
       ];
     case 'card':
       return [{ text: `${place(e.deck === 'daily' ? 'The Daily Report' : 'Newsflash!')}: ${place(e.title)}. ${e.text}`, big: true }];
@@ -241,7 +241,10 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'margin-call':
       return [{ text: `Margin call: the bank sold ${e.shares} of ${who(e.player)}'s ${co(e.ticker)} for ${money(e.raised)}.`, big: true }];
     case 'released':
-      return [{ text: `${who(e.player)} is paid up and out of the holding square.` }];
+      return [
+        { text: `${who(e.player)} is paid up and out of the holding square.` },
+        { text: `You're paid up and out of Holding.`, privateTo: e.player, alert: 'info' },
+      ];
     case 'fire-sale':
       return [{ text: `Fire sale! ${who(e.player)}'s ${sq(e.lotId)} goes to the highest bidder.`, big: true }];
     case 'bankrupt':
