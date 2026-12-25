@@ -248,7 +248,7 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
       return [{ text: `${who(e.player)} is out of the game.`, big: true }];
     case 'deal-proposed':
       // Offers stay between the two players until one is accepted.
-      return [{ text: `${who(e.deal.from)} sent you a deal. Open Deals to see it.`, privateTo: e.deal.to, alert: 'info' }];
+      return [{ text: e.deal.counter ? `${who(e.deal.from)} countered your offer. Open Deals to see their terms.` : `${who(e.deal.from)} sent you a deal. Open Deals to see it.`, privateTo: e.deal.to, alert: 'info' }];
     case 'deal-done':
       return [
         {

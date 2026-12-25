@@ -39,7 +39,7 @@ import {
 } from './market';
 import { acquireLot, frontierCompanyFor, hqController, joinLot } from './expansion';
 import { drawCard, freshDeck } from './cards';
-import { cancelDeal, checkSide, cleanSide, hand, isEmpty, proposeDeal, respondDeal, sideValue } from './deals';
+import { cancelDeal, checkSide, cleanSide, counterDeal, hand, isEmpty, proposeDeal, respondDeal, sideValue } from './deals';
 import { bankrupt, holdsShares, marginCall, privateLots, settleDebts } from './debts';
 import { marketDrift, setupVariety } from './variety';
 import { adjustToll, expireLaps, lapActive, noEffects } from './effects';
@@ -450,6 +450,15 @@ export function apply(prev: GameState, action: Action): ApplyResult {
       const made = state.dealsProposed?.[action.player] ?? 0;
       if (made >= maxDeals) throw new GameError(`You’ve made ${maxDeals} offers this turn`);
       proposeDeal(ctx, requirePlayer(state, action.player), requirePlayer(state, action.to), action.give, action.get);
+      state.dealsProposed = { ...state.dealsProposed, [action.player]: made + 1 };
+      break;
+    }
+
+    case 'counterDeal': {
+      const maxDeals = state.config.dealsPerTurn ?? 3;
+      const made = state.dealsProposed?.[action.player] ?? 0;
+      if (made >= maxDeals) throw new GameError(`You’ve made ${maxDeals} offers this turn`);
+      counterDeal(ctx, requirePlayer(state, action.player), action.dealId, action.give, action.get);
       state.dealsProposed = { ...state.dealsProposed, [action.player]: made + 1 };
       break;
     }

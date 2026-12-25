@@ -2847,6 +2847,53 @@ select {
   color: var(--ink-soft);
 }
 
+/* The adjustable cash goal */
+.goal {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 12px;
+  background: var(--table-2);
+  color: var(--paper);
+}
+
+.goal-step {
+  width: 3rem;
+  height: 3rem;
+  min-height: 0;
+  padding: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  border-radius: 10px;
+}
+
+.goal-value {
+  display: grid;
+  justify-items: center;
+}
+
+.goal-value b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.goal-value small {
+  color: var(--mint-text);
+}
+
+.ending-light .goal {
+  background: #e9efe6;
+  color: var(--ink);
+}
+
+.ending-light .goal-value small {
+  color: var(--ink-soft);
+}
+
 /* Lobby: picking a piece */
 .pick {
   display: grid;
@@ -3696,4 +3743,18 @@ button.danger {
   font-size: 1.8rem;
   margin: 0.4rem 0 0;
   animation: pop-in 420ms var(--ease-out) both;
+}
+
+/* Counter-offers. */
+.deal-label {
+  margin: 0 0 0.3rem;
+  font-family: var(--display);
+  font-weight: 800;
+  color: #8a6d1c;
+}
+
+.deal-countering {
+  padding: 0.7rem;
+  border-radius: 12px;
+  background: #f3efe1;
 }

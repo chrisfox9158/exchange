@@ -114,6 +114,8 @@ export interface Deal {
   give: DealSide;
   /** What the proposer gets back. */
   get: DealSide;
+  /** Sent back as a counter to an offer from the other player. */
+  counter?: boolean;
 }
 
 /** A Newsflash! effect that lasts one full lap of the table from the moment it was drawn. */
@@ -262,6 +264,8 @@ export type Action =
   | { type: 'proposeDeal'; player: string; to: string; give: DealSide; get: DealSide }
   | { type: 'respondDeal'; player: string; dealId: string; accept: boolean }
   | { type: 'cancelDeal'; player: string; dealId: string }
+  /** Turn down an offer and send back your own terms in the same move. */
+  | { type: 'counterDeal'; player: string; dealId: string; give: DealSide; get: DealSide }
   | { type: 'endTurn'; player: string }
   | { type: 'openShort'; player: string; ticker: Ticker; count: number }
   | { type: 'closeShort'; player: string; ticker: Ticker }

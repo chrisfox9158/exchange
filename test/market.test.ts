@@ -197,6 +197,25 @@ describe('the board of shareholders', () => {
     expect(s.companies.BKFL.ceo).toBe('a');
   });
 
+  it('counters an offer in one move: the old one goes, the new one goes back, from anywhere', () => {
+    let s = tradingBlackflame();
+    s.players.b!.position = 'ZONE:Ticker Tape';
+    s = run(s, { type: 'proposeDeal', player: 'b', to: 'a', give: { cash: 10, shares: {}, lots: [] }, get: { cash: 0, shares: { BKFL: 2 }, lots: [] } });
+    const offer = s.deals[0]!;
+    s = run(s, { type: 'counterDeal', player: 'a', dealId: offer.id, give: { cash: 0, shares: { BKFL: 2 }, lots: [] }, get: { cash: 30, shares: {}, lots: [] } });
+    expect(s.deals).toHaveLength(1);
+    expect(s.deals[0]).toMatchObject({ from: 'a', to: 'b', counter: true, get: { cash: 30 } });
+  });
+
+  it('leaves the offer standing if the counter asks for the impossible', () => {
+    let s = tradingBlackflame();
+    s.players.b!.position = 'ZONE:Ticker Tape';
+    s = run(s, { type: 'proposeDeal', player: 'b', to: 'a', give: { cash: 10, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: [] } });
+    const id = s.deals[0]!.id;
+    expect(() => apply(s, { type: 'counterDeal', player: 'a', dealId: id, give: { cash: 99999999, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: [] } })).toThrow();
+    expect(s.deals.map((d) => d.id)).toEqual([id]);
+  });
+
   it('caps deal offers at three per player per turn', () => {
     let s = tradingBlackflame();
     s.players.b!.position = 'ZONE:Ticker Tape';

@@ -459,6 +459,48 @@ function Rights({ state, me, act }: P) {
   );
 }
 
+/** An offer to you: take it, turn it down, or send back your own terms. */
+function IncomingDeal({ state, me, act, deal: d }: P & { deal: Deal }) {
+  const name = (id: string) => state.players[id]!.name;
+  const [counter, setCounter] = useState<{ give: DealSide; get: DealSide } | null>(null);
+  const maxDeals = state.config.dealsPerTurn ?? 3;
+  const left = maxDeals - (state.dealsProposed?.[me] ?? 0);
+  if (counter) {
+    // Your counter: you give what they asked for, you get what they offered, both editable.
+    return (
+      <div className="deal deal-countering">
+        <p className="deal-label">Your counter to {name(d.from)}</p>
+        <SideEditor state={state} owner={me} side={counter.give} onChange={(give) => setCounter({ ...counter, give })} title={`You give: ${money(sideValue(state, counter.give))} worth`} />
+        <SideEditor state={state} owner={d.from} side={counter.get} onChange={(get) => setCounter({ ...counter, get })} title={`You get: ${money(sideValue(state, counter.get))} worth`} />
+        <div className="row">
+          <button className="primary" onClick={() => act({ type: 'counterDeal', player: me, dealId: d.id, give: counter.give, get: counter.get })}>
+            Send counter
+          </button>
+          <button onClick={() => setCounter(null)}>Back</button>
+        </div>
+        <p className="muted">Sending it turns down their offer. {left} of {maxDeals} offers left this turn.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="deal">
+      {d.counter && <p className="deal-label">Counter-offer</p>}
+      <p>
+        {name(d.from)} gives you <b><Rich text={sideText(state, d.give)} on="light" /></b> for <b><Rich text={sideText(state, d.get)} on="light" /></b>. That's {money(sideValue(state, d.give))} for {money(sideValue(state, d.get))} at today's prices.
+      </p>
+      <div className="row">
+        <button className="primary" onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: true })}>
+          Accept
+        </button>
+        <button disabled={left <= 0} onClick={() => setCounter({ give: structuredClone(d.get), get: structuredClone(d.give) })}>
+          Counter
+        </button>
+        <button onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: false })}>Decline</button>
+      </div>
+    </div>
+  );
+}
+
 function DealsInbox({ state, me, act }: P) {
   const incoming = state.deals.filter((d) => d.to === me);
   const outgoing = state.deals.filter((d) => d.from === me);
@@ -467,17 +509,7 @@ function DealsInbox({ state, me, act }: P) {
   return (
     <Card title="Deals">
       {incoming.map((d: Deal) => (
-        <div key={d.id} className="deal">
-          <p>
-            {name(d.from)} gives you <b><Rich text={sideText(state, d.give)} on="light" /></b> for <b><Rich text={sideText(state, d.get)} on="light" /></b>. That's {money(sideValue(state, d.give))} for {money(sideValue(state, d.get))} at today's prices.
-          </p>
-          <div className="row">
-            <button className="primary" onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: true })}>
-              Accept
-            </button>
-            <button onClick={() => act({ type: 'respondDeal', player: me, dealId: d.id, accept: false })}>Decline</button>
-          </div>
-        </div>
+        <IncomingDeal key={d.id} state={state} me={me} act={act} deal={d} />
       ))}
       {outgoing.map((d) => (
         <div key={d.id} className="deal">

@@ -51,18 +51,19 @@ export function checkSide(state: GameState, player: PlayerState, side: DealSide)
   }
 }
 
-export function proposeDeal(ctx: Ctx, from: PlayerState, to: PlayerState, give: DealSide, get: DealSide) {
+export function proposeDeal(ctx: Ctx, from: PlayerState, to: PlayerState, give: DealSide, get: DealSide, counter = false) {
   const { state } = ctx;
   if (from.id === to.id) throw new GameError('Pick another player');
   if (from.out || to.out) throw new GameError('That player is out');
-  if (!isOnExchange(BOARD, from.position) && !lapActive(state, 'open-floor')) {
+  // A counter answers an offer, so it can go back from anywhere.
+  if (!counter && !isOnExchange(BOARD, from.position) && !lapActive(state, 'open-floor')) {
     throw new GameError('Deals are proposed from the Exchange');
   }
   const g = cleanSide(give);
   const r = cleanSide(get);
   if (isEmpty(g) && isEmpty(r)) throw new GameError('A deal needs something in it');
   checkSide(state, from, g);
-  const deal = { id: `deal-${state.nextId++}`, from: from.id, to: to.id, give: g, get: r };
+  const deal = { id: `deal-${state.nextId++}`, from: from.id, to: to.id, give: g, get: r, ...(counter ? { counter: true } : {}) };
   state.deals.push(deal);
   ctx.events.push({ kind: 'deal-proposed', deal });
 }
@@ -98,6 +99,19 @@ export function respondDeal(ctx: Ctx, player: PlayerState, dealId: string, accep
   events.push({ kind: 'deal-done', deal });
   // A bailout can pay a held player's debts on the spot.
   for (const p of [from, player]) if (p.inHolding) settleDebts(ctx, p);
+}
+
+/** Turns down an offer and sends back new terms to whoever made it, in one move. */
+export function counterDeal(ctx: Ctx, player: PlayerState, dealId: string, give: DealSide, get: DealSide) {
+  const { state } = ctx;
+  const deal = state.deals.find((d) => d.id === dealId);
+  if (!deal || deal.to !== player.id) throw new GameError('That deal isn’t yours to answer');
+  const from = state.players[deal.from]!;
+  // Check the new terms before the old offer goes, so a bad counter leaves it standing.
+  proposeDeal({ state: structuredClone(state), events: [] }, player, structuredClone(from), give, get, true);
+  state.deals = state.deals.filter((d) => d.id !== dealId);
+  ctx.events.push({ kind: 'deal-declined', dealId });
+  proposeDeal(ctx, player, from, give, get, true);
 }
 
 export function cancelDeal(ctx: Ctx, player: PlayerState, dealId: string) {
