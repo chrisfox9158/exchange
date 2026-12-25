@@ -18,7 +18,7 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** A horse's middle sits this far behind its nose. */
 const NOSE = 1.42;
-const CLODS = 900;
+const CLODS = 4200;
 const HOOF: Record<Leg, [number, number]> = { hr: [-1.1, 0.15], hl: [-1.1, -0.15], fr: [0.2, 0.13], fl: [0.2, -0.13] };
 
 /** Seconds after a whip is used that the jockey's arm comes down (see `crack` in horse.js). */
@@ -40,6 +40,7 @@ export class RaceScene {
   private rain: Rain | null = null;
   private horses: { h: Horse; phase: number; gallop: number; drive: number; hold: number; beats: Record<Leg, number>; whips: number }[] = [];
   private clods: { p: Float32Array; v: Float32Array; next: number; points: THREE.Points };
+  private mud: THREE.Color;
   private t = 0;
   private held = { mid: 0, span: 16, ready: false };
   private shotAge = 0;
@@ -55,12 +56,16 @@ export class RaceScene {
     if (weather === 'light' || weather === 'heavy') this.rain = new Rain(this.scene, weather === 'heavy');
     const p = new Float32Array(CLODS * 3).fill(-9);
     const c = new Float32Array(CLODS * 3);
-    const base = new THREE.Color(this.course.theme.dirt[0]);
-    for (let i = 0; i < CLODS; i++) for (let k = 0; k < 3; k++) c[i * 3 + k] = [base.r, base.g, base.b][k]! * (0.55 + rnd(i) * 0.6);
+    const base = this.mud = new THREE.Color(meeting.turf ? '#4b3b29' : this.course.theme.dirt[0]);
+    const grass = new THREE.Color(this.course.theme.dirt[0]);
+    for (let i = 0; i < CLODS; i++) {
+      const of = meeting.turf && i % 3 ? grass : base; // turf throws up divots: grass, and the soil under it
+      c.set([of.r, of.g, of.b].map((x) => x * (0.55 + rnd(i) * 0.6)), i * 3);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    const points = new THREE.Points(g, new THREE.PointsMaterial({ size: weather === 'heavy' ? 0.17 : 0.12, vertexColors: true, sizeAttenuation: true }));
+    const points = new THREE.Points(g, new THREE.PointsMaterial({ size: weather === 'heavy' ? 0.17 : weather === 'light' ? 0.14 : 0.12, vertexColors: true, sizeAttenuation: true }));
     points.frustumCulled = false;
     this.scene.add(points);
     this.clods = { p, v: new Float32Array(CLODS * 3), next: 0, points };
@@ -95,6 +100,7 @@ export class RaceScene {
       const r = now.runners[i]!, a = at[i]!;
       const g = ground(layout, a.s - NOSE - layout.distance, a.lane);
       e.gallop += (reach(a.v) - e.gallop) * Math.min(1, dt * 6);
+      e.h.dirty(r.grime, this.mud);
       const before = e.phase;
       e.phase += dt * cadence(a.v);
       const togo = layout.distance - a.s;
@@ -247,13 +253,13 @@ export class RaceScene {
   // --- Dirt -------------------------------------------------------------------------
 
   private kick(x: number, z: number, heading: number, [dx, dz]: [number, number], v: number, seed: number) {
-    const c = Math.cos(heading), s = Math.sin(heading), n = (this.meeting.turf ? 4 : 11) + this.course.theme.wet * 3;
+    const c = Math.cos(heading), s = Math.sin(heading), n = this.meeting.turf ? 4 + this.course.theme.wet * 4 : 11 + this.course.theme.wet * 16;
     for (let k = 0; k < n; k++) {
       const i = this.clods.next, q = this.t * 97 + seed * 31 + k * 7.3;
       this.clods.next = (i + 1) % CLODS;
-      const along = (v / 17) * (2 + rnd(q + 1) * 5), side = (rnd(q + 2) - 0.5) * 2;
+      const along = (v / 17) * (2 + rnd(q + 1) * 5), side = (rnd(q + 2) - 0.5) * (2 + this.course.theme.wet * 1.3);
       this.clods.p.set([x + dx * c + dz * s, 0.05, z - dx * s + dz * c], i * 3);
-      this.clods.v.set([along * c + side * s, 1.4 + rnd(q) * 4.4, -along * s + side * c], i * 3);
+      this.clods.v.set([along * c + side * s, 1.4 + rnd(q) * (4.4 + this.course.theme.wet * 0.7), -along * s + side * c], i * 3);
     }
   }
   private fly(dt: number) {

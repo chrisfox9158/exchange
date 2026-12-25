@@ -51,7 +51,7 @@ describe('a race', () => {
 describe('riding', () => {
   const start = () => startRace(layoutOf('sierra'), field(4), 4);
 
-  it('gives six whips and no more, each weaker than the last', () => {
+  it('gives six whips and no more, each weaker than the last for a horse that answers that way', () => {
     let st = run(start(), 20);
     const stings: number[] = [];
     for (let i = 0; i < 9; i++) {

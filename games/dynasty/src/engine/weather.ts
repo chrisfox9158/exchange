@@ -1,4 +1,4 @@
-// The day's weather. In the race test it changes how the race looks and sounds, not who wins.
+// The day's weather. Rain makes mud, and conditions.ts says what mud does to a horse.
 export type Weather = 'clear' | 'overcast' | 'fog' | 'light' | 'heavy';
 
 export const WEATHER: { id: Weather; name: string }[] = [

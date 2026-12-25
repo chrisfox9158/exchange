@@ -1,0 +1,174 @@
+// A horse's whole life: what it inherits, how it grows and fades, how tired it is, and what it
+// learns. `raceDay` turns all of that into the Horse that race.ts runs. Pure rules, no clock.
+import { nextRandom } from '@shared/rng';
+import { ABILITIES, type Abilities, type Ability, type Horse, type Quirk, type Style, type Temper } from './horse';
+
+/** One value from each parent. */
+export type Pair<T> = [T, T];
+export type Sex = 'colt' | 'filly' | 'gelding';
+export type Bloom = 'early' | 'normal' | 'late';
+export type CoatColor = 'bay' | 'darkbay' | 'black' | 'chestnut' | 'liver' | 'grey';
+
+export interface Genes {
+  /** The ceiling for each ability is the average of its pair. */
+  abilities: Record<Ability, Pair<number>>;
+  /** When the horse comes to hand, in years: below zero is early, above is late. */
+  bloom: Pair<number>;
+  /** 0 to 100, average 50. Tough horses tire less, heal faster, last longer and hide a little Heart. */
+  tough: Pair<number>;
+  wet: Pair<number>;
+  temper: Pair<Temper>;
+  style: Pair<Style>;
+  quirks: Pair<Quirk | null>;
+  /** Real coat rules: red hides under black, bay needs its own gene, grey shows whenever it is there. */
+  coat: { black: Pair<boolean>; bay: Pair<boolean>; grey: Pair<boolean>; dark: Pair<boolean> };
+}
+
+export interface Life {
+  name: string;
+  sex: Sex;
+  genes: Genes;
+  /** In years. Every racehorse turns a year older on the same day, as real ones do on January 1. */
+  age: number;
+  /** How much of its present promise training has brought out, 0 to 1. */
+  trained: Record<Ability, number>;
+  seasoning: number;
+  /** 0 to 100: fitness and tiredness in one number. */
+  condition: number;
+}
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const mean = (p: Pair<number>) => (p[0] + p[1]) / 2;
+
+// --- What it was born with ---
+
+export const toughness = (g: Genes) => clamp(mean(g.tough), 0, 100);
+export const bloomOf = (g: Genes): Bloom => (mean(g.bloom) < -0.35 ? 'early' : mean(g.bloom) > 0.35 ? 'late' : 'normal');
+/** At most two, one from each parent. */
+export const quirksOf = (g: Genes): Quirk[] => [...new Set(g.quirks.filter((q): q is Quirk => q !== null))];
+export function coatOf({ coat }: Genes): CoatColor {
+  const has = (p: Pair<boolean>) => p[0] || p[1];
+  if (has(coat.grey)) return 'grey';
+  const dark = coat.dark[0] && coat.dark[1];
+  if (!has(coat.black)) return dark ? 'liver' : 'chestnut';
+  return !has(coat.bay) ? 'black' : dark ? 'darkbay' : 'bay';
+}
+/** The most this horse could ever be. Hidden: a trainer only hints at it. */
+export function ceiling(g: Genes): Abilities {
+  const top = (k: Ability) => clamp(mean(g.abilities[k]) + (k === 'heart' ? (toughness(g) - 50) * 0.08 : 0), 30, 99);
+  return { speed: top('speed'), accel: top('accel'), stamina: top('stamina'), strength: top('strength'), heart: top('heart') };
+}
+
+/** A foal takes one value from each parent for everything, picked by chance, with a small change of its own. */
+export function breed(sire: Genes, dam: Genes, seed: number): { genes: Genes; sex: Sex; seed: number } {
+  let s = seed;
+  const rnd = () => {
+    const r = nextRandom(s);
+    s = r.seed;
+    return r.value;
+  };
+  const from = <T>(p: Pair<T>): T => p[rnd() < 0.5 ? 0 : 1];
+  const both = <T>(a: Pair<T>, b: Pair<T>): Pair<T> => (rnd() < 0.5 ? [from(a), from(b)] : [from(b), from(a)]);
+  const near = (a: Pair<number>, b: Pair<number>, by: number): Pair<number> => both(a, b).map((x) => x + (rnd() + rnd() - 1) * by) as Pair<number>;
+  const abilities = Object.fromEntries(ABILITIES.map((k) => [k, near(sire.abilities[k], dam.abilities[k], 3)])) as Genes['abilities'];
+  const c = (k: keyof Genes['coat']) => both(sire.coat[k], dam.coat[k]);
+  const genes: Genes = {
+    abilities,
+    bloom: near(sire.bloom, dam.bloom, 0.2),
+    tough: near(sire.tough, dam.tough, 6),
+    wet: near(sire.wet, dam.wet, 0.15).map((x) => clamp(x, -1, 1)) as Pair<number>,
+    temper: both(sire.temper, dam.temper),
+    style: both(sire.style, dam.style),
+    quirks: both(sire.quirks, dam.quirks),
+    coat: { black: c('black'), bay: c('bay'), grey: c('grey'), dark: c('dark') },
+  };
+  return { genes, sex: rnd() < 0.5 ? 'colt' : 'filly', seed: s };
+}
+
+// --- Growing up and growing old ---
+
+/** Points below the ceiling at each age, from real speed figures: 10 to 15 lengths gained from 2 to
+ *  about 4 1/2, then 6 to 9 1/2 lost over the next five years. */
+const YOUNG: [number, number][] = [[1, 24], [2, 15], [3, 4], [4, 0]];
+/** Speed and Acceleration go first and Heart last. */
+const FADES: Record<Ability, number> = { speed: 1.4, accel: 1.4, stamina: 0.9, strength: 0.9, heart: 0.4 };
+
+/** How far below its ceiling an ability sits because of age. */
+export function ageGap(g: Genes, sex: Sex, age: number, k: Ability): number {
+  const bloom = clamp(mean(g.bloom), -1, 1);
+  const young = age - bloom * 0.6;
+  let gap = 0;
+  if (young < 4) {
+    const i = clamp(Math.floor(young) - 1, 0, 2);
+    const [a, ga] = YOUNG[i]!, [b, gb] = YOUNG[i + 1]!;
+    gap = Math.max(0, ga + ((young - a) / (b - a)) * (gb - ga));
+  }
+  // Fading starts after 5: sooner for early bloomers and fragile horses, later for tough ones and geldings.
+  const past = age - 5 - bloom * 0.8 - (toughness(g) - 50) * 0.015 - (sex === 'gelding' ? 0.75 : 0);
+  if (past > 0) gap += (1.5 * past + 0.25 * past * past) * FADES[k];
+  return gap;
+}
+
+/** Abilities before the ground and the day's condition. An untrained horse shows up to eight points less. */
+export function abilitiesNow(l: Life): Abilities {
+  const top = ceiling(l.genes);
+  const now = (k: Ability) => clamp(top[k] - ageGap(l.genes, l.sex, l.age, k) - (1 - l.trained[k]) * 8, 5, 99);
+  return { speed: now('speed'), accel: now('accel'), stamina: now('stamina'), strength: now('strength'), heart: now('heart') };
+}
+
+// --- Condition ---
+
+export type Shape = 'Peak' | 'Fresh' | 'Fair' | 'Tired' | 'Exhausted';
+/** What an owner sees. A good vet clinic shows the number itself. */
+export const shapeOf = (condition: number): Shape => (condition >= 85 ? 'Peak' : condition >= 65 ? 'Fresh' : condition >= 45 ? 'Fair' : condition >= 25 ? 'Tired' : 'Exhausted');
+/** Points lost from every ability. Nothing above 65, then one for every ten short. */
+export const tired = (condition: number) => Math.max(0, 65 - condition) / 10;
+
+export type Week = 'rest' | 'light' | 'hard';
+const COSTS = { main: 35, minor: 25 };
+const GAINS: Record<Week, number> = { rest: 25, light: 10, hard: -10 };
+/** 0.75 for the toughest horse to 1.25 for the most fragile. */
+const frail = (g: Genes) => 1.25 - toughness(g) / 200;
+
+export function afterRace(l: Life, race: 'main' | 'minor'): Life {
+  return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes), 0, 100), seasoning: learn(l, 0.06) };
+}
+/** A week's work. Training closes the gap to what the horse could be at its age, less each time. */
+export function afterWeek(l: Life, week: Week, on: Ability[] = []): Life {
+  const gain = GAINS[week];
+  const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)), 0, 100);
+  if (week === 'rest') return { ...l, condition };
+  const trained = { ...l.trained };
+  for (const k of on) trained[k] += (1 - trained[k]) * (week === 'hard' ? 0.3 : 0.15);
+  return { ...l, condition, trained, seasoning: learn(l, week === 'hard' ? 0.025 : 0.015) };
+}
+/** Experience comes quickly at first. A gelding is easier to teach. */
+const learn = (l: Life, by: number) => l.seasoning + (1 - l.seasoning) * by * (l.sex === 'gelding' ? 1.4 : 1);
+
+export function birthday(l: Life): Life {
+  return { ...l, age: l.age + 1, condition: 100 };
+}
+
+/** Gelding cannot be undone: no foals, but he learns faster, fades later and his temper cools. */
+export function geld(l: Life): Life {
+  return l.sex === 'colt' ? { ...l, sex: 'gelding' } : l;
+}
+export const canBreed = (l: Life) => l.sex !== 'gelding';
+
+/** The horse that goes to the gate. */
+export function raceDay(l: Life, owner: string | null, jockey: number): Horse {
+  const a = abilitiesNow(l), less = tired(l.condition);
+  for (const k of ABILITIES) a[k] = Math.max(5, a[k] - less);
+  return {
+    name: l.name,
+    owner,
+    ...a,
+    style: l.genes.style[0],
+    temper: l.genes.temper[0],
+    wet: clamp(mean(l.genes.wet), -1, 1),
+    quirks: quirksOf(l.genes),
+    // A calmer horse behaves like a more experienced one.
+    seasoning: clamp(l.seasoning + (l.sex === 'gelding' ? 0.15 : 0), 0, 1),
+    jockey,
+  };
+}
