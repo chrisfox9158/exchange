@@ -17,7 +17,7 @@ export function Portrait({ hide, shot = 'head', foal, rider, style }: { hide: Hi
   const layers = [`${shot}-${hide.coat}`, ...(blaze && (shot === 'head' || shot === 'body') ? [`${shot}-blaze`] : []), ...(shot === 'body' ? socks.map((l) => `body-${l}`) : []), ...(rider ? [`${shot === 'lap' ? 'lapper' : 'rider'}-${rider}`] : [])];
   return <span className={`portrait ${shot}${foal ? ' foal' : ''}`} style={style} aria-hidden="true">{layers.map((l) => <img key={l} src={at(l)} alt="" />)}</span>;
 }
-export type Place = 'red' | 'white' | 'track' | 'gate';
+export type Place = 'red' | 'white' | 'track' | 'gate' | 'ring';
 export const backdrop = (p: Place) => at(`bg-${p}`);
 /** The parts of a picture that wear the stable's racing colours, to lay over it. */
 export const livery = (p: 'map' | 'gate', color: string) => at(`livery-${p}-${color}`);

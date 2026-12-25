@@ -2,11 +2,9 @@
 import { cardsOf, type Slot } from '../engine/calendar';
 import { meeting } from '../engine/circuit';
 import { groundFor, type Ground } from '../engine/conditions';
-import { ailing } from '../engine/health';
 import type { Horse } from '../engine/horse';
-import { raceDay } from '../engine/life';
 import { selling } from '../engine/market';
-import { apply, DAY_RIDER, type Season } from '../engine/season';
+import { apply, runners, type Season } from '../engine/season';
 import { layoutFor, type Layout } from '../engine/track';
 import { runRace } from './run';
 import { bidFor, manage } from './stable';
@@ -14,7 +12,7 @@ import { bidFor, manage } from './stable';
 export function gather(st: Season, slot: Slot): { field: Horse[]; layout: Layout; ground: Ground } {
   const card = cardsOf(st.now.week)[slot];
   return {
-    field: st.field[slot].map((id) => raceDay(st.horses[id]!.life, st.horses[id]!.owner, DAY_RIDER, ailing(st.horses[id]!))),
+    field: runners(st, slot),
     layout: layoutFor(meeting(card.track).shape, card.distance),
     ground: groundFor(st.weather, card.turf),
   };

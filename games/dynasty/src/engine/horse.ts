@@ -7,6 +7,9 @@ export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
 export type Temper = 'calm' | 'fiery' | 'stubborn' | 'timid' | 'bold';
 export type Quirk = 'quick' | 'slow' | 'railshy' | 'corners' | 'company' | 'idles' | 'kickback' | 'settles';
 
+/** A jockey's specialty, which goes to the gate with the horse. */
+export type Gift = 'gate' | 'finish' | 'mud' | 'gaps' | 'hands';
+
 export const ABILITIES = ['speed', 'accel', 'stamina', 'agility', 'grit'] as const;
 export type Ability = (typeof ABILITIES)[number];
 /** Agility is turns, changing lanes and slipping through gaps. Grit is mud, nerve in a crowd and the late rally.
@@ -25,6 +28,7 @@ export interface Horse extends Abilities {
   /** What it has learned from racing and training, 0 to 1. It steadies a horse and takes the edge off mud and traffic. */
   seasoning: number;
   jockey: number;
+  gift?: Gift;
 }
 
 /** Everything but the abilities, for a horse with nothing unusual about it. */
@@ -52,8 +56,10 @@ const ANSWERS: Record<Temper, number[]> = {
   timid: EVEN,
   bold: EVEN,
 };
+/** How far soft hands bring a horse toward calm, on top of what it has learned. */
+export const SOFT = 0.4;
 /** A seasoned horse has learned to answer more evenly, up to halfway. */
-export function answer(h: Pick<Horse, 'temper' | 'seasoning'>, used: number): number {
+export function answer(h: Pick<Horse, 'temper' | 'seasoning' | 'gift'>, used: number): number {
   const own = ANSWERS[h.temper][used] ?? 0;
-  return own + ((ANSWERS.calm[used] ?? 0) - own) * 0.5 * h.seasoning;
+  return own + ((ANSWERS.calm[used] ?? 0) - own) * Math.min(1, 0.5 * h.seasoning + (h.gift === 'hands' ? SOFT : 0));
 }

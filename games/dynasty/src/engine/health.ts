@@ -4,6 +4,7 @@ import { healOf, SEASON_HEALS_AT } from './buildings';
 import type { Slot } from './calendar';
 import { pick, roll } from './dice';
 import { toughness, type Life, type Week } from './life';
+import { legCare } from './people';
 import type { GameHorse, Season, Stable } from './state';
 
 /** 0 is sound, 1 is sore, 2 is very sore. */
@@ -45,7 +46,7 @@ export const danger = (h: GameHorse) => Math.min(0.6, HURT[h.sore]! * frail(h.li
 export function settleLegs(st: Season, h: GameHorse, week: Week, s: Stable | null) {
   if (week === 'rest') h.sore = Math.max(0, h.sore - 1) as Sore;
   else if (week === 'light') { if (h.sore && roll(st) < 0.2 * healOf(s?.levels)) h.sore--; }
-  else if (roll(st) < 0.12 * frail(h.life) * weary(h.life.condition)) h.sore = Math.min(2, h.sore + 1) as Sore;
+  else if (roll(st) < 0.12 * frail(h.life) * weary(h.life.condition) * legCare(st, h.owner)) h.sore = Math.min(2, h.sore + 1) as Sore;
   if (h.sore < 2) h.pushed = 0;
 }
 
@@ -54,7 +55,7 @@ const NAMES: Record<Injury['kind'], string[]> = { week: ['a bruised foot', 'a pu
 export function afterRun(st: Season, h: GameHorse, slot: Slot, s: Stable | null): Injury | null {
   const was = h.sore, tough = frail(h.life) * weary(h.life.condition);
   if (was === 2) h.pushed++;
-  const hurt = roll(st) < danger(h), worse = roll(st) < (slot === 'main' ? 0.45 : 0.32) * tough;
+  const hurt = roll(st) < danger(h), worse = roll(st) < (slot === 'main' ? 0.45 : 0.32) * tough * legCare(st, h.owner);
   if (hurt) {
     const x = roll(st);
     const kind = was === 2 && h.pushed > 1 && x < 0.12 ? 'career' : x < [0.06, 0.12, 0.3][was]! ? 'season' : 'week';

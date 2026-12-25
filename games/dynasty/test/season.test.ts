@@ -28,7 +28,7 @@ describe('the calendar', () => {
     let m: Moment = OPENING;
     while (m.year === 1) { seen.push(m.step); m = after(m); }
     expect(seen).toEqual(['auction', ...Array.from({ length: WEEKS }, () => ['ranch', 'prep', 'gate', 'race', 'results']).flat(), 'ceremony']);
-    expect(m).toEqual({ year: 2, week: 0, step: 'auction' });
+    expect(m).toEqual({ year: 2, week: 0, step: 'signing' });
   });
   it('sends the main races to the same tracks and distances as the race screen', () => {
     for (const c of CARDS) expect(layoutOf(c.main.track).distance).toBeCloseTo(c.main.distance, 0);
@@ -155,10 +155,10 @@ describe('what a phone sees', () => {
     const st = to(fresh(), 'prep', 1);
     const view = seasonView(st, 's0', { left: null, racing: false });
     for (const s of view.table) {
-      expect(Object.keys(s).sort()).toEqual(['color', 'horses', 'id', 'legend', 'name', 'owner', 'ready']);
+      expect(Object.keys(s).sort()).toEqual(['color', 'horses', 'id', 'legend', 'name', 'owner', 'ready', 'staff']);
       for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'hurt', 'id', 'name', 'out', 'owner', 'record', 'sire', 'style', 'tier', 'tiers', 'worth']);
     }
-    expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained|condition"|promise|seasoning/);
+    expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained|condition"|promise"|seasoning/);
     expect(view.me.claim).toBeNull();
     expect(JSON.stringify(seasonView({ ...st, claims: { s1: 'h1' } }, 's0', { left: null, racing: false }))).toBe(JSON.stringify(view)); // claims stay secret
   });
@@ -171,7 +171,7 @@ it('plays ten years with full fields, then plays on', () => {
     st = playStep(st);
   }
   expect(st.now).toEqual({ year: 10, week: 6, step: 'ceremony' });
-  expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'auction' });
+  expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'signing' });
 }, 60_000);
 
 it('survives anything a table of players might press, for three years', () => {

@@ -1,6 +1,6 @@
 // How the ground and the pack limit a horse. Nothing here is a bonus. Each condition takes something
 // from the abilities; Grit, a feel for the wet and experience decide how much.
-import type { Abilities, Ability, Horse, Temper } from './horse';
+import { SOFT, type Abilities, type Ability, type Horse, type Temper } from './horse';
 import type { Weather } from './weather';
 
 export type Mud = 'dry' | 'light' | 'heavy';
@@ -27,8 +27,9 @@ export const FOOTING: Record<Mud, number> = { dry: 1, light: 0.999, heavy: 0.99 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** How heavily mud and traffic sit on a horse: 1 for an average one, down to 0.5 for a gritty one and up to 1.5 for a soft one. */
 const burden = (h: Horse) => clamp(1 - (h.grit - 75) / 40, 0.5, 1.5);
-/** 0 for a mud lover, 0.5 for an ordinary horse, 1 for one that hates it. Experience eases half of the hate. */
-const dislike = (h: Horse) => 0.5 - 0.5 * (h.wet < 0 ? h.wet * (1 - 0.5 * h.seasoning) : h.wet);
+/** 0 for a mud lover, 0.5 for an ordinary horse, 1 for one that hates it. Experience eases half of the hate, and a mud rider
+ *  spares any horse a quarter of it. */
+const dislike = (h: Horse) => (0.5 - 0.5 * (h.wet < 0 ? h.wet * (1 - 0.5 * h.seasoning) : h.wet)) * (h.gift === 'mud' ? 0.75 : 1);
 
 /** How much of the ground's worst a horse feels, 0 to 1.5. */
 export const limit = (h: Horse, g: Ground) => (g.mud === 'dry' ? 0 : dislike(h) * burden(h) * (g.turf ? TURF : 1));
@@ -52,5 +53,7 @@ export function sprayHurts(h: Horse, g: Ground): number {
   if (g.mud === 'dry') return hates && !g.turf ? 0.4 : 0;
   return flying * dislike(h) * 2 * burden(h) * (hates ? 1.4 : 1);
 }
+/** Soft hands take the edge off a nervous horse, and never spoil a bold one. */
+const nerves = (h: Horse) => { const n = NERVES[h.temper]; return h.gift === 'hands' && n > 0.6 ? n - (n - 0.6) * SOFT : n; };
 /** How much a tight pack troubles this horse. */
-export const crowdHurts = (h: Horse) => burden(h) * NERVES[h.temper] * (1.2 - 0.5 * h.seasoning);
+export const crowdHurts = (h: Horse) => burden(h) * nerves(h) * (1.2 - 0.5 * h.seasoning);

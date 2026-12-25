@@ -12,19 +12,21 @@ import { ABILITY } from './HorsePage';
 import { Cloth, money, short, Silks } from './pieces';
 import { Clock } from './Lists';
 import { seen } from './seasonView';
+import { Face } from './Staff';
+import { gradeOf, signings, talentOf } from './staffView';
+import { riderOf } from '../engine/people';
 
-const NEXT: Record<Step, string> = { auction: 'Move on', ranch: 'End the week', prep: 'Close entries', gate: 'Start the races', race: '', results: 'Next week', ceremony: 'Next year' };
-const DOING: Record<Step, string> = { auction: 'Looking', ranch: 'Working', prep: 'Entering', gate: 'Looking', race: '', results: 'Reading', ceremony: 'Reading' };
+const NEXT: Record<Step, string> = { signing: 'Close the offers', signed: 'To the auction', auction: 'Move on', ranch: 'End the week', prep: 'Close entries', gate: 'Start the races', race: '', results: 'Next week', ceremony: 'Next year' };
+const DOING: Record<Step, string> = { signing: 'Making offers', signed: 'Watching', auction: 'Looking', ranch: 'Working', prep: 'Entering', gate: 'Looking', race: '', results: 'Reading', ceremony: 'Reading' };
 
 export function SeasonBoard({ host }: { host: RaceHost }) {
   const st = host.season!, { year, week, step } = st.now;
-  const live = selling(st) || !!host.sold;
-  const sub = st.over ? 'Final standings' : step === 'auction' ? 'Opening auction' : step === 'ceremony' ? 'Year end' : STEP_NAMES[step];
+  const sub = st.over ? 'Final standings' : step === 'ceremony' ? 'Year end' : STEP_NAMES[step];
   if (step === 'ranch' && !st.over) return <RanchBoard host={host} />;
+  if (['signing', 'signed', 'auction'].includes(step) && !st.over) return <Winter host={host} />;
   return (
     <div className="board">
-      {live ? <Ring host={host} /> : (
-        <>
+      <>
           <header className="panel title yr">
             <b>{yearName(year)}{week > 0 && step !== 'ceremony' ? `, week ${week}` : ''}</b>
             <span>{sub}{host.left !== null && (host.held ? <time>Paused</time> : <Clock left={host.left} />)}</span>
@@ -36,8 +38,7 @@ export function SeasonBoard({ host }: { host: RaceHost }) {
           <Legend host={host} />
           {step === 'gate' ? <><Field host={host} slot="main" /><Field host={host} slot="minor" /></> : step === 'results' ? <><Finish host={host} slot="main" /><Finish host={host} slot="minor" /></> : <Bulletin host={host} />}
           <Office host={host} />
-        </>
-      )}
+      </>
     </div>
   );
 }
@@ -89,15 +90,6 @@ function Legend({ host }: { host: RaceHost }) {
 /** What matters right now, bottom left. */
 function Bulletin({ host }: { host: RaceHost }) {
   const st = host.season!, { step } = st.now;
-  if (step === 'auction') {
-    const over = st.sale.at >= st.sale.lots.length;
-    return (
-      <section className="panel news cat">
-        <h2>{over ? 'How they sold' : 'Tonight’s horses'}</h2>
-        {st.sale.lots.map((l, i) => { const h = seen(st, st.horses[l.horse]!); return <div key={l.horse} className={!over && i === host.eyed ? 'bd top' : 'bd'}><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}</b><span>{h.about}</span><em>{over ? (l.sold ? `${stableOf(st, l.sold.to)!.name}, ${short(l.sold.for)}` : 'Not sold') : `From ${short(l.start)}`}</em></div>; })}
-      </section>
-    );
-  }
   if (step === 'ceremony') return <section className="panel news"><h2>The awards</h2>{st.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a}><span>{t}</span><b>{w.join(': ')}</b></p>; })}</section>;
   return (
     <section className="panel news">
@@ -119,7 +111,7 @@ function Office({ host }: { host: RaceHost }) {
       <footer>
         {host.left !== null && <button className="plain" onClick={() => host.hold(!host.held)}>{host.held ? 'Start the clock' : 'Pause the clock'}</button>}
         <button className="plain" onClick={() => host.leaveSeason()}>Save and leave</button>
-        {st.over ? <button className="go" onClick={() => host.manage({ type: 'playOn' })}>Play ten more years</button> : <button className="go" onClick={() => host.moveOn()}>{step === 'auction' ? (st.sale.at < 0 ? 'Open the sale' : 'Start the season') : step === 'ceremony' && year >= st.years ? 'Finish the game' : step === 'results' && st.now.week === WEEKS ? 'Year end' : NEXT[step]}</button>}
+        {st.over ? <button className="go" onClick={() => host.manage({ type: 'playOn' })}>Play ten more years</button> : <button className="go" onClick={() => host.moveOn()}>{step === 'ceremony' && year >= st.years ? 'Finish the game' : step === 'results' && st.now.week === WEEKS ? 'Year end' : NEXT[step]}</button>}
       </footer>
     </section>
   );
@@ -130,7 +122,7 @@ function Field({ host, slot }: { host: RaceHost; slot: Slot }) {
   return (
     <section className={`panel card8 ${slot}`}>
       <h2>{c.name}<em>{short(c.purse)}</em></h2>
-      {st.field[slot].map((id, i) => { const h = st.horses[id]!, s = stableOf(st, h.owner); return <div key={id} className={s && !s.cpu ? 'bd top' : 'bd'}><Cloth gate={i} /><span>{h.life.name}</span>{s && <Silks color={s.color} />}<em>{st.odds[slot][i]}</em></div>; })}
+      {st.field[slot].map((id, i) => { const h = st.horses[id]!, s = stableOf(st, h.owner); return <div key={id} className={s && !s.cpu ? 'bd top' : 'bd'}><Cloth gate={i} /><span>{h.life.name}<small>{riderOf(st, st.riders[slot][i]).name}</small></span>{s && <Silks color={s.color} />}<em>{st.odds[slot][i]}</em></div>; })}
     </section>
   );
 }
@@ -144,27 +136,104 @@ function Finish({ host, slot }: { host: RaceHost; slot: Slot }) {
   );
 }
 
-/** The sale ring, one horse at a time. */
-function Ring({ host }: { host: RaceHost }) {
-  const st = host.season!, { lots, high } = st.sale;
-  const at = host.sold ? host.sold.at : st.sale.at, lot = lots[at]!, h = seen(st, st.horses[lot.horse]!);
-  const best = host.sold ? { stable: host.sold.to, amount: host.sold.for } : high;
-  const who = stableOf(st, best?.stable ?? null);
-  const full = high ? 7 : 13;
+/** Winter, before the first week: Signing Day, then the opening auction. Laid out like the ranch weeks. */
+function Winter({ host }: { host: RaceHost }) {
+  const st = host.season!, { year, step } = st.now, { lots, at } = st.sale;
+  const live = selling(st) || !!host.sold, over = at >= lots.length;
+  const button = step === 'signing' ? 'Close the offers' : step === 'signed' ? 'On to the auction' : over ? 'Start the season' : 'Open the sale';
+  const lot = live ? lots[host.sold ? host.sold.at : at]! : null, who = lot && stableOf(st, (host.sold ? host.sold.to : st.sale.high?.stable) ?? null);
+  /** What each stable is doing, and the look that goes with it. */
+  const doing = (id: string, cpu: boolean): [string, string] => {
+    if (lot) return who?.id === id ? [host.sold ? 'Bought it' : 'High bid', 'High'] : lot.seller === id ? ['Selling', 'Out'] : (cpu ? !host.sold && bidFor(st, id) === null : st.ready.includes(id)) ? ['Out', 'Out'] : ['In', 'In'];
+    const here = cpu || host.seats.find((x) => x.id === id)?.here;
+    return !here ? ['Away', 'Away'] : cpu || st.ready.includes(id) ? ['Ready', 'Ready'] : [DOING[step], 'Working'];
+  };
+  return (
+    <div className="ranchtv">
+      <header>
+        <b>{yearName(year)}, {step === 'auction' ? 'opening auction' : 'Signing Day'}</b>
+        {host.held && <time>Paused</time>}
+        <span>
+          {(live || step === 'signed') && <button onClick={() => host.hold(!host.held)}>{host.held ? 'Go on' : 'Pause'}</button>}
+          <button onClick={() => host.leaveSeason()}>Save and leave</button>
+          {!live && <button className="go" onClick={() => host.moveOn()}>{button}</button>}
+        </span>
+      </header>
+      {step === 'signing' ? <Offers host={host} /> : step === 'signed' ? <Reveal host={host} /> : <Sale host={host} live={live} over={over} />}
+      <section className={st.stables.length > 5 ? 'readybar' : 'readybar tall'} style={{ '--across': st.stables.length > 5 ? Math.ceil(st.stables.length / 2) : st.stables.length } as CSSProperties}>
+        {standings(st).map((s) => { const [says, look] = doing(s.id, s.cpu); return <div key={s.id} className={look}><Silks color={s.color} /><b>{s.name}<small><em>{says}</em>{live ? '' : `, ${s.legend} Legend`}</small></b></div>; })}
+      </section>
+    </div>
+  );
+}
+const PersonLine = ({ host, id }: { host: RaceHost; id: string }) => {
+  const st = host.season!, p = st.people.find((x) => x.id === id)!, boss = stableOf(st, p.boss);
+  return <p className="lotrow"><Face p={p} color={boss?.color} /><i className={`tier t${gradeOf(p.skill)}`}>{gradeOf(p.skill)}</i><b>{p.name}<small>{talentOf(p).name}</small></b><em>{boss ? <Silks color={boss.color} /> : <small>Free</small>}</em></p>;
+};
+/** While offers go in: who everyone is after, and who has hung up their boots. */
+function Offers({ host }: { host: RaceHost }) {
+  const st = host.season!, best = (role: string, n: number) => [...st.people].filter((p) => p.role === role).sort((a, b) => b.skill - a.skill).slice(0, n), at = stableOf(st, host.featured);
   return (
     <>
-      <header className="panel title lotname"><b>{h.name}</b><span>{h.about}. {h.style}. By {h.sire}, out of {h.dam}.</span></header>
-      <section className="panel sheet">{ABILITIES.map((k) => <div key={k}><b className={`t${h.tiers[k]}`}>{h.tiers[k]}</b>{ABILITY[k]}</div>)}<p>Rated {h.tier} for its age. {h.record}. Worth about {money(h.worth)}.</p></section>
-      <section className="panel bid">
-        <h2>Horse {at + 1} of {lots.length}</h2>
-        <div className="hi"><div className="dim">{host.sold ? (who ? 'Sold' : 'No sale at') : best ? 'High bid' : 'Opening bid'}</div><div className="amount">{short(best?.amount || lot.start)}</div><div className="who">{who ? who.name : host.sold ? 'It goes home' : 'Who will start it?'}</div></div>
-        <div className="time"><i style={{ width: `${host.sold ? 0 : Math.max(0, Math.min(1, host.lot / full)) * 100}%` }} /></div>
-        <div className="bidders">{st.stables.map((s) => {
-          const top = who?.id === s.id, out = s.cpu ? !host.sold && !top && bidFor(st, s.id) === null : st.ready.includes(s.id);
-          return <div key={s.id} className={`bd${top ? ' top' : ''}${out ? ' out' : ''}`}><Silks color={s.color} /><span>{s.name}</span><em>{top ? (host.sold ? 'Bought it' : 'High bid') : lot.seller === s.id ? 'Selling' : out ? 'Out' : 'In'}</em></div>;
-        })}</div>
-        <button className="plain" onClick={() => host.hold(!host.held)}>{host.held ? 'Go on with the sale' : 'Pause the sale'}</button>
+      {at && <div className="peekname"><Silks color={at.color} />{at.name}</div>}
+      <section className="paper lots">
+        <h2>The Backstretch</h2>
+        {st.farewells.length > 0 && <p>{st.farewells[0]}</p>}
+        <h4>The best riders</h4>
+        {best('jockey', 3).map((p) => <PersonLine key={p.id} host={host} id={p.id} />)}
+        <h4>The best trainers</h4>
+        {best('trainer', st.farewells.length ? 2 : 3).map((p) => <PersonLine key={p.id} host={host} id={p.id} />)}
       </section>
+    </>
+  );
+}
+/** Then the names, one at a time, best first. */
+function Reveal({ host }: { host: RaceHost }) {
+  const st = host.season!, told = signings(st, host.shown), now = told[told.length - 1], done = host.shown >= st.signed.length;
+  return (
+    <>
+      <section className="reveal">
+        {now ? (
+          <>
+            <Face p={now} color={now.to?.color} />
+            <div key={now.id}>
+              <h3><i className={`tier t${now.letter}`}>{now.letter}</i>{now.name}</h3>
+              <p>{now.role === 'jockey' ? 'Jockey' : 'Trainer'}. {now.gift}</p>
+              <p className="goes">{now.to ? <><Silks color={now.to.color} /><span>{now.to.name}<small>{now.note}, for {money(now.for)}</small></span></> : <span>Free<small>{now.note}</small></span>}</p>
+            </div>
+          </>
+        ) : <div><h3>The offers are in</h3><p>The best jockeys choose first.</p></div>}
+      </section>
+      <section className="paper lots">
+        <h2>{done ? 'Who went where' : 'So far'}</h2>
+        {told.slice(0, done ? undefined : -1).reverse().slice(0, 8).map((x) => <p key={x.id} className="lotrow"><Face p={x} color={x.to?.color} /><b>{x.name}<small>{x.role === 'jockey' ? 'Jockey' : 'Trainer'}. {x.note}</small></b><em>{x.to ? <Silks color={x.to.color} /> : <small>Free</small>}</em></p>)}
+      </section>
+    </>
+  );
+}
+/** The sale: the horse in the ring on the left, and the catalogue or the bidding on the right. */
+function Sale({ host, live, over }: { host: RaceHost; live: boolean; over: boolean }) {
+  const st = host.season!, { lots, high } = st.sale;
+  const at = live ? (host.sold ? host.sold.at : st.sale.at) : Math.min(host.eyed, lots.length - 1), lot = lots[at], h = lot && seen(st, st.horses[lot.horse]!);
+  const best = host.sold ? { stable: host.sold.to, amount: host.sold.for } : high, who = stableOf(st, best?.stable ?? null), full = high ? 7 : 13;
+  return (
+    <>
+      {h && <div className="lotcard"><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}<small>{h.about}. By {h.sire}</small></b><div className="letters">{ABILITIES.map((k) => <div key={k}><i className={`tier t${h.tiers[k]}`}>{h.tiers[k]}</i>{k === 'accel' ? 'Accel' : ABILITY[k]}</div>)}</div></div>}
+      {live && lot && h ? (
+        <section className="paper bidding">
+          <h2>Horse {at + 1} of {lots.length}</h2>
+          <p className="say1">{host.sold ? (who ? 'Sold' : 'No sale') : best ? 'High bid' : 'Opening bid'}</p>
+          <strong>{short(best?.amount || lot.start)}</strong>
+          <div className={host.sold && !who ? 'who1 none' : 'who1'}>{who ? <><Silks color={who.color} />{who.name}</> : host.sold ? 'It goes home' : 'Who will start it?'}</div>
+          <div className="ticks"><i style={{ width: `${host.sold ? 0 : Math.max(0, Math.min(1, host.lot / full)) * 100}%` }} /></div>
+          <p className="worth">{h.style}. {h.record}. Worth about {money(h.worth)}</p>
+        </section>
+      ) : (
+        <section className="paper lots">
+          <h2>{over ? 'How they sold' : 'Tonight’s horses'}</h2>
+          {lots.map((l, i) => { const x = seen(st, st.horses[l.horse]!), to = stableOf(st, l.sold?.to ?? null); return <p key={l.horse} className={i === at ? 'lotrow on' : 'lotrow'}><i className={`tier t${x.tier}`}>{x.tier}</i><b>{x.name}<small>{x.about}</small></b>{to && <Silks color={to.color} />}<em>{l.sold ? short(l.sold.for) : over ? <small>Not sold</small> : short(l.start)}</em></p>; })}
+        </section>
+      )}
     </>
   );
 }

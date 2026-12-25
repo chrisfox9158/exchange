@@ -487,6 +487,7 @@ button.main { display: block; width: 100%; min-height: 48px; border-radius: 24px
 .tabs [aria-selected='true'] { color: var(--ink); border-color: var(--red); }
 .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 24px; background: var(--tint); }
 .seg3.two { grid-template-columns: 1fr 1fr; }
+.seg3.five { grid-template-columns: repeat(5, 1fr); }
 .seg3 button { min-height: 44px; border-radius: 20px; font-size: 16px; font-weight: 700; }
 .season .seg3 [aria-pressed='true'] { background: #fff; box-shadow: 0 1px 4px rgba(10, 30, 15, 0.25); }
 /* Training */
@@ -665,3 +666,110 @@ button.main { display: block; width: 100%; min-height: 48px; border-radius: 24px
 .pane h1 .Exhausted, .pane h1 .Tired { text-align: right; }
 .choices button:disabled:not([aria-pressed='true']) { opacity: 0.55; }
 .scratch { left: 50%; top: 112px; transform: translateX(-50%); padding: 10px 18px; font-size: 24px; }
+
+/* People ------ */
+.face { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #c4d8c0; }
+.yard .tier.num { background: var(--ink); color: #fff; }
+.yard p.hr { cursor: default; }
+.person .silks { width: 24px; height: 24px; margin-left: auto; display: block; }
+.feel { font-weight: 700; }
+.yard .feel.Cold { color: #a63a12; }
+.yard .feel.Fair { color: var(--dim); }
+.yard .feel.Warm { color: #7a5a00; }
+.yard .feel.Loyal { color: var(--leaf); }
+.box.caller { background: #fbe7a6; }
+.caller > p:first-child { display: flex; gap: 11px; align-items: center; font-size: 15.5px; line-height: 1.3; }
+.caller span b { display: block; font-size: 14px; }
+.caller .face { width: 58px; height: 58px; }
+.caller .fine { color: #5d5222; }
+.knock { position: absolute; z-index: 58; left: 10px; top: 62px; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 18px 4px 5px; border-radius: 27px; background: #fbe7a6; box-shadow: 0 3px 0 rgba(20, 40, 20, 0.45), 0 5px 12px rgba(10, 30, 15, 0.3); text-align: left; font-size: 15px; line-height: 1.15; }
+.yard .knock small { color: #5d5222; }
+.yard > header > .us { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0; text-align: left; }
+.us b { flex: 1; min-width: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.us .silks { flex: none; width: 32px; height: 32px; }
+.scene.desk { background: linear-gradient(#b9cdb6 62%, #a5794c 62%, #8f6840); }
+.scene.desk .face { position: absolute; left: 50%; bottom: 24px; height: calc(100% - 40px); width: auto; aspect-ratio: 1; transform: translateX(-62%); border-radius: 14px; box-shadow: 0 0 0 5px #f3f6f0, 0 6px 14px rgba(10, 30, 15, 0.35); }
+.facts { display: grid; gap: 6px; }
+.facts p { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: center; min-height: 40px; padding: 6px 12px; border-radius: 12px; background: var(--tint); }
+.facts b { font-size: 14.5px; line-height: 1.12; }
+.facts span { font-size: 13.5px; line-height: 1.2; color: var(--dim); }
+.yard .hr.small { min-height: 46px; }
+.yard .stack.picked { padding: 0 10px; border-radius: 12px; background: #fbe7a6; }
+.yard .picked .hr:last-child { border-bottom: 0; }
+.act.white { background: #fff; }
+.crew { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.crew span { display: flex; align-items: center; gap: 7px; }
+.yard .crew small { font-weight: 500; color: var(--dim); }
+.rideby { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid #16284a; font-size: 15px; }
+.rideby span { flex: 1; }
+.rideby button { min-height: 40px; padding: 0 13px; background: #1a2c4d; border: 1px solid #3a5580; font-weight: 700; }
+.field b small { display: inline; margin-left: 8px; font-size: 13px; font-weight: 500; }
+
+/* The sale on a phone ------ */
+.yard .scene + .pane.ring { height: auto; }
+.scene .count { position: absolute; right: 12px; top: 10px; padding: 4px 12px; border-radius: 16px; background: var(--paper); font-weight: 700; }
+.yard .pane.ring { display: flex; flex-direction: column; padding-bottom: 10px; }
+.yard .ring .kv { padding: 0; }
+.yard .ring .high { flex: 1; min-height: 84px; margin-inline: 0; margin-bottom: 0; border: 0; border-radius: 16px; background: var(--tint); }
+.yard .high strong { font: 700 40px/1.05 Barlow, sans-serif; }
+.yard .high span { color: var(--dim); font-weight: 600; }
+.yard .high.mine { background: #cfe0cc; }
+.yard .high.mine span { color: var(--leaf); }
+.yard .ring .bids { margin-inline: 0; }
+.yard .ring .bids .main { min-height: 56px; font-size: 19px; }
+.yard .ring .pick2 button { background: var(--tint); }
+button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
+
+/* The sale and Signing Day on the TV ------ */
+.ranchtv .tier { flex: none; width: 40px; height: 40px; border-radius: 9px; font: 700 24px/40px Barlow, sans-serif; display: inline-block; text-align: center; background: #e9ede6; color: #17301f; }
+.ranchtv .tier.tD { background: #d5e2d3; }
+.ranchtv .tier.tC { background: #b9d3b8; }
+.ranchtv .tier.tB { background: #86b38e; }
+.ranchtv .tier.tA { background: #2f7048; color: #fff; }
+.ranchtv .tier.tS { background: #123d24; color: #ffd75e; }
+.paper.lots { padding-block: 18px 12px; }
+.paper.lots h2 { font-size: 44px; padding-bottom: 10px; }
+.lotrow { display: flex; align-items: center; gap: 15px; height: 60px; padding: 0 10px; margin: 0 -10px; border-bottom: 1px solid #d9ddd0; border-radius: 10px; }
+.lotrow b { flex: 1; min-width: 0; font-size: 29px; line-height: 1.02; font-weight: 700; white-space: nowrap; }
+.lotrow small { display: block; font-size: 22px; font-weight: 500; color: #4d6354; }
+.lotrow em { text-align: right; font-size: 26px; font-weight: 700; line-height: 1.05; }
+.lotrow.on { background: #fbe7a6; }
+.lotrow .face, .lotrow .silks { width: 48px; height: 48px; }
+.lotcard { position: absolute; z-index: 2; left: 62px; top: 572px; right: 862px; display: flex; align-items: center; gap: 22px; height: 122px; padding: 0 26px; border-radius: 22px; background: rgba(243, 246, 240, 0.96); }
+.lotcard > b { flex: 1; min-width: 0; font-size: 42px; line-height: 1.05; font-weight: 700; }
+.lotcard > b small { display: block; margin-top: 5px; font-size: 24px; font-weight: 500; color: #4d6354; }
+.letters { display: flex; gap: 14px; text-align: center; font-size: 21px; color: #4d6354; }
+.letters div { display: grid; justify-items: center; gap: 3px; min-width: 74px; }
+.paper.bidding { display: flex; flex-direction: column; text-align: center; }
+.bidding .say1 { margin-top: 34px; font-size: 34px; color: #4d6354; }
+.bidding strong { display: block; font: 700 128px/1.05 Barlow, sans-serif; color: #17301f; font-variant-numeric: tabular-nums; }
+.bidding .who1 { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 8px; min-height: 60px; font-size: 42px; font-weight: 700; color: #1d6b3c; }
+.bidding .who1 .silks { width: 58px; height: 58px; }
+.ticks { height: 18px; margin-top: 34px; border-radius: 9px; overflow: hidden; background: #dfe5db; }
+.ticks i { display: block; height: 100%; border-radius: 9px; background: #8f2d22; transition: width 0.25s linear; }
+.bidding .worth { margin-top: auto; font-size: 28px; }
+.readybar .High { background: #1d6b3c; color: #fff; }
+.readybar .High em, .readybar .High small { color: #fff; }
+.readybar .Out { opacity: 0.55; }
+.reveal { position: absolute; left: 40px; top: 128px; width: 1040px; height: 585px; display: flex; align-items: center; gap: 54px; padding: 0 60px; border-radius: 28px; background: linear-gradient(#b9cdb6 74%, #a5794c 74%, #8f6840); overflow: hidden; }
+.reveal .face { width: 380px; height: 380px; border-radius: 26px; box-shadow: 0 0 0 10px #f3f6f0, 0 18px 34px rgba(10, 30, 15, 0.35); }
+.reveal > div { flex: 1; min-width: 0; padding: 30px 34px; border-radius: 24px; background: #f3f6f0; animation: arrive 0.45s ease-out; }
+@keyframes arrive { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .reveal > div { animation: none; } }
+.reveal h3 { display: flex; align-items: center; gap: 16px; font-size: 50px; line-height: 1.05; font-weight: 700; }
+.reveal p { margin-top: 8px; font-size: 29px; color: #4d6354; }
+.reveal .goes { display: flex; align-items: center; gap: 18px; margin-top: 26px; padding-top: 24px; border-top: 2px solid #d5ddd2; font-size: 40px; font-weight: 700; color: #17301f; line-height: 1.08; }
+.reveal .goes .silks { width: 76px; height: 76px; }
+.reveal .goes small { display: block; font-size: 27px; font-weight: 500; color: #4d6354; }
+.two { columns: 2; }
+.card8 .bd small { margin-left: 10px; font-size: 22px; color: var(--dim); }
+.board .card8 { width: 590px; }
+.board .card8.minor { left: 656px; }
+.paper .lotrow { margin: 0 -10px; color: #17301f; }
+.paper.lots h4 { margin-top: 14px; padding-top: 0; border: 0; }
+.paper.lots > p:not(.lotrow) { margin-top: 8px; font-size: 25px; }
+.who1.none { color: #5b6b5f; }
+.seg3.five small { white-space: nowrap; }
+.season .field b small { white-space: nowrap; }
+@media (max-width: 379px) { .seg3.five { gap: 0; } .seg3.five button { padding-inline: 1px; font-size: 13px; } .seg3.five small { font-size: 11.5px; letter-spacing: -0.02em; } }
+@media (max-height: 720px) { .scene.desk.low { height: 96px; } }
