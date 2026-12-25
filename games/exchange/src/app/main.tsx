@@ -51,6 +51,9 @@ function App() {
         <button className="link" onClick={() => go('#/local')}>
           Test mode: play every seat on one screen
         </button>
+        <a className="link home-back" href="../">
+          All games
+        </a>
       </div>
     </main>
   );

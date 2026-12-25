@@ -14,11 +14,18 @@
     "jsx": "react-jsx",
     "types": [
       "node"
-    ]
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": [
+        "shared/*"
+      ]
+    }
   },
   "include": [
-    "src",
-    "test",
-    "vite.config.ts"
+    "games",
+    "shared",
+    "launcher",
+    "vitest.config.ts"
   ]
 }

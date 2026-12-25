@@ -1,5 +1,5 @@
 // Plays whole games bot against bot and reports how they went.
-// Run: npm run simulate -- [games] [players]
+// Run from the repo root: npm run simulate:exchange -- [games] [players]
 
 import { apply, createGame } from '../engine/game';
 import { GameError, type GameState } from '../engine/state';

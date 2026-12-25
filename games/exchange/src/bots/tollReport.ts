@@ -1,5 +1,5 @@
 // Reports how big tolls get across a game and when the first player goes out.
-// Run: npx tsx src/bots/tollReport.ts '{"tollRate":0.2}'  (any config overrides as JSON)
+// Run from the repo root: npx tsx games/exchange/src/bots/tollReport.ts '{"tollRate":0.2}'  (any config overrides as JSON)
 import { DEFAULT_CONFIG, type Config } from '../engine/config';
 import { apply, createGame } from '../engine/game';
 import { botAction } from './simpleBot';

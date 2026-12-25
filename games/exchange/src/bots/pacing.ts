@@ -1,6 +1,6 @@
 // Measures how a game feels, from bot games: how fast things start, where money comes from,
 // how big tolls get, how often the lead changes, and how many turns are dead.
-// Run: npx tsx src/bots/pacing.ts [games] [players] [variant]
+// Run from the repo root: npx tsx games/exchange/src/bots/pacing.ts [games] [players] [variant]
 
 import { COMPANIES } from '../engine/companies';
 import { DEFAULT_CONFIG, type Config } from '../engine/config';

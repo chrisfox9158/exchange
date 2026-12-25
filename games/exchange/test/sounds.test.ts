@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Host, TIMING } from '../src/app/host';
-import { DICE_LAND_MS } from '../src/app/sound';
+import { DICE_LAND_MS } from '@shared/sound';
 
 describe('TV sounds', () => {
   it('times the dice so the last knock lands as the dice on screen stop', () => {

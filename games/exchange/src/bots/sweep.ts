@@ -1,5 +1,5 @@
 // Tries config variations bot against bot and reports how long games run.
-// Run: npx tsx src/bots/sweep.ts
+// Run from the repo root: npx tsx games/exchange/src/bots/sweep.ts
 import { DEFAULT_CONFIG, type Config } from '../engine/config';
 import { apply, createGame } from '../engine/game';
 import { GameError } from '../engine/state';

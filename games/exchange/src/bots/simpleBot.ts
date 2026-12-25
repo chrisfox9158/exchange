@@ -61,7 +61,10 @@ export function botAction(state: GameState, rand: () => number, opts: BotOptions
       // Finishing a street (the company owns the other two) is worth dipping deeper for: it unlocks building.
       const finishes = setOf(ph.lotId).every((id) => id === ph.lotId || state.lots[id]!.company === ph.ticker);
       const ok = ceo.cash - ph.price * (state.config.ceoFundingShare ?? 1) >= (finishes ? opts.cushion / 2 : opts.cushion);
-      return { type: 'companyDecision', player: ph.ceo, accept: ok, offer: Math.round(lotPrice(state, ph.lotId) * 1.5) };
+      // A buyout offer is capped at the CEO's cash; with nothing to offer, decline.
+      const offer = Math.min(Math.round(lotPrice(state, ph.lotId) * 1.5), Math.max(0, ceo.cash));
+      const canPay = ph.move !== 'buyout' || offer > 0;
+      return { type: 'companyDecision', player: ph.ceo, accept: ok && canPay, offer };
     }
     case 'founders': {
       const open = ph.offers.find((o) => ph.answers[o.lotId] === undefined);

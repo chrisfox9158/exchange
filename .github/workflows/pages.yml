@@ -1,4 +1,5 @@
-# Tests and builds the game on every push to main, then publishes it to GitHub Pages.
+# Tests and builds the whole site (landing page plus every game) on every push to main,
+# then publishes dist/ to GitHub Pages.
 name: Deploy to GitHub Pages
 
 on:

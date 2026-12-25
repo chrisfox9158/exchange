@@ -13,11 +13,11 @@ import { activeSpotlight, STALL_MS, TIMING, type HostSnapshot, type Reading, typ
 import { PieceBadge, pieceFor } from '../pieces';
 import { Co, LotName, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
-import { useHeld } from '../useHeld';
+import { useHeld } from '@shared/useHeld';
 import { endingLine } from '../Ending';
 import { Board, tokenSquare } from './Board';
 import { MergerSpot, SpotlightView } from './Spotlights';
-import { playAt, setSoundSettings, soundSettings, unlockAudio } from '../audio';
+import { playAt, setSoundSettings, soundSettings, unlockAudio } from '@shared/audio';
 import { GameSummary } from '../Summary';
 import { pendingMerger } from '../../engine/preview';
 

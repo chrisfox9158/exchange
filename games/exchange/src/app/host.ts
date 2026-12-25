@@ -2,7 +2,7 @@
 // countdowns, keeps the TV's running commentary, and saves after every change so a refresh
 // picks up where the game left off. It knows nothing about the network; transports plug in.
 
-import { DICE_LAND_MS, type Cue } from './sound';
+import { DICE_LAND_MS, type Cue } from '@shared/sound';
 import { CpuDriver } from './cpuDriver';
 import { getSquare, type LotSquare } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';

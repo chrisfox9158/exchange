@@ -169,6 +169,14 @@ select {
   border-color: var(--paper);
 }
 
+/* Back to the site's game shelf. */
+.home-back {
+  justify-self: start;
+  color: var(--mint-dim);
+  font-size: 0.95rem;
+  text-underline-offset: 3px;
+}
+
 .setup input,
 .setup .huge {
   max-width: 26rem;

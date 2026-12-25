@@ -1,4 +1,4 @@
-import { unlockAudio } from './audio';
+import { unlockAudio } from '@shared/audio';
 import { HowToPlay } from './HowToPlay';
 import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';

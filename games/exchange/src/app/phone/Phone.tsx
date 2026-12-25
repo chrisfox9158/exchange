@@ -18,7 +18,7 @@ import { GameSummary } from '../Summary';
 import { totalDebt } from '../../engine/debts';
 import { tollFor } from '../tolls';
 import { PieceBadge, pieceFor } from '../pieces';
-import { useHeld } from '../useHeld';
+import { useHeld } from '@shared/useHeld';
 import { co, COLOR, money } from '../theme';
 
 export type Send = (action: Action) => Promise<string | null>;

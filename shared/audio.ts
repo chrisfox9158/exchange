@@ -3,14 +3,16 @@
 
 import { playCue, type Cue } from './sound';
 
-const KEY = 'exchange.sound';
+// One sound setting for the whole site. Older Exchange-only saves are still read.
+const KEY = 'tabletop.sound';
+const OLD_KEY = 'exchange.sound';
 
 let ctx: AudioContext | null = null;
 let settings = load();
 
 function load(): { on: boolean; volume: number } {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? '');
+    const s = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? '');
     if (typeof s.on === 'boolean' && typeof s.volume === 'number') return s;
   } catch {
     // Nothing saved, or storage is off.

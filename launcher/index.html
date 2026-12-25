@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2b1d15" />
+    <meta name="description" content="Party board games for one room. The board goes on the TV; everyone plays from their phone." />
+    <title>Tabletop</title>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="masthead">
+        <h1 class="wordmark">Tabletop</h1>
+        <p class="lede">Party board games for one room. The board goes on the TV; everyone plays from their phone.</p>
+      </header>
+
+      <!-- The shelf. Each game is one box lid: copy the <li> and give it the game's own look. -->
+      <ul class="shelf" aria-label="Games">
+        <li>
+          <a class="lid lid-exchange" href="./exchange/">
+            <span class="lid-title">Exchange</span>
+            <span class="lid-rule" aria-hidden="true"></span>
+            <span class="lid-tag">Buy the land. Take it public. Own the board.</span>
+          </a>
+          <p class="lid-note">A stock-market board game for 3 to 8 players. CPU players fill empty seats.</p>
+        </li>
+      </ul>
+
+      <section class="how" aria-labelledby="how-title">
+        <h2 id="how-title">Starting a game</h2>
+        <ol>
+          <li>Open a game on the TV or a laptop and choose <b>Host on this screen</b>.</li>
+          <li>Everyone scans the code on the TV with their phone.</li>
+          <li>The host starts the game once everyone has a seat.</li>
+        </ol>
+        <p class="fine">No accounts and no app. Phones talk straight to the TV, so keep the host's tab open.</p>
+      </section>
+
+      <footer class="foot">
+        <p><em>Personal, non-portfolio project vibe-coded with Claude.</em> <a href="https://github.com/chrisfox9158/tabletop">Source on GitHub</a></p>
+      </footer>
+    </main>
+  </body>
+</html>
