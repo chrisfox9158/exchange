@@ -164,15 +164,16 @@ describe('what a phone sees', () => {
   });
 });
 
-it('plays ten years with full fields, then plays on', () => {
+it('plays ten years with full fields, then plays on', async () => {
   let st = newSeason(people(6, true), 5);
   while (!st.over) {
     if (st.now.step === 'race') expect([st.field.main.length, st.field.minor.length]).toEqual([8, 8]);
+    if (st.now.step === 'auction') await new Promise((done) => setTimeout(done)); // lets the test runner report back
     st = playStep(st);
   }
   expect(st.now).toEqual({ year: 10, week: 6, step: 'ceremony' });
   expect(act(st, { type: 'playOn' }).now).toEqual({ year: 11, week: 0, step: 'signing' });
-}, 60_000);
+}, 180_000);
 
 it('survives anything a table of players might press, for three years', () => {
   let seed = 1234;

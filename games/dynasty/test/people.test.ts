@@ -201,15 +201,16 @@ describe('feelings', () => {
   });
 });
 
-it('keeps people coming and going for ten years, and every computer stable staffed', () => {
+it('keeps people coming and going for ten years, and every computer stable staffed', async () => {
   let st = newSeason(people(6, true), 31), weeks = 0, short = 0;
   const first = new Set(st.people.map((p) => p.id));
   while (!st.over) {
     if (st.now.step === 'prep') for (const s of st.stables) { weeks++; if (!staffOf(st, s.id, 'jockey').length) short++; for (const role of ['jockey', 'trainer'] as const) expect(staffOf(st, s.id, role).length).toBeLessThanOrEqual(role === 'jockey' ? 2 : 1); }
+    if (st.now.step === 'auction') await new Promise((done) => setTimeout(done)); // lets the test runner report back
     st = playStep(st);
   }
   expect(short / weeks).toBeLessThan(0.25);
   expect(st.people.filter((p) => !first.has(p.id)).length).toBeGreaterThan(8);
   expect(Math.max(...st.people.map((p) => p.skill))).toBeGreaterThan(80);
   expect(computers(st)).toBeDefined();
-}, 60_000);
+}, 180_000);

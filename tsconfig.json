@@ -26,6 +26,7 @@
     "games",
     "shared",
     "launcher",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.setup.ts"
   ]
 }
