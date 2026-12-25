@@ -28,10 +28,17 @@ export interface Cue {
   id: number;
   start: number;
   lasts: number;
+  /** The gold, and the green in the middle of it. */
   from: number;
   to: number;
+  bestFrom: number;
+  bestTo: number;
 }
-const SHARP = 1.18; // how much more a well-timed whip does
+export type Timed = 'excellent' | 'great' | 'good' | 'miss';
+/** What a whip does at each timing, as a share of an untimed one. */
+export const TIMING: Record<Timed, number> = { excellent: 1.5, great: 1.2, good: 1, miss: 0.7 };
+const CLOSE = 0.14; // seconds outside the gold that still count as good
+const GREEN = 0.36; // share of the gold that is green
 
 export type Style = 'front' | 'stalker' | 'midpack' | 'closer';
 
@@ -65,7 +72,7 @@ export interface Runner extends Horse {
   /** Seconds since this player last pressed the pad. The jockey steers once it passes HOLD_LINE. */
   pad: number;
   /** What the last whip did, for as long as it is worth saying. */
-  whipped: 'soon' | 'good' | 'sharp' | null;
+  whipped: 'soon' | Timed | null;
   /** The timing prompt on this player's phone, and when the next may start. Null when prompts are off. */
   cue: Cue | null;
   nextCue: number | null;
@@ -228,14 +235,18 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?
   if (r.cue) {
     const ran = st.t - r.cue.start;
     const at = seen !== undefined && Math.abs(seen - ran) < 0.4 ? seen : ran;
-    if (at >= r.cue.from && at <= r.cue.to) {
-      r.sting *= SHARP;
-      r.whipped = 'sharp';
-    }
+    r.whipped = timed(r.cue, at);
+    r.sting *= TIMING[r.whipped];
     r.cue = null;
   }
   if (r.nextCue !== null) r.nextCue = st.t + 1.9 + draw(st) * 1.3;
   events.push({ type: 'whip', gate });
+}
+
+export function timed(c: Pick<Cue, 'from' | 'to' | 'bestFrom' | 'bestTo'>, at: number): Timed {
+  if (at >= c.bestFrom && at <= c.bestTo) return 'excellent';
+  if (at >= c.from && at <= c.to) return 'great';
+  return at >= c.from - CLOSE && at <= c.to + CLOSE ? 'good' : 'miss';
 }
 
 /** Metres left to run. */
@@ -377,7 +388,7 @@ function prompt(st: RaceState, r: Runner) {
   const width = 0.34 - hard * 0.1;
   const from = lasts * (0.45 + draw(st) * 0.3);
   r.lit = true;
-  r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width };
+  r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width, bestFrom: from + (width * (1 - GREEN)) / 2, bestTo: from + (width * (1 + GREEN)) / 2 };
 }
 
 /** Where the jockey steers when left alone: save ground when it's free, go around when it isn't. */
@@ -468,7 +479,7 @@ export function rideView(st: RaceState, gate: number): RideView {
       mph: Math.round(r.v * 2.23694),
       whips: r.whips,
       whipped: r.whipped,
-      cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, ran: st.t - r.cue.start },
+      cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, bestFrom: r.cue.bestFrom, bestTo: r.cue.bestTo, ran: st.t - r.cue.start },
       ready: st.t < r.leaves || (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null),
       free: st.t < SETTLE,
       lit: r.lit,
