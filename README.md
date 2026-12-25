@@ -10,7 +10,7 @@ Party board games for one room. The board runs on a TV, and every player plays f
 | Game | Players | What it is |
 | --- | --- | --- |
 | [Exchange](games/exchange/README.md) | 3 to 8, CPUs fill seats | A stock-market board game: buy land, take companies public, fight for control. |
-| [Dynasty](games/dynasty/README.md) | 2 to 8 (race test: 1 to 8) | A Thoroughbred stable game, being built. The races can be ridden now; the rest is still to come. |
+| [Dynasty](games/dynasty/README.md) | 2 to 8 (early build: 1 to 8) | A Thoroughbred stable game, being built. Ride single races, or run a stable through an early version of the season. |
 
 ## Starting a game
 

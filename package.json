@@ -13,6 +13,7 @@
     "dev:exchange": "vite --config games/exchange/vite.config.ts",
     "dev:dynasty": "vite --config games/dynasty/vite.config.ts",
     "simulate:dynasty": "tsx games/dynasty/src/bots/simulate.ts",
+    "seasons:dynasty": "tsx games/dynasty/src/bots/seasons.ts",
     "simulate:exchange": "tsx games/exchange/src/bots/simulate.ts"
   },
   "devDependencies": {

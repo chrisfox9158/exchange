@@ -55,4 +55,6 @@ export const TEMPER_TIPS: Record<Temper, string> = {
   bold: 'Traffic hardly bothers it.',
 };
 
+export const money = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 10 > 3 || (n > 10 && n < 14) ? 0 : n % 10]}`;

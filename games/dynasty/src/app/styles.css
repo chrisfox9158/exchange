@@ -181,3 +181,107 @@ button:disabled { opacity: 0.35; cursor: default; }
 .placed strong { display: block; font-size: 66px; line-height: 1; font-weight: 800; }
 .placed span { font-size: 26px; }
 .placed em { display: block; color: var(--dim); font-size: 20px; }
+
+/* The season on the TV ------------------------------------------------------------ */
+.season-box { left: 44px; top: 170px; width: 640px; padding-bottom: 22px; }
+.season-box p { padding: 14px 24px; color: var(--dim); font-size: 27px; }
+.season-box .go { margin: 0 0 0 24px; padding: 12px 26px; font-size: 34px; }
+.season-box .plain { margin-left: 14px; padding: 12px 22px; font-size: 27px; }
+.weeks { left: 330px; right: 44px; top: 36px; height: 124px; display: grid; grid-template-columns: repeat(6, 1fr); }
+.weeks li { padding: 12px 16px; border-right: 2px solid var(--edge); overflow: hidden; }
+.weeks li:last-child { border: 0; }
+.weeks small, .weeks span { display: block; font-size: 23px; color: var(--dim); }
+.weeks b { display: block; font: 700 31px/1.15 'Barlow Condensed', sans-serif; white-space: nowrap; }
+.weeks .on { background: var(--own); box-shadow: inset 0 -8px 0 var(--gold); }
+.weeks .done { opacity: 0.5; }
+.stand { left: 44px; top: 190px; width: 720px; }
+.stable { display: grid; grid-template-columns: 28px 46px 1fr 80px 90px; align-items: center; gap: 14px; height: 78px; padding: 0 22px; border-bottom: 2px solid #1c3054; }
+.stable > i { color: var(--dim); }
+.stable b { font: 700 36px/1 'Barlow Condensed', sans-serif; white-space: nowrap; }
+.stable small { display: block; margin-top: 4px; font-size: 23px; font-weight: 600; color: var(--dim); }
+.stable em { font: 800 42px/1 'Barlow Condensed', sans-serif; color: var(--gold); text-align: right; }
+.stable u { font-size: 25px; color: var(--dim); text-align: right; }
+.stable u.yes { color: #59cf8a; }
+.stand > p { padding: 12px 22px 14px; font-size: 25px; color: var(--dim); }
+.now { right: 44px; top: 190px; width: 1080px; padding-bottom: 24px; }
+.now h2 { display: flex; justify-content: space-between; font-size: 42px; padding: 18px 28px; color: var(--text); }
+.now time { font-variant-numeric: tabular-nums; color: var(--gold); }
+.now time.last { color: #ff9a6b; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 2px solid var(--edge); }
+.steps li { padding: 11px 0; text-align: center; color: var(--dim); border-right: 2px solid var(--edge); }
+.steps li:last-child { border: 0; }
+.steps .on { background: linear-gradient(#e6bc50, #b8872a); color: #14110a; font-weight: 800; }
+.steps .done { color: #5f7494; }
+.bill { padding: 16px 28px; border-bottom: 2px solid #1c3054; }
+.bill > b { display: block; font: 700 38px/1.1 'Barlow Condensed', sans-serif; }
+.bill > span { color: var(--dim); font-size: 28px; }
+.bill p { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 10px; }
+.bill p i { color: var(--gold); margin-right: 10px; }
+.bill p small { display: block; color: var(--dim); font-size: 23px; margin-left: 24px; min-height: 28px; }
+.now .hint { padding: 14px 28px 0; font-size: 29px; }
+.now .warn { margin: 16px 28px 0; padding: 10px 18px; background: linear-gradient(#e6bc50, #b8872a); color: #14110a; font-weight: 800; }
+.now footer { display: flex; gap: 16px; padding: 22px 28px 0; }
+.now footer .go { padding: 14px 32px; font-size: 38px; }
+.now footer .plain { padding: 0 24px; font-size: 28px; }
+
+/* The season on a phone ------------------------------------------------------------ */
+.season { padding-bottom: 150px; }
+.season > header { position: sticky; top: 0; z-index: 2; }
+.season > header time { margin-left: 8px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.season > header time.last { color: #ff9a6b; }
+.purse { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #0c1931; border-bottom: 1px solid var(--edge); }
+.purse .silks { width: 34px; height: 34px; }
+.purse b { flex: 1; font-size: 21px; }
+.purse span { text-align: right; color: var(--dim); font-size: 16px; }
+.purse strong { display: block; font-size: 23px; color: #fff; font-variant-numeric: tabular-nums; }
+.season .owed { color: #ff9a6b; }
+.why { padding: 10px 16px; background: #8a2a22; }
+.season h2 { display: flex; align-items: center; gap: 8px; padding: 18px 16px 6px; font-size: 20px; color: var(--gold); }
+.season h2 .silks { width: 26px; height: 26px; }
+.season h2 em { margin-left: auto; color: var(--dim); font-size: 17px; }
+.season .tip { padding: 4px 16px 6px; }
+.season .tip b { color: #fff; }
+.week { padding: 6px 16px 0; }
+.week p { padding: 8px 0; color: #c8d4e4; border-bottom: 1px solid var(--edge); }
+.week b { display: block; color: #fff; font-size: 20px; }
+.horse { margin: 8px 16px; background: #0c1931; border: 2px solid var(--edge); }
+.horse header { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 12px 0; }
+.horse header b { font-size: 23px; }
+.horse p { padding: 3px 12px 8px; color: #c8d4e4; }
+.horse dl { display: grid; grid-template-columns: repeat(5, 1fr); border-block: 1px solid var(--edge); text-align: center; margin-bottom: 6px; }
+.horse dl div { padding: 6px 0; border-right: 1px solid var(--edge); }
+.horse dl div:last-child { border: 0; }
+.horse dd { font-size: 23px; line-height: 1; font-weight: 700; }
+.horse dt { font-size: 14px; color: var(--dim); }
+.season .Peak, .season .Fresh { color: #59cf8a; }
+.season .Fair { color: #f0cf7a; }
+.season .Tired, .season .Exhausted { color: #ff9a6b; }
+.jobs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 10px 12px; }
+.jobs button { min-height: 44px; padding: 0 12px; background: #1a2c4d; border: 2px solid #3a5580; }
+.season button[aria-pressed='true'] { background: var(--own); border-color: var(--gold); }
+.jobs .hard { flex-basis: 100%; }
+.season .plain { min-height: 48px; padding: 8px 16px; }
+section > .plain { margin: 4px 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 16px; }
+.sure p { color: #fff; }
+.sure .two { padding: 0 10px 12px; }
+.season .danger { background: #7a2620; border-color: #b04a40; }
+.entry { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 6px 16px; padding: 9px 12px; min-height: 52px; text-align: left; background: #0c1931; border: 2px solid var(--edge); }
+.entry b { flex: 1; font-size: 20px; }
+.entry small, .cash small { display: block; font-size: 16px; font-weight: 600; color: var(--dim); }
+.entry.out { opacity: 0.55; min-height: 0; }
+.tier { width: 34px; height: 34px; display: grid; place-items: center; font-weight: 800; font-size: 22px; background: #1a2c4d; }
+.tier.S { background: var(--gold); color: #14110a; }
+.tier.A { background: #1f9d55; }
+.tier.B { background: #2f62d9; }
+.cash { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid #1c3054; }
+.cash em { font-variant-numeric: tabular-nums; }
+.rename { display: flex; align-items: flex-end; gap: 8px; padding: 14px 16px 0; }
+.rename label { flex: 1; color: var(--dim); }
+.rename input { display: block; width: 100%; margin-top: 4px; font: 700 21px 'Barlow Condensed', sans-serif; color: var(--text); background: #081226; border: 2px solid var(--edge); padding: 9px 12px; border-radius: 0; }
+.season > footer { position: fixed; inset: auto 0 0; max-width: 520px; margin: 0 auto; background: #0a1529; border-top: 2px solid var(--gold); padding-bottom: env(safe-area-inset-bottom); }
+.season > footer .go { display: block; width: calc(100% - 24px); margin: 10px 12px; min-height: 50px; font-size: 23px; }
+.season > footer .set[aria-pressed='true'] { background: #1f7a45; border-color: #59cf8a; color: #fff; }
+.season nav { display: grid; grid-template-columns: repeat(4, 1fr); }
+.season nav button { min-height: 46px; border-top: 4px solid transparent; color: var(--dim); }
+.season nav button[aria-pressed='true'] { color: #fff; border-top-color: var(--gold); background: #13254a; }

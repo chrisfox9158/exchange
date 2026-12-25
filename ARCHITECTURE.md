@@ -32,7 +32,7 @@ games/
     src/bots/        CPU players and balance tools
     test/
     README.md        the game's own docs
-  dynasty/           in progress: the race test; see its README
+  dynasty/           in progress: the races and an early season; see its README
 shared/              code a game imports as @shared/...
   sound.ts           six synthesized cues (dice, toll, gavel, bell, drumroll, finale)
   audio.ts           the TV's audio context, mute switch and volume (every game plays through `openAudio`)
@@ -75,7 +75,7 @@ When something moves to `shared/`, it should take its tests with it and leave no
 
 ## Saved data
 
-Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Dynasty uses `dynasty.name` and `dynasty.token.*`, plus `dynasty.room` for the length of a browser tab. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
+Every page on the site shares one origin (`chrisfox9158.github.io`), so their storage is shared too. Each game prefixes its keys with its own name. Exchange uses `exchange.name`, `exchange.token.*`, `exchange.host.v1`, `exchange.local.v1`, `exchange.reading`, `exchange.seen.*` and `exchange.gone.*`. Exchange's crash screen clears only `exchange.*`. Dynasty uses `dynasty.name`, `dynasty.token.*` and `dynasty.season.v1` (the saved season), plus `dynasty.room` for the length of a browser tab. Site-wide settings use `tabletop.*`: so far just `tabletop.sound`, which still reads the older `exchange.sound`.
 
 ## Deploying
 

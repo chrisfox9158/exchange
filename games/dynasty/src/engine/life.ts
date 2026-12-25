@@ -133,14 +133,15 @@ const frail = (g: Genes) => 1.25 - toughness(g) / 200;
 export function afterRace(l: Life, race: 'main' | 'minor'): Life {
   return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes), 0, 100), seasoning: learn(l, 0.06) };
 }
-/** A week's work. Training closes the gap to what the horse could be at its age, less each time. */
-export function afterWeek(l: Life, week: Week, on: Ability[] = []): Life {
+/** A week's work. Training closes the gap to what the horse could be at its age, less each time.
+ *  Schooling builds no ability, but teaches four times as much. */
+export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false): Life {
   const gain = GAINS[week];
   const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)), 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
   for (const k of on) trained[k] += (1 - trained[k]) * (week === 'hard' ? 0.3 : 0.15);
-  return { ...l, condition, trained, seasoning: learn(l, week === 'hard' ? 0.025 : 0.015) };
+  return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1)) };
 }
 /** Experience comes quickly at first. A gelding is easier to teach. */
 const learn = (l: Life, by: number) => l.seasoning + (1 - l.seasoning) * by * (l.sex === 'gelding' ? 1.4 : 1);
@@ -171,4 +172,22 @@ export function raceDay(l: Life, owner: string | null, jockey: number): Horse {
     seasoning: clamp(l.seasoning + (l.sex === 'gelding' ? 0.15 : 0), 0, 1),
     jockey,
   };
+}
+
+// --- What others see ---
+
+export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
+/** Rivals and sale horses show tiers, never numbers. A tier compares a horse with others its own age. */
+export function tierOf(points: number, age: number): Tier {
+  const young = age <= 2 ? 15 : age === 3 ? 4 : 0;
+  const p = points + young;
+  return p >= 84 ? 'S' : p >= 79 ? 'A' : p >= 74 ? 'B' : p >= 69 ? 'C' : p >= 64 ? 'D' : 'F';
+}
+export const overall = (l: Life) => ABILITIES.reduce((n, k) => n + abilitiesNow(l)[k], 0) / ABILITIES.length;
+/** The best it could ever be on average. Hidden: never send it to a screen. */
+export const promise = (l: Life) => Object.values(ceiling(l.genes)).reduce((a, b) => a + b, 0) / ABILITIES.length;
+/** The distances a horse is made for, in miles, from how its Speed and Stamina compare. */
+export function bestAt(a: Abilities): [number, number] {
+  const mid = clamp(1.05 + (a.stamina - a.speed) * 0.03, 0.75, 1.5);
+  return [clamp(mid - 0.2, 0.75, 1.3), clamp(mid + 0.2, 0.9, 1.5)];
 }

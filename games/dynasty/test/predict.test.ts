@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runRace } from '../src/bots/simulate';
+import { runRace } from '../src/bots/run';
 import { CIRCUIT } from '../src/engine/circuit';
 import { fillField } from '../src/engine/names';
 import { odds, predict } from '../src/engine/predict';

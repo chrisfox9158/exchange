@@ -13,6 +13,7 @@ import { CLOTHS, colors, lookOf } from '../tv/looks';
 import { goingOf, RaceScene } from '../tv/raceScene';
 import { RaceSound } from '../tv/raceSound';
 import { RaceHost } from './host';
+import { SeasonBoard } from './SeasonBoard';
 import { Arrow, Cloth, conditions, describe, Silks } from './pieces';
 
 const CODE_KEY = 'dynasty.room';
@@ -69,7 +70,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       }
       const scene = w.scene!;
       const dt = host.advance(seconds);
-      if (host.phase === 'lobby' || !host.now || !host.prev) {
+      if (host.phase === 'lobby' || host.phase === 'season' || !host.now || !host.prev) {
         if (w.field) {
           w.track = ''; // rebuild without horses
           return;
@@ -153,9 +154,10 @@ export function TV({ onExit }: { onExit: () => void }) {
       <div className="tv" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
         <canvas ref={canvas} />
         <div className="arrows" ref={arrows}>
-          {host.phase !== 'lobby' && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
+          {(host.phase === 'race' || host.phase === 'result') && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>
         {host.phase === 'lobby' && <Lobby host={host} onStart={go} onExit={onExit} />}
+        {host.phase === 'season' && host.season && <SeasonBoard host={host} />}
         {host.phase === 'race' && host.now && <RaceHud host={host} />}
         {host.phase === 'result' && <Result host={host} onStart={go} />}
       </div>
@@ -166,6 +168,7 @@ export function TV({ onExit }: { onExit: () => void }) {
 function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void; onExit: () => void }) {
   const [loud, setLoud] = useState(() => soundSettings().on);
   const [qr, setQr] = useState('');
+  const [replace, setReplace] = useState(false);
   useEffect(() => {
     void QRCode.toString(joinUrl(host.code), { type: 'svg', margin: 1, color: { dark: '#0a1120', light: '#f4f1e8' } }).then(setQr);
   }, [host.code]);
@@ -174,7 +177,7 @@ function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void;
     <div className="lobby">
       <header className="panel title">
         <b>Dynasty</b>
-        <span>Race test</span>
+        <span>Early build</span>
       </header>
       <section className="panel join-box">
         <h2>Ride from your phone</h2>
@@ -208,6 +211,12 @@ function Lobby({ host, onStart, onExit }: { host: RaceHost; onStart: () => void;
         <button className="switch" role="switch" aria-checked={loud} onClick={() => { setSoundSettings({ ...soundSettings(), on: !loud }); setLoud(!loud); }}><b>Sound</b><span>{loud ? 'On' : 'Off'}</span></button>
         <button className="go" onClick={onStart}>To the gate</button>
         <button className="plain" onClick={onExit}>Leave</button>
+      </section>
+      <section className="panel season-box">
+        <h2>Season, early build</h2>
+        <p>Run a stable through the calendar. No auctions, breeding or staff yet.</p>
+        <button className="go" disabled={!host.seats.some((s) => s.here && s.token !== 'keyboard')} onClick={() => (RaceHost.saved() && !replace ? setReplace(true) : host.startSeason())}>{replace ? 'Replace the saved one' : 'Start a season'}</button>
+        {RaceHost.saved() && <button className="plain" onClick={() => host.resume()}>Resume the saved one</button>}
       </section>
     </div>
   );
@@ -312,8 +321,10 @@ function Result({ host, onStart }: { host: RaceHost; onStart: () => void }) {
         );
       })}
       <footer>
-        <button className="go" onClick={onStart}>Run it again</button>
-        <button className="plain" onClick={() => host.lobby()}>Pick another race</button>
+        {host.season ? <button className="go" onClick={() => host.finishSeasonRace()}>To the results</button> : <>
+          <button className="go" onClick={onStart}>Run it again</button>
+          <button className="plain" onClick={() => host.lobby()}>Pick another race</button>
+        </>}
       </footer>
     </section>
   );

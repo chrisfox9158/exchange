@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runRace } from '../src/bots/simulate';
+import { runRace } from '../src/bots/run';
 import { crowdHurts, limit, onGround, sprayHurts, type Ground } from '../src/engine/conditions';
 import { ABILITIES, answer, ORDINARY, type Horse, type Temper } from '../src/engine/horse';
 import { abilitiesNow, afterRace, afterWeek, bloomOf, breed, canBreed, ceiling, coatOf, geld, raceDay, shapeOf, tired, type Genes, type Life } from '../src/engine/life';

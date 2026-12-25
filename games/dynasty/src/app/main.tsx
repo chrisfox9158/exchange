@@ -22,7 +22,7 @@ function App() {
   return (
     <main className="phone form home">
       <h1>Dynasty</h1>
-      <p>A race test for the horse racing game. Put this page on the TV and ride from your phone.</p>
+      <p>An early build of the horse racing game. Put this page on the TV and play from your phone.</p>
       <button className="go" onClick={() => go('#/host')}>Host on this screen</button>
       <button className="plain" onClick={() => go('#/join')}>Join with a code</button>
       <a href="../">All games</a>
