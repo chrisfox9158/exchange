@@ -128,9 +128,9 @@ export const TIMING = {
   /** A card stays up this long unless skipped; phones wait the shorter pace before play goes on. */
   cardMs: 20000,
   cardPaceMs: 6000,
-  ipoMs: 90000,
+  ipoMs: 60000,
   ipoNextMs: 10000,
-  earningsMs: 45000,
+  earningsMs: 120000,
   /** A CEO roll-off: the dice tumble this long per round, then the winner stands for the reveal. */
   rolloffRoundMs: 2600,
   rolloffRevealMs: 3500,
