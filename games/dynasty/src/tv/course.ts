@@ -9,6 +9,8 @@ export interface Course {
   sky: THREE.Mesh;
   theme: Theme;
   gate: { doors: THREE.Object3D[]; group: THREE.Group };
+  /** Writes the odds on the tote board, in gate order. */
+  post(odds: string[]): void;
 }
 
 export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
@@ -109,11 +111,17 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
   scene.add(gate.group);
 
   // --- Tote board, in the infield short of the wire ---
-  const tote = canvasTex(256, 96, (g, w, h) => {
+  const board = (odds: string[]) => (g: CanvasRenderingContext2D, w: number, h: number) => {
     g.fillStyle = '#10151a'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#d8b13c'; g.font = '700 25px "Barlow Condensed", sans-serif'; g.fillText(m.track.toUpperCase(), 12, 28);
-    for (let i = 0; i < 8; i++) { const x = 12 + (i % 4) * 62, y = 56 + Math.floor(i / 4) * 27; g.font = '700 18px "Barlow Condensed", sans-serif'; g.fillStyle = '#e8edf0'; g.fillText(String(i + 1), x, y); g.fillStyle = '#f0a52c'; g.fillText(['5-2', '3-1', '4-1', '9-1', '8-1', '15-1', '20-1', '12-1'][i]!, x + 16, y); }
-  });
+    g.font = '700 18px "Barlow Condensed", sans-serif';
+    for (let i = 0; i < 8; i++) {
+      const x = 12 + (i % 4) * 62, y = 56 + Math.floor(i / 4) * 27;
+      g.fillStyle = '#e8edf0'; g.fillText(String(i + 1), x, y);
+      g.fillStyle = '#f0a52c'; g.fillText(odds[i] ?? '', x + 16, y);
+    }
+  };
+  const tote = canvasTex(256, 96, board([]));
   box(scene, 26, 10, 1, -40, 6.4, -78, flat(0x24463a));
   const face = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 9), new THREE.MeshBasicMaterial({ map: tote }));
   face.position.set(-40, 6.4, -77.4);
@@ -135,7 +143,12 @@ export function buildCourse(scene: THREE.Scene, m: Meeting, l: Layout): Course {
   trees(scene, list, t.trees.kinds.map(([k, tones], i) => treeTex(k, i + 1, tones)));
 
   t.extras({ scene, cx: (x0 + x1) / 2, half: l.straight / 2, far: -2 * l.radius - wide, mid, near: wide });
-  return { sky, theme: t, gate };
+  const writeOdds = (odds: string[]) => {
+    const c = tote.image as HTMLCanvasElement;
+    board(odds)(c.getContext('2d')!, c.width, c.height);
+    tote.needsUpdate = true;
+  };
+  return { sky, theme: t, gate, post: writeOdds };
 }
 
 /** An eight-stall starting gate. Doors swing when the race opens, and the tractor has it off the track before the field returns. */

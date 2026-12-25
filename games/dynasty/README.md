@@ -18,24 +18,39 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 - **Rail / Outside** move you across the track. The rail is the short way round, but you can get boxed in.
 - **Reins** hold the horse back and save stamina. Sitting behind another horse saves more.
 - **Six whips** a race. Each one does less than the last. The button lights up just over a quarter mile out, or the gold appears if whip timing is on; using them sooner drains the horse. The button is green at the gate and for the first four seconds: taps are free, so tapping for a good break is safe. A line around it runs down to show how long is left. Then it goes gray, which means whips count but it's too soon to use them well. It turns red at the first prompt, or just over a quarter mile out if whip timing is off.
-- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the gold. *Excellent* (the green center) makes that whip 50% stronger, *Great* (the gold) 20% stronger, *Good* (just outside) leaves it as normal, and a *Miss* makes it 30% weaker. Six Excellents beat six Misses by about a length. Letting a prompt go by costs nothing, and they stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
+- **Whip timing** is a switch for the whole table, set before each race. When it's on, a marker runs round your whip button near the finish. Tap as it crosses the gold. *Excellent* (the green center) makes that whip 50% stronger, *Great* (the gold) 20% stronger, *Good* (just outside) leaves it as normal, and a *Miss* makes it 30% weaker. Six Excellents beat six Misses by a little over half a length. Letting a prompt go by costs nothing, and they stop while you're boxed in. Difficulty changes a little from race to race and is close to the same for every player.
 - Your jockey steers whenever you leave the pad alone. After you let go, they keep your path for two seconds, then go back to finding the best one.
-- Leave the buttons alone and the jockey rides a steady race. A good ride is worth a few lengths; it won't turn a slow horse into a fast one.
+- Leave the buttons alone and the jockey rides a steady race. A sharp ride is worth about two lengths; it won't turn a slow horse into a fast one.
 
 The TV calls *Final stretch* about three seconds before the first rider's whip button can light up.
 
 Every rider's horse carries an arrow in their stable's main color. Names stay on the running order.
 
-### How hard is it?
+### Prediction and luck
 
-Computer riders use one to three of their six whips and get a clean break one time in five. Against them, with an even horse, simulated riders finish like this:
+Three steps, kept apart on purpose:
 
-| Ride | Average finish | Wins | Top three |
-| --- | --- | --- | --- |
-| Buttons left alone | 4th to 5th | 7% | 39% |
-| Casual: some clean breaks, loose timing | 3rd | 29% | 64% |
-| Decent: half clean breaks, mostly Great or better | 2nd to 3rd | 39% | 74% |
-| Sharp: always a clean break, mostly Excellent | 2nd or better | 60% | 94% |
+1. **Prediction** (`predict.ts`) uses the numbers alone: abilities, style, jockey, gate and distance. It has no luck in it, and it sets the odds on the track board.
+2. **The race** (`race.ts`) starts from the same numbers and adds luck: how each horse feels that day, how it breaks and what traffic it meets. This is the race on the TV.
+3. **Riding** replaces the computer rider with you. It is tuned to change the result as little as possible.
+
+The luck is set to match real betting favorites, who win about 38% of races. Over 1,200 simulated races:
+
+| Predicted | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Wins | 38% | 22% | 15% | 9% | 6% | 6% | 3% | 1% |
+
+### What is a ride worth?
+
+The horses you can pick are a cut above the field and usually start as the first or second favorite. Over 240 races, simulated riders finish like this:
+
+| Ride | Average finish | Wins | Top three | Against a computer rider |
+| --- | --- | --- | --- | --- |
+| Computer rider | 3.2 | 22% | 65% | |
+| Buttons left alone | 4.0 | 13% | 46% | 1.2 lengths worse |
+| Casual: some clean breaks, loose timing | 3.3 | 24% | 61% | about even |
+| Decent: half clean breaks, mostly Great or better | 3.1 | 24% | 67% | about even |
+| Sharp: always a clean break, mostly Excellent | 2.1 | 44% | 87% | 2.2 lengths better |
 
 ## Tracks
 
@@ -54,17 +69,17 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not in the test
 
-Weather, sound, injuries, jockey abilities, minor races, and rating or handicapping of any kind. The odds on the tote board are decoration.
+Weather, sound, injuries, jockey abilities and minor races.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The race: pure TypeScript. `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The race: pure TypeScript. `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `simulate.ts`, which runs races in bulk. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360. |
 | `src/app/` | The host, the TV and the phone. Phones never download three.js. |
-| `test/` | Track measurements and race rules (Vitest). |
+| `test/` | Track measurements, race rules and the prediction (Vitest). |
 
 ## Develop
 

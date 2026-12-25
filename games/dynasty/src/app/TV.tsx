@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { joinUrl, newRoomCode } from '@shared/net';
 import { CIRCUIT, layoutOf, meeting } from '../engine/circuit';
+import { predict } from '../engine/predict';
 import { behind, clock, margin, order, stretchCall, togo, WHIPS } from '../engine/race';
 import { ground, miles, MILE, type Layout } from '../engine/track';
 import { Retro } from '../tv/kit';
@@ -63,7 +64,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       const names = host.now.runners.map((r) => r.name).join();
       const seat = (g: number) => host.seats.find((s) => s.gate === g);
       if (w.field !== names) {
-        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : null)));
+        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : null)), predict(host.now.runners, layoutOf(host.track).distance).map((f) => f.odds));
         w.field = names;
       }
       scene.frame(w.retro, host.prev, host.now, host.between, dt, host.seats.flatMap((s) => (s.gate === null ? [] : [s.gate])));

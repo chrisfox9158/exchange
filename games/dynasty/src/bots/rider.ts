@@ -10,13 +10,13 @@ export interface RiderMood {
   /** Metres between uses. */
   every: number;
   settles: boolean;
-  /** Whips it will use, out of six. Computers ride below their best so a decent ride is rewarded. */
+  /** Whips it will use, out of six. Computers ride about as well as a typical person, so a table that skips riding a race loses nothing. */
   uses: number;
 }
 
 export function mood(style: Style, random: () => number): RiderMood {
   const late = { front: 300, stalker: 330, midpack: 350, closer: 370 }[style];
-  return { jump: random() < 0.2 ? 0.05 + random() * 0.15 : null, goes: late - 60 + random() * 90, every: 38 + random() * 22, settles: random() < 0.5, uses: 1 + Math.floor(random() * 3) };
+  return { jump: random() < 0.65 ? 0.05 + random() * 0.15 : null, goes: late + 40 + random() * 90, every: 38 + random() * 22, settles: random() < 0.3, uses: 4 + Math.floor(random() * 3) };
 }
 
 export function ride(v: RideView, m: RiderMood, style: Style): { reins: boolean; whip: boolean } {

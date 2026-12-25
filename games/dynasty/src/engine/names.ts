@@ -8,12 +8,12 @@ const STYLES: Style[] = ['front', 'front', 'stalker', 'stalker', 'midpack', 'mid
 
 export const STYLE_NAMES: Record<Style, string> = { front: 'Front-runner', stalker: 'Stalker', midpack: 'Midpack', closer: 'Closer' };
 
-/** Horses a player can pick from in the race test: equal in total, different in how they win. */
+/** Horses a player can pick from in the race test: close in total, different in how they win. All are a cut above the field, so they usually start among the favorites. */
 export const PICKS: Horse[] = [
-  { name: 'Paper Moon', owner: null, style: 'front', speed: 80, accel: 84, stamina: 76, strength: 70, heart: 78, jockey: 78 },
-  { name: 'Copper Penny', owner: null, style: 'stalker', speed: 79, accel: 77, stamina: 77, strength: 78, heart: 75, jockey: 78 },
-  { name: 'Slow Dance', owner: null, style: 'midpack', speed: 77, accel: 74, stamina: 78, strength: 80, heart: 76, jockey: 78 },
-  { name: 'Last Call', owner: null, style: 'closer', speed: 81, accel: 72, stamina: 81, strength: 72, heart: 84, jockey: 78 },
+  { name: 'Paper Moon', owner: null, style: 'front', speed: 83, accel: 84, stamina: 79, strength: 70, heart: 78, jockey: 78 },
+  { name: 'Copper Penny', owner: null, style: 'stalker', speed: 82, accel: 77, stamina: 80, strength: 78, heart: 75, jockey: 78 },
+  { name: 'Slow Dance', owner: null, style: 'midpack', speed: 80, accel: 74, stamina: 81, strength: 80, heart: 76, jockey: 78 },
+  { name: 'Last Call', owner: null, style: 'closer', speed: 84, accel: 72, stamina: 84, strength: 72, heart: 84, jockey: 78 },
 ];
 
 /** Fills the gate around the players: styles spread out, abilities close, one name in eight a joke. */
