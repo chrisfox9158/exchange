@@ -39,7 +39,7 @@ shared/              code a game imports as @shared/...
   useHeld.ts         a React hook that holds old values while an animation plays
   net.ts             room codes and the TV-to-phone connection, with each game's own message types
   rng.ts             one seeded random step
-tsconfig.json, vitest.config.ts and package.json at the root tie it together
+tsconfig.json, vitest.config.ts, vitest.setup.ts and package.json at the root tie it together
 ```
 
 One `package.json` and one `node_modules` serve the whole repo. The `@shared` alias is set in three places that must agree: `tsconfig.json` (`paths`), each game's `vite.config.ts` and `vitest.config.ts`.
