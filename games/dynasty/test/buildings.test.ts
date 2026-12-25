@@ -32,10 +32,9 @@ describe('building', () => {
     expect(why(two, build('track'))).toMatch(new RegExp(`${BUILDS} levels a year`));
     expect(why(ranch(two, 1, 2), build('track'))).toBeUndefined();
   });
-  it('needs the cash, the ranch and a building that is open', () => {
+  it('needs the cash and the ranch', () => {
     const st = ranch(fresh());
     expect(why(fresh(), build('racing'))).toMatch(/ranch/);
-    expect(why(st, { type: 'build', stable: 's0', what: 'scouting' })).toMatch(/isn’t open/);
     st.stables[0]!.cash = 10_000;
     expect(why(st, build('racing'))).toMatch(/cash/);
     expect(why(rich(st, { track: TOP }), build('track'))).toMatch(/any better/);

@@ -45,7 +45,7 @@ export function Stable({ view, open, tell }: { view: SeasonView; open: Open; tel
 export const placeOf = (h: HorseView) => (h.foal ? 'Joins next year' : h.place === 'field' ? 'Waiting for a stall' : h.carrying ? 'In foal' : h.sex === 'filly' ? (h.breed ?? 'Ready to breed') : h.fee ? `Stands for ${short(h.fee)}` : 'At stud, closed');
 
 export const SeenRow = ({ h, open, side }: { h: Seen; open: Open; side: React.ReactNode }) => (
-  <button className="hr" onClick={() => open(h.id)}><Portrait hide={h.hide} foal={h.foal} /><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}<small>{h.about}{h.out ? `. ${h.out}` : ''}</small></b><em>{side}</em></button>
+  <button className="hr" onClick={() => open(h.id)}><Portrait hide={h.hide} foal={h.foal} /><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}<small>{h.about}{h.out ? `. ${h.out}` : h.report ? '. Scouted' : ''}</small></b><em>{side}</em></button>
 );
 export const free = (view: SeasonView) => { const n = view.me.stalls.racing - view.me.horses.filter((h) => h.place === 'racing').length; return `${n} free ${n === 1 ? 'stall' : 'stalls'}`; };
 export function Market({ view, open, tell }: { view: SeasonView; open: Open; tell: Tell }) {
@@ -67,7 +67,7 @@ export function Other({ h, view, tell, onBack }: { h: Seen; view: SeasonView; te
   const deal = view.market.find((m) => m.id === h.id), run = view.field?.minor.find((r) => r.id === h.id), price = view.cards.minor.claiming;
   const market = view.now.step === 'ranch' || (view.now.step === 'auction' && !view.sale?.live);
   return (
-    <OtherHorse h={h} view={view} onBack={onBack}>
+    <OtherHorse h={h} view={view} tell={tell} onBack={onBack}>
       {view.field && h.owner && h.owner !== view.me.id && [...view.field.main, ...view.field.minor].some((r) => r.id === h.id) && <TipOff id={h.id} view={view} tell={tell} />}
       {deal ? <div className="box">{sure ? <div className="pick2"><button className="yes" onClick={() => { tell({ type: 'buy', target: h.id }); onBack(); }}>Pay {money(deal.price)}</button><button onClick={() => setSure(false)}>Not now</button></div> : <button className="wide yes" disabled={!!deal.cant} onClick={() => setSure(true)}>{deal.cant ?? `Buy for ${money(deal.price)}`}</button>}</div>
         : run && price && !run.mine ? <Claim run={run} price={price} view={view} tell={tell} />

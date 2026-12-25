@@ -11,11 +11,12 @@ import { LONGEST } from './horseNames';
 import { afterRun, ailing, billFor, CARE, CHECK, mend, misses, scratchOdds, settleLegs, type Care } from './health';
 import type { Ability, Horse } from './horse';
 import { overall, afterRace, afterWeek, birthday, FEED, geld, raceDay, tired, type Feed, type Week } from './life';
-import { appraise, buy, buyPlain, cantBid, cantBuy, hammer, openingSale, quickSell, selling, settleClaims, stockBarn } from './market';
+import { appraise, buy, buyPlain, cantBid, cantBuy, cantTrade, hammer, openingSale, quickSell, selling, settleClaims, stockBarn, trade } from './market';
 import { coach, badHabit, firstPeople, mount, personOf, riderOf, seatRiders, staffOf, trainerOf } from './people';
 import { paySheet, place } from './placing';
 import { predict } from './predict';
 import { deal, JUICE, lifted, rounds, sampling, sendAway, tipOff, turnUp, verdicts, whispers, type Cheat } from './shady';
+import { comeBack, newTrips, preview, recall, scout, shut as shutGates } from './scouting';
 import { check, host, noTally, pitch, signDeal, type Terms } from './sponsors';
 import { answerVisit, dinner, hire, knock, letGo, offerJob, openSigning, opinion, plan, settlePeople, settlePride, signAll, type Project } from './staff';
 import {
@@ -42,8 +43,8 @@ export type SeasonAction =
   | { type: 'sell'; stable: string; horse: string }
   | { type: 'ask'; stable: string; horse: string; price: number | null }
   | { type: 'consign'; stable: string; horse: string; on: boolean }
-  | { type: 'offer'; stable: string; target: string; amount: number | null }
-  | { type: 'answer'; stable: string; horse: string; from: string; yes: boolean }
+  | { type: 'offer'; stable: string; target: string; amount: number | null; with?: string }
+  | { type: 'answer'; stable: string; horse: string; from: string; yes: boolean; back?: number }
   | { type: 'bid'; stable: string; lot: number; amount: number }
   | { type: 'breed'; stable: string; horse: string; stud: string }
   | { type: 'fee'; stable: string; horse: string; fee: number | null }
@@ -79,6 +80,13 @@ export type SeasonAction =
   | { type: 'sendAway'; stable: string }
   /** Pays to have a rival's runner tested, or null to forget it. */
   | { type: 'tipOff'; stable: string; target: string | null }
+  /** Sends a scout to a horse or to a whole stable, or calls one back. */
+  | { type: 'scout'; stable: string; target: string; off?: boolean }
+  | { type: 'watch'; stable: string; who: string; off?: boolean }
+  /** Closes the gates to scouts for a week. */
+  | { type: 'shut'; stable: string; on: boolean }
+  /** Lets anyone see a horse's real numbers. */
+  | { type: 'books'; stable: string; horse: string; on: boolean }
   | { type: 'ready'; stable: string; on: boolean }
   | { type: 'finish'; slot: Slot; order: string[] }
   /** From the TV: the hammer falls on the horse in the ring. */
@@ -275,27 +283,51 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       else if (step === 'auction') return no('This year’s auction is already set');
       else mine!.consigned = action.on;
       break;
+    case 'books':
+      if (!open) return no(shut);
+      if (mine!.life.age < 2) return no('Its numbers show when it turns 2');
+      mine!.books = action.on;
+      break;
     case 'offer': {
       if (!open) return no(shut);
-      st.offers = st.offers.filter((o) => !(o.from === s.id && o.horse === action.target));
+      const old = st.offers.find((o) => o.from === s.id && o.horse === action.target);
+      st.offers = st.offers.filter((o) => o !== old);
       if (action.amount === null) break;
       const owner = stableOf(st, target?.owner ?? null);
       if (!target || !owner || target.life.age < 2) return no('That horse isn’t for sale');
-      const why = cantBuy(st, s, target, action.amount);
+      const give = action.with ? st.horses[action.with] : undefined;
+      if (action.with && (!give || listed(give))) return no('That horse can’t be part of it');
+      if (!give && !action.amount) return no('Offer something for it');
+      const why = cantTrade(st, s, target, action.amount, give);
       if (why) return no(why);
-      st.offers.push({ from: s.id, horse: target.id, amount: action.amount });
+      // Meeting the owner's own price settles it.
+      if (old?.back !== undefined && action.amount >= old.back && old.with === action.with) {
+        if (st.matings.some((m) => m.mare === target.id)) return no('She is carrying a foal until week 4');
+        if (give) { trade(st, s, target, action.amount, give); bringIn(st, s); }
+        else buy(st, s, target, action.amount);
+        bringIn(st, owner);
+        break;
+      }
+      st.offers.push({ from: s.id, horse: target.id, amount: action.amount, ...(give && { with: give.id }) });
       break;
     }
     case 'answer': {
       if (!open) return no(shut);
       const deal = st.offers.find((o) => o.from === action.from && o.horse === action.horse);
       if (!deal) return no('That offer is gone');
+      if (action.back !== undefined) {
+        if (action.back <= deal.amount) return no('Ask for more than the offer');
+        deal.back = action.back;
+        break;
+      }
       st.offers = st.offers.filter((o) => o !== deal);
       if (!action.yes) break;
       if (st.matings.some((m) => m.mare === mine!.id)) return no('She is carrying your foal until week 4');
       const buyer = stableOf(st, deal.from)!;
-      if (cantBuy(st, buyer, mine!, deal.amount)) return no(`${buyer.name} can’t take the horse any more`);
-      buy(st, buyer, mine!, deal.amount);
+      const give = deal.with ? st.horses[deal.with] : undefined;
+      if ((deal.with && !give) || cantTrade(st, buyer, mine!, deal.amount, give)) return no(`${buyer.name} can’t take the horse any more`);
+      if (give) { trade(st, buyer, mine!, deal.amount, give); bringIn(st, buyer); }
+      else buy(st, buyer, mine!, deal.amount);
       bringIn(st, s);
       break;
     }
@@ -440,6 +472,19 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       if (why) return no(why);
       break;
     }
+    case 'scout':
+    case 'watch': {
+      const to = action.type === 'scout' ? { horse: target } : { stable: stableOf(st, action.who) };
+      const why = action.off ? (step === 'ranch' ? recall(st, s, action.type === 'scout' ? action.target : action.who) : 'They have already gone') : scout(st, s, to);
+      if (why) return no(why);
+      break;
+    }
+    case 'shut': {
+      if (step !== 'ranch') return no(shut);
+      const why = shutGates(st, s, action.on);
+      if (why) return no(why);
+      break;
+    }
     case 'tipOff': {
       if (step !== 'gate') return no('The stewards want to see the field first');
       const why = tipOff(st, s, target);
@@ -484,6 +529,7 @@ function leave(st: Season) {
     st.calls = {};
     st.offers = [];
     st.visits = {};
+    st.spotted = {};
   }
   if (step === 'signing') signAll(st);
   if (step === 'auction') st.offers = [];
@@ -539,6 +585,7 @@ function arrive(st: Season) {
       s.before = s.legend;
       bringIn(st, s);
     }
+    newTrips(st);
     openSigning(st);
     spring(st);
   }
@@ -547,9 +594,11 @@ function arrive(st: Season) {
     fillPool(st);
     openingSale(st);
     stockBarn(st);
+    preview(st);
     pruneTree(st);
   }
   if (step === 'ranch') {
+    comeBack(st);
     const asked = st.samples.filter((x) => x.by).map((x) => x.stable);
     st.now.week--; // the samples belong to last week's races
     verdicts(st);
@@ -579,6 +628,7 @@ function arrive(st: Season) {
   }
   if (step === 'race') vote(st);
   if (step === 'ceremony') {
+    comeBack(st);
     verdicts(st);
     honors(st);
   }

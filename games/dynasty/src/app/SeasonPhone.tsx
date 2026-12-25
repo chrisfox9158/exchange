@@ -6,7 +6,8 @@ import { lastName } from '../engine/peopleNames';
 import { distanceName } from '../engine/track';
 import { weatherName } from '../engine/weather';
 import type { Say, See } from './host';
-import { OwnHorse, State, Tiers, type Page } from './HorsePage';
+import { ABILITIES } from '../engine/horse';
+import { ABILITY, OwnHorse, State, Tiers, type Page } from './HorsePage';
 import { Clock, free, Market, Money, Other, Rivals, SeenRow, Stable, type Open, type Tell } from './Lists';
 import { Cloth, money, ordinal, short, Silks } from './pieces';
 import { backdrop, Portrait, type Place } from './Portrait';
@@ -102,7 +103,7 @@ function Catalogue({ view, open }: { view: SeasonView; open: Open }) {
       <div className="pane">
       <h1>{over ? 'How they sold' : 'Tonight’s horses'}<em>{over ? '' : free(view)}</em></h1>
       <div className="stack tight">{lots.map((l) => <SeenRow key={l.id} h={l} open={open} side={over ? <small>{l.sold ?? 'Not sold'}</small> : <>{short(l.start)}<small>Starts at</small></>} />)}</div>
-      {!over && <p className="fine">Everyone bids from their phone. To make room, sell a horse under Stable.</p>}
+      {!over && <p className="fine">Everyone bids from their phone. Tap a horse to have it scouted first. To make room, sell one under Stable.</p>}
       </div>
     </>
   );
@@ -117,9 +118,9 @@ function Bidding({ view, tell }: { view: SeasonView; tell: Tell }) {
       <div className="pane ring">
       <h1>{lot.name}<em>Rated {lot.tier}</em></h1>
       <p className="sub">{lot.about}. {lot.style}. By {lot.sire}, out of {lot.dam}</p>
-      <Tiers h={lot} />
+      {lot.report ? <><div className="tiers known">{ABILITIES.map((k) => <div key={k}><b>{lot.report!.now[k]}</b><span>{k === 'accel' ? 'Accel' : ABILITY[k]}</span></div>)}</div>{lot.report.prime && <p className="kv"><span>{lot.report.prime} at its best</span><b>{lot.report.temper}, {lot.report.mud.toLowerCase()}</b></p>}</> : <Tiers h={lot} />}
       <p className="kv"><span>{lot.record}</span><b>Worth about {short(lot.worth)}</b></p>
-      <div className={top ? 'high mine' : 'high'}>{live ? <><small>{high ? 'High bid' : 'Opens at'}</small><strong>{money(high ? high.amount : next)}</strong><span>{high ? (top ? 'You' : high.name) : 'No bids yet'}</span></> : <><small>Sold</small><strong>{lot.sold ? lot.sold.split(', ')[1] : 'No sale'}</strong><span>{lot.sold?.split(', ')[0] ?? 'Nobody bid'}</span></>}</div>
+      <div className={top ? 'high mine' : 'high'}>{live ? <><small>{high ? 'High bid' : 'Opens at'}</small><strong>{money(high ? high.amount : next)}</strong><span>{high ? (top ? 'You' : high.name) : 'No bids yet'}</span></> : <><small>{lot.sold ? 'Sold' : 'Hammer down'}</small><strong>{lot.sold ? lot.sold.split(', ')[1] : 'No sale'}</strong><span>{lot.sold?.split(', ')[0] ?? 'Nobody bid'}</span></>}</div>
       <div className="bids">
         <button className="main" disabled={!live || top || !!cant || me.ready} onClick={() => tell({ type: 'bid', lot: at, amount: next })}>{top ? 'You have the high bid' : cant ?? `Bid ${money(next)}`}</button>
         <div className="pick2">{steps.slice(1).map((n) => <button key={n} disabled={!live || top || !!cant || me.ready || n > me.cash} onClick={() => tell({ type: 'bid', lot: at, amount: n })}>{short(n)}</button>)}

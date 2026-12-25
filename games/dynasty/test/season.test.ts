@@ -158,7 +158,7 @@ describe('what a phone sees', () => {
     const view = seasonView(st, 's0', { left: null, racing: false });
     for (const s of view.table) {
       expect(Object.keys(s).sort()).toEqual(['color', 'horses', 'id', 'legend', 'name', 'owner', 'ready', 'staff']);
-      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'hurt', 'id', 'name', 'out', 'owner', 'record', 'sire', 'style', 'tier', 'tiers', 'worth']);
+      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'hurt', 'id', 'name', 'out', 'owner', 'record', 'report', 'sending', 'sire', 'style', 'tier', 'tiers', 'worth']);
     }
     expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained|condition"|promise"|seasoning/);
     expect(view.me.claim).toBeNull();

@@ -8,7 +8,7 @@ import { add, freeStalls, pay, PLAIN_PRICE, stableOf, type GameHorse, type Seaso
 // --- What it is worth ---
 
 /** The middle of each tier. A price rests on what anyone can see, so it never gives away a hidden number. */
-const POINTS: Record<Tier, number> = { S: 87, A: 81.5, B: 76.5, C: 71.5, D: 66.5, F: 60 };
+export const POINTS: Record<Tier, number> = { S: 87, A: 81.5, B: 76.5, C: 71.5, D: 66.5, F: 60 };
 const BY_AGE: Record<number, number> = { 1: 0.6, 2: 1, 3: 1.1, 4: 1, 5: 0.8, 6: 0.55, 7: 0.35 };
 export const round = (n: number) => { const by = n < 20_000 ? 1_000 : n < 200_000 ? 5_000 : 25_000; return Math.max(1_000, Math.round(n / by) * by); };
 /** A fair price from its tier, age, record and breeding. */
@@ -30,6 +30,7 @@ export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * 
 export function hand(st: Season, h: GameHorse, to: Stable) {
   h.owner = to.id;
   h.asking = null;
+  h.books = false;
   h.consigned = false;
   if (h.place === 'breeding') h.place = freeStalls(st, to, 'breeding') > 0 ? 'breeding' : 'field';
   if (h.place !== 'breeding' && h.life.age > 1) {
@@ -39,7 +40,7 @@ export function hand(st: Season, h: GameHorse, to: Stable) {
   h.job = { name: 'rest', hard: false };
   h.feed = 'oats';
   h.fee = null;
-  st.offers = st.offers.filter((o) => o.horse !== h.id);
+  st.offers = st.offers.filter((o) => o.horse !== h.id && o.with !== h.id);
 }
 /** Why this stable can't take this horse at this price, or null. */
 export function cantBuy(st: Season, s: Stable, h: GameHorse, price: number): string | null {
@@ -56,18 +57,41 @@ export function buy(st: Season, s: Stable, h: GameHorse, price: number) {
   h.told = [];
   hand(st, h, s);
 }
+/** Why a trade can't happen, or null. The horse going the other way frees a stall on each side. */
+export function cantTrade(st: Season, s: Stable, h: GameHorse, amount: number, give?: GameHorse): string | null {
+  if (!give) return cantBuy(st, s, h, amount);
+  const owner = stableOf(st, h.owner);
+  if (!owner || owner === s || give.owner !== s.id) return 'That trade is off';
+  if (give.life.age < 2) return 'A foal stays with its mother until it is 2';
+  if (st.matings.some((m) => m.mare === give.id || m.mare === h.id)) return 'A mare can’t move while she is carrying';
+  if (s.cash < amount) return 'Not enough cash';
+  const kind = (x: GameHorse) => (x.place === 'breeding' ? 'breeding' : 'racing');
+  if (kind(h) !== kind(give)) for (const [who, x] of [[s, h], [owner, give]] as const) if (freeStalls(st, who, kind(x)) < 1) return who === s ? `No free ${kind(x)} stall` : `${owner.name} has no stall for ${give.life.name}`;
+  return null;
+}
+/** Both horses change hands at once, with cash to even it up. */
+export function trade(st: Season, s: Stable, h: GameHorse, amount: number, give: GameHorse) {
+  const owner = stableOf(st, h.owner)!;
+  pay(st, s, `Traded ${give.life.name} for ${h.life.name}`, -amount);
+  pay(st, owner, `Traded ${h.life.name} for ${give.life.name}`, amount);
+  st.news.unshift(`${s.name} got ${h.life.name} from ${owner.name} for ${give.life.name}${amount ? ` and $${amount.toLocaleString('en-US')}` : ''}.`);
+  h.told = give.told = [];
+  give.owner = null; // both stalls are empty for a moment
+  hand(st, h, s);
+  hand(st, give, owner);
+}
 export function quickSell(st: Season, s: Stable, h: GameHorse) {
   pay(st, s, `Sold ${h.life.name}`, quickPrice(st, h));
   toBarn(st, h);
 }
 /** Off to a little-known barn. Horses done racing leave the game. */
 export function toBarn(st: Season, h: GameHorse) {
-  st.offers = st.offers.filter((o) => o.horse !== h.id);
+  st.offers = st.offers.filter((o) => o.horse !== h.id && o.with !== h.id);
   if (h.place === 'breeding' || h.life.age > 7 || h.life.age < 2 || h.out?.kind === 'career') {
     st.sale.lots = st.sale.lots.filter((l) => l.horse !== h.id);
     return void delete st.horses[h.id];
   }
-  Object.assign(h, { owner: null, place: 'racing', asking: null, consigned: false });
+  Object.assign(h, { owner: null, place: 'racing', books: false, asking: null, consigned: false });
 }
 
 // --- The sale barn ---

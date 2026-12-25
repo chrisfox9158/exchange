@@ -9,6 +9,7 @@ import { JOB_NAMES, JOBS, type JobName } from '../engine/season';
 import { backdrop, useTint, Portrait, type Place } from './Portrait';
 import { money, short } from './pieces';
 import type { Ask } from './host';
+import { Known, Send } from './Scouts';
 import type { Branch, HorseView, SeasonView, Seen } from './seasonView';
 
 export const ABILITY: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', agility: 'Agility', grit: 'Grit' };
@@ -222,11 +223,12 @@ function Options({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell
   if (now) return <div className="sure"><p>{now[2]}</p><div className="pick2"><button className="no" onClick={() => { tell(now[3]); setSure(null); }}>{now[0]}</button><button onClick={() => setSure(null)}>Keep things as they are</button></div></div>;
   return (
     <div className="list">
-      {h.offers.map((o) => <div key={o.from} className="box offer"><p><b>{o.name}</b> offers <b>{money(o.amount)}</b></p><div className="pick2"><button className="yes" onClick={() => tell({ type: 'answer', horse: h.id, from: o.from, yes: true })}>Sell</button><button onClick={() => tell({ type: 'answer', horse: h.id, from: o.from, yes: false })}>No</button></div></div>)}
+      {h.offers.map((o) => <Bid key={o.from} h={h} o={o} tell={tell} />)}
       {h.place === 'field' && <button className="act" onClick={() => (full ? setSure('swap') : tell({ type: 'swap', horse: h.id, out: null }))}><b>Bring it into a stall<small>It can’t train or race from the field</small></b><em>{full ? 'Swap' : ''}</em></button>}
       {priced ? (
         <div className="box"><Price value={ask} set={setAsk} /><div className="pick2"><button className="yes" onClick={() => { tell({ type: 'ask', horse: h.id, price: ask }); setPriced(false); }}>Ask this price</button><button onClick={() => { tell({ type: 'ask', horse: h.id, price: null }); setPriced(false); }}>Not for sale</button></div></div>
       ) : <button className="act" onClick={() => setPriced(true)}><b>Name a price<small>Any stable can buy it for that</small></b><em>{h.asking ? short(h.asking) : 'Not for sale'}</em></button>}
+      <button className="act" aria-pressed={h.books} onClick={() => tell({ type: 'books', horse: h.id, on: !h.books })}><b>Show everyone its real numbers<small>Buyers pay more for what they can see</small></b><em>{h.books ? 'Yes' : 'No'}</em></button>
       {view.now.step === 'ranch' && <button className="act" aria-pressed={h.consigned} onClick={() => tell({ type: 'consign', horse: h.id, on: !h.consigned })}><b>Send to next year’s auction<small>It sells to the highest bid</small></b><em>{h.consigned ? 'Yes' : 'No'}</em></button>}
       {big.map(([name, side]) => <button key={name} className="act" onClick={() => setSure(name)}><b>{name}</b><em>{side}</em></button>)}
       {h.mayName && <Rename h={h} tell={tell} />}
@@ -234,8 +236,22 @@ function Options({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell
   );
 }
 
-/** Someone else's horse: letters, not numbers. */
-export function OtherHorse({ h, view, onBack, children }: { h: Seen; view: SeasonView; onBack: () => void; children?: ReactNode }) {
+/** One offer for your horse: take it, name your own price, or turn it down. */
+function Bid({ h, o, tell }: { h: HorseView; o: HorseView['offers'][number]; tell: Tell }) {
+  const [more, setMore] = useState(false), [want, setWant] = useState(Math.max(o.amount + 5_000, h.worth - (o.give?.worth ?? 0)));
+  const say = (a: { yes: boolean; back?: number }) => tell({ type: 'answer', horse: h.id, from: o.from, ...a });
+  return (
+    <div className="box offer">
+      <p><span><b>{o.name}</b> offers <b>{[o.give?.name, o.amount && money(o.amount)].filter(Boolean).join(' and ')}</b></span></p>
+      {o.give && <p className="fine">{o.give.name}: {o.give.about.toLowerCase()}, rated {o.give.tier}, {o.give.record.toLowerCase()}. Worth about {money(o.give.worth)}{o.give.report?.prime ? `, ${o.give.report.prime} at its best` : ''}.</p>}
+      {o.back !== null ? <p className="fine">You asked for {money(o.back)}. It’s up to them now.</p> : more ? <><Price value={want} set={setWant} min={o.amount + 1_000} /><div className="pick2"><button className="yes" onClick={() => say({ yes: false, back: want })}>Ask for this</button><button onClick={() => setMore(false)}>Never mind</button></div></>
+        : <div className="pick2 three"><button className="yes" onClick={() => say({ yes: true })}>{o.give ? 'Trade' : 'Sell'}</button><button onClick={() => setMore(true)}>Ask more</button><button onClick={() => say({ yes: false })}>No</button></div>}
+    </div>
+  );
+}
+
+/** Someone else's horse: letters, or numbers once a scout has been or its owner shows them. */
+export function OtherHorse({ h, view, tell, onBack, children }: { h: Seen; view: SeasonView; tell: Tell; onBack: () => void; children?: ReactNode }) {
   const owner = view.table.find((s) => s.id === h.owner);
   return (
     <>
@@ -243,20 +259,35 @@ export function OtherHorse({ h, view, onBack, children }: { h: Seen; view: Seaso
       <div className="pane">
         <h1>{h.name}<em>Rated {h.tier}</em></h1>
         <p className="sub">{h.about}. {h.style}</p>
-        <Tiers h={h} />
-        <Rows rows={[['Record', h.record], ['Sire', h.sire], ['Dam', h.dam], ['Owner', owner?.name ?? 'A little-known barn'], ['Worth about', money(h.worth)]]} />
+        {h.report ? <Known h={h} /> : <Tiers h={h} />}
+        <Rows rows={[['Record', h.record], ['Family', `${h.sire}, ${h.dam}`], ['Owner', owner?.name ?? 'A little-known barn'], ['Worth about', money(h.worth)]]} />
+        <Send h={h} tell={tell} />
         {children}
-        <p className="fine">Letters run from S down to F and compare it with others its age.</p>
+        {!h.report && <p className="fine">Letters run from S down to F and compare it with others its age.</p>}
       </div>
     </>
   );
 }
 export const Tiers = ({ h }: { h: Pick<Seen, 'tiers'> }) => <div className="tiers">{ABILITIES.map((k) => <div key={k}><b className={`t${h.tiers[k]}`}>{h.tiers[k]}</b><span>{k === 'accel' ? 'Accel' : ABILITY[k]}</span></div>)}</div>;
 
-/** Offers for a horse that isn't for sale at a set price. */
+/** Offers for a horse that isn't for sale at a set price: cash, one of your own horses, or both. */
 export function Offer({ h, view, tell }: { h: Seen; view: SeasonView; tell: Tell }) {
-  const [amount, setAmount] = useState(h.worth);
-  const out = view.offered[h.id];
-  if (out !== undefined) return <div className="box"><p>You offered {money(out)}. It stands until the ranch week ends.</p><button className="wide" onClick={() => tell({ type: 'offer', target: h.id, amount: null })}>Take it back</button></div>;
-  return <div className="box"><Price value={amount} set={setAmount} /><button className="wide yes" disabled={view.me.cash < amount} onClick={() => tell({ type: 'offer', target: h.id, amount })}>{view.me.cash < amount ? 'Not enough cash' : 'Make an offer'}</button></div>;
+  const [amount, setAmount] = useState(h.worth), [give, setGive] = useState<string | null>(null), [picking, setPicking] = useState(false);
+  const out = view.offered[h.id], mine = view.me.horses.filter((x) => !x.foal && !x.carrying), swap = mine.find((x) => x.id === give);
+  const choose = (x: HorseView | null) => { setGive(x?.id ?? null); setAmount(x ? Math.max(0, h.worth - x.worth) : h.worth); setPicking(false); };
+  if (out) return (
+    <div className="box">
+      <p>You offered {[out.give, out.amount && money(out.amount)].filter(Boolean).join(' and ')}. {out.back === null ? 'It stands until the ranch week ends.' : <b>They want {money(out.back)}{out.give ? ` and ${out.give}` : ''}.</b>}</p>
+      <div className="pick2">{out.back !== null && <button className="yes" disabled={view.me.cash < out.back} onClick={() => tell({ type: 'offer', target: h.id, amount: out.back!, ...(out.give && { with: view.me.horses.find((x) => x.name === out.give)?.id }) })}>Agree</button>}<button onClick={() => tell({ type: 'offer', target: h.id, amount: null })}>Take it back</button></div>
+    </div>
+  );
+  if (picking) return <div className="box"><h3>Which horse goes to them?</h3><div className="stack">{mine.map((x) => <button key={x.id} className="hr" onClick={() => choose(x)}><Portrait hide={x.hide} /><b>{x.name}<small>{x.about}</small></b><em>{short(x.worth)}</em></button>)}</div><button className="wide" onClick={() => choose(null)}>Cash only</button></div>;
+  const least = swap ? 0 : 1_000;
+  return (
+    <div className="box">
+      <Price value={amount} set={setAmount} min={least} />
+      <button className="act white" onClick={() => setPicking(true)}><b>{swap ? `Plus ${swap.name}` : 'Add one of your horses'}<small>{swap ? `Worth about ${money(swap.worth)}. Tap to change` : 'Trade instead of paying it all in cash'}</small></b></button>
+      <button className="wide yes" disabled={view.me.cash < amount} onClick={() => tell({ type: 'offer', target: h.id, amount, ...(swap && { with: swap.id }) })}>{view.me.cash < amount ? 'Not enough cash' : swap ? 'Offer the trade' : 'Make an offer'}</button>
+    </div>
+  );
 }

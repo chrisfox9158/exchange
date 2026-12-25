@@ -6,7 +6,8 @@ import { BUILDS, OPEN, PAIRS_AT, priceOf, stallsIn, type Building } from '../eng
 import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
-import { appraise, cantBid, nextBid, round } from '../engine/market';
+import { appraise, cantBid, nextBid, POINTS, round } from '../engine/market';
+import { atOnce, cantScout, freeTrips } from '../engine/scouting';
 import { cantDope, heatOf, priceFrom, TIP_OFF, type Cheat } from '../engine/shady';
 import { badHabit, staffOf, trainerOf, type Role } from '../engine/people';
 import { HOSTS_AT } from '../engine/sponsors';
@@ -20,8 +21,31 @@ function opinion(id: string, h: GameHorse): number {
   for (const c of `${id} ${h.id} ${h.marks}`) x = (x * 31 + c.charCodeAt(0)) % 100_003;
   return ((x * 7919) % 1009) / 1009;
 }
-/** What it would pay for a horse, before looking in the bank. */
-const fancy = (st: Season, id: string, h: GameHorse) => appraise(st, h) * (0.7 + opinion(id, h) * 0.65);
+/** What it would pay for a horse, before looking in the bank. A scout's report counts for more than a feeling: a horse
+ *  that will be better than its letter says is worth more, and one that won't is worth less. */
+function fancy(st: Season, id: string, h: GameHorse): number {
+  const seen = stableOf(st, id)?.reports[h.id], fair = appraise(st, h);
+  if (!seen || h.life.age > 4) return fair * (0.7 + opinion(id, h) * 0.65);
+  return fair * Math.min(1.35, Math.max(0.5, 0.85 + (seen.mid - POINTS[tierOf(overall(h.life), h.life.age)]) * 0.06));
+}
+/** Where its scouts go: the horses it could buy, dearest first, and now and then the horse it has to beat. */
+function scouting(st: Season, id: string, cash: number): SeasonAction[] {
+  const s = stableOf(st, id)!, { step, week } = st.now, out: SeasonAction[] = [];
+  let left = freeTrips(s) + (step === 'auction' && cash > 200_000 ? 1 : 0);
+  const send = (h: GameHorse) => {
+    if (left < 1 || s.reports[h.id] || cantScout(st, s, { horse: h })) return;
+    left--;
+    out.push({ type: 'scout', stable: id, target: h.id });
+  };
+  const price = cardsOf(week || 1).minor.claiming;
+  if (step === 'auction') Object.values(st.horses).filter((x) => atOnce(st, x) && x.owner !== id && x.life.age <= 3 && appraise(st, x) < cash).sort((a, b) => appraise(st, b) - appraise(st, a)).slice(0, 3).forEach(send);
+  if (step === 'gate' && price && freeStalls(st, s) > 0) st.field.minor.map((x) => st.horses[x]!).filter((x) => x.life.age <= 4 && x.owner !== id).sort((a, b) => fancy(st, id, b) - fancy(st, id, a)).slice(0, 1).forEach(send);
+  if (step === 'ranch' && freeTrips(s) > 0) {
+    const rival = Object.values(st.horses).filter((h) => h.owner && h.owner !== id && h.place === 'racing' && h.life.age <= 3).sort((a, b) => worth(b) - worth(a))[0];
+    if (rival && opinion(`${id}${st.now.year}${week}`, rival) > 0.7) send(rival);
+  }
+  return out;
+}
 /** Money it keeps back for upkeep. */
 const RESERVE = 45_000;
 /** Money it keeps when it builds, enough to see out a bad year. */
@@ -38,12 +62,22 @@ export function bidFor(st: Season, id: string): number | null {
   return amount <= Math.min(fancy(st, id, h) * need, s.cash - RESERVE) ? amount : null;
 }
 
-/** Answers to offers it has been made. It lets a horse go for a good price. */
+/** Answers to offers it has been made. It lets a horse go for a good price, and names that price when an offer is close. */
 export function answers(st: Season, id: string): SeasonAction[] {
   return st.offers.flatMap((o) => {
     const h = st.horses[o.horse];
-    return h?.owner === id ? [{ type: 'answer', stable: id, horse: h.id, from: o.from, yes: o.amount >= appraise(st, h) * (1.1 + opinion(id, h) * 0.5) } as SeasonAction] : [];
+    if (h?.owner !== id || o.back !== undefined) return [];
+    const give = o.with ? st.horses[o.with] : undefined, swap = give ? fancy(st, id, give) * 0.85 : 0, price = appraise(st, h) * (1.1 + opinion(id, h) * 0.5), back = round(price - swap);
+    const say = { type: 'answer', stable: id, horse: h.id, from: o.from, yes: o.amount + swap >= price } as const;
+    return [!say.yes && o.amount + swap >= price * 0.6 && back > o.amount ? { ...say, back } : say];
   });
+}
+
+/** What it does when an owner names a price for a horse it asked about: pays it, or walks away. */
+export function meets(st: Season, id: string, horse: string): SeasonAction | null {
+  const o = st.offers.find((x) => x.from === id && x.horse === horse), h = st.horses[horse];
+  if (!o || o.back === undefined || !h) return null;
+  return { type: 'offer', stable: id, target: horse, amount: o.back <= Math.max(o.amount, fancy(st, id, h)) * 1.1 && stableOf(st, id)!.cash - o.back > RESERVE ? o.back : null };
 }
 
 /** Signing Day. It wants the best people a third of its cash can buy, asks a few in case the first says no, and
@@ -95,6 +129,9 @@ export function manage(st: Season, id: string): SeasonAction[] {
     for (const h of horsesOf(st, id, 'breeding')) if (h.life.age > 12) out.push({ type: 'sell', stable: id, horse: h.id });
   }
   if (step === 'signing') out.push(...offers(st, id));
+  if ((step === 'auction' && st.sale.at < 0) || step === 'ranch' || step === 'gate') out.push(...scouting(st, id, cash));
+  // A stable with a champion shuts its gates before a big race, some of the time.
+  if (step === 'ranch' && cash > 200_000 && cardsOf(week).main.prize === 'grand' && racing.some((h) => tierOf(overall(h.life), h.life.age) === 'S' && opinion(`${id}${st.now.year}${week}`, h) > 0.75)) out.push({ type: 'shut', stable: id, on: true });
   const shopping = step === 'ranch' || (step === 'auction' && st.sale.at >= st.sale.lots.length);
   if (shopping) {
     let free = freeStalls(st, s);
