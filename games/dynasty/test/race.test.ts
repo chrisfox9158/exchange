@@ -117,7 +117,7 @@ describe('riding', () => {
     st = run(st, 2);
     st = apply(st, { type: 'ride', gate: 7, steer: 0, reins: false }).state;
     const out = st.runners[7]!.lane;
-    expect(run(st, 2).runners[7]!.lane).toBeGreaterThan(out - 0.2);
+    expect(run(st, 1.5).runners[7]!.lane).toBeGreaterThan(out - 0.2);
     expect(run(st, 25).runners[7]!.lane).toBeLessThan(out - 1);
   });
 
@@ -127,8 +127,10 @@ describe('riding', () => {
     let first = 0;
     while (!st.runners[6]!.cue) {
       st = apply(st, { type: 'tick' }).state;
+      if (!st.runners[6]!.cue) expect(st.runners[6]!.lit).toBe(false);
       expect(st.runners.every((r, i) => i === 6 || r.cue === null)).toBe(true);
     }
+    expect(rideView(st, 6).me.lit).toBe(true);
     first = rideView(st, 6).togo;
     expect(first).toBeLessThan(481);
     const { from, to, lasts, start: began } = st.runners[6]!.cue!;

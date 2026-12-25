@@ -161,7 +161,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .timing circle { fill: none; stroke-width: 9; }
 .timing .rim { stroke: #0b0c0e; }
 .timing .gold { stroke: #ffd75e; }
+.timing .left { stroke: #d6ffe2; }
 .timing .marker { stroke: #fff; stroke-width: 5; stroke-linecap: round; }
+.whip.gray i { background: radial-gradient(circle at 40% 30%, #7c838e, #474c55); }
 .whip.off i { filter: saturate(0.35) brightness(0.6); }
 .whip.time:not(.off) i { box-shadow: 0 7px 0 #0b0c0e, 0 0 0 5px #f0cf7a, inset 0 3px 0 #ffffff30; }
 .whip.free i { background: radial-gradient(circle at 40% 30%, #3fae68, #1a6b3a); }
