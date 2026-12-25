@@ -4,7 +4,7 @@
 
 import { cpuAction, PERSONAS, type Persona } from '../bots/cpu';
 import type { Action } from '../engine/state';
-import { activeSpotlight, blocksPlay, type Host } from './host';
+import { activeSpotlight, blocksPlay, type Host, stretchFor } from './host';
 
 /** A CPU's pause before each move on its own turn, long enough for people to read what happened. */
 const THINK_MS = 2200;
@@ -50,12 +50,13 @@ export class CpuDriver {
     const spot = activeSpotlight(show, now);
     const waitFor = Math.max(show.paceUntil, spot && blocksPlay(spot) ? spot.until : 0);
     const bidding = state.phase.kind === 'auction' || state.phase.kind === 'fire-sale';
+    const k = stretchFor(show.reading);
     let think = bidding ? 1400 + this.rand() * 2200 : state.phase.kind === 'vote' || state.phase.kind === 'founders' ? 2500 + this.rand() * 1500 : THINK_MS + this.rand() * 600;
     // Time to read the headlines that came up since the CPUs last moved (not during auctions,
     // where the countdown sets the pace).
     if (!bidding) {
       const fresh = this.host.current.feed.filter((l) => l.id > this.readUpTo && l.big && !l.privateTo);
-      think += Math.min(READ_CAP_MS, fresh.reduce((n, l) => n + l.text.length * READ_MS_PER_CHAR, 0));
+      think += Math.min(READ_CAP_MS * k, fresh.reduce((n, l) => n + l.text.length * READ_MS_PER_CHAR * k, 0));
     }
     // Never think past a countdown: act with a couple of seconds still on the clock.
     const start = Math.max(now, waitFor);

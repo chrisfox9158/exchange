@@ -2,13 +2,13 @@ import { unlockAudio } from './audio';
 import { HowToPlay } from './HowToPlay';
 import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
-import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
+import { DEFAULT_ENDING, EndingPicker, ReadingPicker, type Ending } from './Ending';
 // Test mode: the whole game on one screen. The TV on the left, every player's phone on the
 // right, switching to whoever needs to act. Nothing leaves this browser.
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Action, GameState } from '../engine/state';
-import { Host, phoneView, tvView, type HostSnapshot } from './host';
+import { Host, phoneView, readingPref, setReadingPref, tvView, type HostSnapshot, type Reading } from './host';
 import { Phone } from './phone/Phone';
 import { PieceBadge, pieceById, pieceFor, PIECES } from './pieces';
 import { TV } from './tv/TV';
@@ -106,7 +106,7 @@ export function Local({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="local">
-      <TV snap={tv} onSkip={() => host.skip()} onStallSkip={() => host.skipStalled()} />
+      <TV snap={tv} onSkip={() => host.skip()} onStallSkip={() => host.skipStalled()} onReading={(r) => host.setReading(r)} />
       <div className="local-phones">
         <nav className="phone-tabs" aria-label="Players">
           {snap.state.turnOrder.map((id) => (
@@ -155,6 +155,7 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
     }
   };
   const [ending, setEnding] = useState<Ending>(DEFAULT_ENDING);
+  const [reading, setReading] = useState<Reading>(readingPref);
   const clean = names.map((n) => n.trim()).filter(Boolean);
   return (
     <div className="setup">
@@ -211,6 +212,7 @@ function Setup({ onStart, onExit }: { onStart: (names: string[], ending: Ending,
         </button>
       </div>
       <EndingPicker value={ending} onChange={setEnding} />
+        <ReadingPicker value={reading} onChange={(r) => { setReading(r); setReadingPref(r); }} />
       <HowToPlay collapsible />
       <button
         className="primary huge"

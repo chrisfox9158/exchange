@@ -8,7 +8,7 @@ import { companyInfo, companyToll, exchangeIncomeFor, lotPrice, netWorth, shareP
 import { bankSupply, buildCost, cantBuild, inTerritory, levelOf, setOf } from '../../engine/buildings';
 import { minBid } from '../../engine/game';
 import type { Action, Deal, DealSide, GameState } from '../../engine/state';
-import { type HostSnapshot } from '../host';
+import { stretchFor, type HostSnapshot } from '../host';
 import { Alerts, MarketView, PaceCard, route } from './Extras';
 import { listOf, sideText } from '../narrate';
 import { sideValue } from '../../engine/deals';
@@ -78,7 +78,7 @@ export function Phone({ snap, me, send }: { snap: HostSnapshot; me: string; send
       </nav>
 
       {error && <div className="error" role="alert">{error}</div>}
-      <Alerts feed={snap.feed} me={me} paused={paced} />
+      <Alerts feed={snap.feed} me={me} paused={paced} stretch={stretchFor(snap.show.reading)} game={state.gameId} />
 
       {tab === 'market' ? (
         <MarketView state={held.state} me={me} />

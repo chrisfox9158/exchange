@@ -199,6 +199,8 @@ export interface GameState {
   config: Config;
   /** Seed for the next random draw. */
   seed: number;
+  /** Fixed for the whole game (the starting seed), so screens can tell one game from the next. */
+  gameId?: string;
   /** Starts at 1; goes up after every player has taken a turn. */
   round: number;
   turnOrder: string[];

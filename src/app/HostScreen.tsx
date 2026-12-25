@@ -2,14 +2,14 @@ import { unlockAudio } from './audio';
 import { HowToPlay } from './HowToPlay';
 import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
-import { DEFAULT_ENDING, EndingPicker, type Ending } from './Ending';
+import { DEFAULT_ENDING, EndingPicker, ReadingPicker, type Ending } from './Ending';
 // The TV device: shows the lobby with a room code and QR code, then hosts the game.
 // Everything is saved after each move, so a refresh (or a crashed tab) picks right back up.
 
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameState } from '../engine/state';
-import { Host, noShow, phoneView, tvView, type HostSnapshot, type RoundLog } from './host';
+import { Host, noShow, phoneView, readingPref, setReadingPref, tvView, type HostSnapshot, type Reading, type RoundLog } from './host';
 import type { FeedLine } from './narrate';
 import { HostNet, joinUrl, newRoomCode, type ToPhone } from './net';
 import { firstFreePiece, PieceBadge, pieceById, PIECES } from './pieces';
@@ -66,6 +66,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
   const saved = useRef<Saved>(loadSaved());
   const [seats, setSeats] = useState<Seat[]>(saved.current.seats);
   const [ending, setEnding] = useState<Ending>(DEFAULT_ENDING);
+  const [reading, setReading] = useState<Reading>(readingPref);
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
   const [status, setStatus] = useState('Opening the room…');
@@ -184,6 +185,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
         snap={tv}
         onSkip={() => host.skip()}
         onStallSkip={() => host.skipStalled()}
+        onReading={(r) => host.setReading(r)}
         joinPanel={
           <footer className="tv-join">
             <QR url={url} size={96} />
@@ -272,6 +274,7 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
           </div>
         )}
         <EndingPicker value={ending} onChange={setEnding} />
+        <ReadingPicker value={reading} onChange={(r) => { setReading(r); setReadingPref(r); }} />
         <button
           className="primary huge"
           disabled={seats.length < 3}

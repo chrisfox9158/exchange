@@ -9,7 +9,7 @@ import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
 import { companyLotIds, lotPrice, sharePrice, netWorth } from '../../engine/market';
 import type { GameState } from '../../engine/state';
-import { activeSpotlight, STALL_MS, TIMING, type HostSnapshot, type Show } from '../host';
+import { activeSpotlight, STALL_MS, TIMING, type HostSnapshot, type Reading, type Show } from '../host';
 import { PieceBadge, pieceFor } from '../pieces';
 import { Co, LotName, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
@@ -49,7 +49,7 @@ function useSounds(show: Show) {
 }
 
 /** The host's sound switch and volume. */
-function SoundControls() {
+function SoundControls({ reading, onReading }: { reading: Reading; onReading?: (r: Reading) => void }) {
   const [s, setS] = useState(soundSettings());
   const update = (next: typeof s) => {
     setS(next);
@@ -62,6 +62,11 @@ function SoundControls() {
         Sound {s.on ? 'on' : 'off'}
       </button>
       {s.on && <input type="range" min={0.1} max={1} step={0.05} value={s.volume} aria-label="Volume" onChange={(e) => update({ ...s, volume: Number(e.target.value) })} />}
+      {onReading && (
+        <button className="link" onClick={() => onReading(reading === 'relaxed' ? 'normal' : 'relaxed')} aria-pressed={reading === 'relaxed'}>
+          Reading pace: {reading === 'relaxed' ? 'relaxed' : 'normal'}
+        </button>
+      )}
     </div>
   );
 }
@@ -87,7 +92,7 @@ function useNow(show: Show): number {
   return now;
 }
 
-export function TV({ snap, joinPanel, onSkip, onStallSkip }: { snap: HostSnapshot; joinPanel?: React.ReactNode; onSkip?: () => void; onStallSkip?: () => void }) {
+export function TV({ snap, joinPanel, onSkip, onStallSkip, onReading }: { snap: HostSnapshot; joinPanel?: React.ReactNode; onSkip?: () => void; onStallSkip?: () => void; onReading?: (r: Reading) => void }) {
   const { state, show } = snap;
   const now = useNow(show);
   const settled = now >= show.paceUntil;
@@ -142,7 +147,7 @@ export function TV({ snap, joinPanel, onSkip, onStallSkip }: { snap: HostSnapsho
         <Supply state={shownState} />
         <Players state={shownState} />
         {joinPanel}
-        <SoundControls />
+        <SoundControls reading={show.reading ?? 'normal'} onReading={onReading} />
       </aside>
     </div>
   );
@@ -310,7 +315,7 @@ export function Die({ n }: { n: number }) {
 
 function Countdown({ clock, now, label }: { clock: HostSnapshot['clock']; now: number; label: string }) {
   if (!clock) return null;
-  const total = (clock.kind === 'auction' ? 10 : 25) * 1000;
+  const total = clock.total ?? (clock.kind === 'auction' ? 10 : 25) * 1000;
   const left = Math.max(0, clock.deadline - now);
   return (
     <div className="countdown">

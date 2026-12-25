@@ -3,6 +3,7 @@
 
 import type { Config } from '../engine/config';
 import { money } from './theme';
+import type { Reading } from './host';
 
 export type Ending = Config['ending'];
 
@@ -54,6 +55,25 @@ export function EndingPicker({ value, onChange, tone = 'dark' }: { value: Ending
         </div>
       )}
       <p className="ending-note">Either way, the closing bell rings after round {CLOSING_BELL}: the richest player still in wins.</p>
+    </fieldset>
+  );
+}
+
+/** The table's reading pace: relaxed gives every pop-up and pause more time on the TV and phones. */
+export function ReadingPicker({ value, onChange }: { value: Reading; onChange: (r: Reading) => void }) {
+  const option = (r: Reading, title: string, note: string) => (
+    <button className={value === r ? 'ending-option on' : 'ending-option'} aria-pressed={value === r} onClick={() => onChange(r)}>
+      <b>{title}</b>
+      <small>{note}</small>
+    </button>
+  );
+  return (
+    <fieldset className="ending">
+      <legend>Reading pace</legend>
+      <div className="ending-group">
+        {option('normal', 'Normal', 'The usual pauses.')}
+        {option('relaxed', 'Relaxed', 'Longer pauses to read pop-ups, cards and votes.')}
+      </div>
     </fieldset>
   );
 }

@@ -19,6 +19,35 @@ export interface Clock {
   kind: 'auction' | 'vote' | 'founders';
   /** Epoch milliseconds when it closes. */
   deadline: number;
+  /** How long it ran from the start, for drawing the bar. */
+  total?: number;
+}
+
+/** The table's reading pace: relaxed stretches every pause meant for reading. */
+export type Reading = 'normal' | 'relaxed';
+
+const READING_KEY = 'exchange.reading';
+
+/** The reading pace this screen last used, so it carries into the next game and survives a reload. */
+export function readingPref(): Reading {
+  try {
+    return localStorage.getItem(READING_KEY) === 'relaxed' ? 'relaxed' : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+export function setReadingPref(reading: Reading) {
+  try {
+    localStorage.setItem(READING_KEY, reading);
+  } catch {
+    // Private browsing: lasts until the page closes.
+  }
+}
+
+/** How much longer each reading pause runs at this pace. */
+export function stretchFor(reading: Reading | undefined): number {
+  return reading === 'relaxed' ? 1.6 : 1;
 }
 
 /** One player's round, for their earnings-season summary. Worth figures stay on their own phone. */
@@ -75,6 +104,8 @@ export interface Show {
   paceUntil: number;
   /** When anyone last did anything, so the host can be offered a skip for a stalled turn. */
   lastAction?: number;
+  /** The table's reading pace (set in the lobby or on the TV). */
+  reading?: Reading;
   /** Sounds for the TV, each timed to the animation it belongs to. */
   sounds?: { id: number; cue: Cue; at: number }[];
   /** The last sound's number. Never reused, even once old sounds drop off the list, so the TV never mistakes a new one for one it already played. */
@@ -95,10 +126,10 @@ export const TIMING = {
   stepMs: 240,
   landMs: 500,
   /** A card stays up this long unless skipped; phones wait the shorter pace before play goes on. */
-  cardMs: 15000,
-  cardPaceMs: 5000,
+  cardMs: 20000,
+  cardPaceMs: 6000,
   ipoMs: 90000,
-  ipoNextMs: 7000,
+  ipoNextMs: 10000,
   earningsMs: 45000,
   /** A CEO roll-off: the dice tumble this long per round, then the winner stands for the reveal. */
   rolloffRoundMs: 2600,
@@ -182,7 +213,7 @@ export class Host {
     private save: (s: HostSnapshot) => void = () => {},
     feed: FeedLine[] = [],
   ) {
-    this.snapshot = { state: initial, feed, clock: null, show: { ...noShow(), lastAction: Date.now() }, round: freshRound(initial) };
+    this.snapshot = { state: initial, feed, clock: null, show: { ...noShow(), lastAction: Date.now(), reading: readingPref() }, round: freshRound(initial) };
     this.nextLine = (feed.at(-1)?.id ?? 0) + 1;
     this.syncClock(null);
     // Computer seats play themselves from inside the host (none in an all-human game).
@@ -270,6 +301,8 @@ export class Host {
     const now = Date.now();
     const show: Show = { ...this.snapshot.show, spotlights: (this.snapshot.show.spotlights ?? []).filter((s) => s.until > now) };
     let t = Math.max(now, show.paceUntil);
+    // Reading pauses stretch with the table's pace; animations don't.
+    const k = stretchFor(show.reading);
     // Sounds, timed to what they go with; old ones drop off.
     const sounds = (show.sounds ?? []).filter((x) => x.at > now - 10000);
     let seq = show.soundSeq ?? show.sounds?.at(-1)?.id ?? 0;
@@ -304,17 +337,17 @@ export class Host {
       } else if (e.kind === 'game-over') {
         sound('finale', t);
       } else if (e.kind === 'card') {
-        queue({ kind: 'card', at: t, until: t + TIMING.cardMs, player: e.player, deck: e.deck, title: e.title, text: e.text });
-        t += TIMING.cardPaceMs;
+        queue({ kind: 'card', at: t, until: t + TIMING.cardMs * k, player: e.player, deck: e.deck, title: e.title, text: e.text });
+        t += TIMING.cardPaceMs * k;
       } else if (e.kind === 'ipo') {
         const c = next.companies[e.ticker];
         const ph = next.phase;
         const blocks = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.blocksLeft : 0;
         const blockSize = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.shares : 0;
-        queue({ kind: 'ipo', at: t, until: t + TIMING.ipoMs, ticker: e.ticker, price: e.price, founders: e.founders, blocks, blockSize, opening: minBid(next), pool: c.pool });
+        queue({ kind: 'ipo', at: t, until: t + TIMING.ipoMs * k, ticker: e.ticker, price: e.price, founders: e.founders, blocks, blockSize, opening: minBid(next), pool: c.pool });
       } else if (e.kind === 'ceo-rolloff') {
         const at = t;
-        queue({ kind: 'rolloff', at, until: at + e.rounds.length * TIMING.rolloffRoundMs + TIMING.rolloffRevealMs, ticker: e.ticker, rounds: e.rounds, winner: e.winner, why: e.why });
+        queue({ kind: 'rolloff', at, until: at + e.rounds.length * TIMING.rolloffRoundMs + TIMING.rolloffRevealMs * k, ticker: e.ticker, rounds: e.rounds, winner: e.winner, why: e.why });
         // A drumroll under each round; its hit lands as the second player's dice do.
         e.rounds.forEach((_, i) => sound('drumroll', at + i * TIMING.rolloffRoundMs));
       } else if (e.kind === 'auction-opened' && e.item.kind === 'ipo' && !events.some((x) => x.kind === 'ipo')) {
@@ -322,7 +355,7 @@ export class Host {
         queue({
           kind: 'ipo-next',
           at: t,
-          until: t + TIMING.ipoNextMs,
+          until: t + TIMING.ipoNextMs * k,
           ticker: e.item.ticker,
           winner: won?.kind === 'auction-won' ? won.player : null,
           paid: won?.kind === 'auction-won' ? won.price : 0,
@@ -332,7 +365,7 @@ export class Host {
         });
       } else if (e.kind === 'round' && (e.earnings ?? true)) {
         sound('bell', t);
-        queue({ kind: 'earnings', at: t, until: t + TIMING.earningsMs, recap: this.recap(next, events, log) });
+        queue({ kind: 'earnings', at: t, until: t + TIMING.earningsMs * k, recap: this.recap(next, events, log) });
       }
     }
     show.sounds = sounds.slice(-12);
@@ -375,6 +408,13 @@ export class Host {
     this.syncClock(null);
   }
 
+  /** Sets the table's reading pace; it applies from the next pause on. */
+  setReading(reading: Reading) {
+    setReadingPref(reading);
+    this.snapshot = { ...this.snapshot, show: { ...this.snapshot.show, reading } };
+    this.emit();
+  }
+
   /**
    * The host's "skip their turn" for a stalled player: answers whatever is waiting on anyone with
    * its safe default (declining, holding out, walking away), then ends the turn.
@@ -406,17 +446,20 @@ export class Host {
   private syncClock(prev: GameState['phase'] | null, bid = false) {
     const phase = this.snapshot.state.phase;
     const bidding = phase.kind === 'auction' || phase.kind === 'fire-sale';
+    const k = stretchFor(this.snapshot.show.reading);
+    // Auctions are about reacting, so they stretch less than votes and founders' choices.
+    const secs = { auction: AUCTION_SECONDS * (1 + (k - 1) * 0.6), vote: VOTE_SECONDS * k, founders: FOUNDERS_SECONDS * k };
     const samePhase = prev !== null && prev.kind === phase.kind && JSON.stringify(itemOf(prev)) === JSON.stringify(itemOf(phase));
     let clock = this.snapshot.clock;
     if (bidding) {
       const start = Math.max(Date.now(), this.snapshot.show.paceUntil);
-      if (!clock || clock.kind !== 'auction' || !samePhase || bid) clock = { kind: 'auction', deadline: start + AUCTION_SECONDS * 1000 };
+      if (!clock || clock.kind !== 'auction' || !samePhase || bid) clock = { kind: 'auction', deadline: start + secs.auction * 1000, total: secs.auction * 1000 };
     } else if (phase.kind === 'vote') {
       const start = Math.max(Date.now(), this.snapshot.show.paceUntil);
-      if (!clock || clock.kind !== 'vote' || !samePhase) clock = { kind: 'vote', deadline: start + VOTE_SECONDS * 1000 };
+      if (!clock || clock.kind !== 'vote' || !samePhase) clock = { kind: 'vote', deadline: start + secs.vote * 1000, total: secs.vote * 1000 };
     } else if (phase.kind === 'founders') {
       const start = Math.max(Date.now(), this.snapshot.show.paceUntil);
-      if (!clock || clock.kind !== 'founders' || !samePhase) clock = { kind: 'founders', deadline: start + FOUNDERS_SECONDS * 1000 };
+      if (!clock || clock.kind !== 'founders' || !samePhase) clock = { kind: 'founders', deadline: start + secs.founders * 1000, total: secs.founders * 1000 };
     } else clock = null;
 
     if (clock !== this.snapshot.clock) {

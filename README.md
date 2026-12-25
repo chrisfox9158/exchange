@@ -10,7 +10,8 @@ Players buy land, take companies public, fight for control of them on the board 
 1. On the laptop (or iPad) hooked up to the TV, open the game's page and choose **Host on this screen**.
 2. Everyone scans the QR code with their phone camera, types a name, and joins.
 3. Short on people? Add CPU players in the lobby: a Tycoon, a Shark, a Banker or a Wildcard. One or two people plus CPUs is a full game.
-4. Once 3 to 8 seats are filled, press **Start** on the TV.
+4. Pick how the game ends and the reading pace (**Relaxed** gives every pop-up, card and vote more time, for tables with slower readers; it can be changed on the TV mid-game).
+5. Once 3 to 8 seats are filled, press **Start** on the TV.
 
 Test mode (**Test mode** on the home screen) runs every seat in one browser, for trying things out alone. Any seat can be set to a CPU there too.
 

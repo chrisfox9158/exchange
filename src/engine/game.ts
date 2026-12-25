@@ -91,6 +91,7 @@ export function createGame(players: NewPlayer[], seed: number, config: Config = 
     version: SAVE_VERSION,
     config,
     seed: seed | 0,
+    gameId: `g${seed | 0}`,
     round: 1,
     turnOrder: players.map((p) => p.id),
     current: 0,

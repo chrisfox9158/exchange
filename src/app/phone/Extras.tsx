@@ -32,56 +32,73 @@ export function route(from: string, path: string[]): string {
 
 // --- Alerts ------------------------------------------------------------------------------
 
-const seenKey = (me: string) => `exchange.seen.${me}`;
+const seenKey = (me: string, game = '') => `exchange.seen.${game}.${me}`;
+const goneKey = (me: string, game = '') => `exchange.gone.${game}.${me}`;
+/** How long good news stays up before fading, at normal reading pace. */
+const TOAST_MS = 20000;
 
 /**
  * Pops up private news as it happens: a toll you owe (tap to acknowledge), money you just made
  * off someone else (worth a gloat), and heads-ups. Held back while the TV is still animating.
  */
-export function Alerts({ feed, me, paused }: { feed: FeedLine[]; me: string; paused: boolean }) {
+export function Alerts({ feed, me, paused, stretch = 1, game = '' }: { feed: FeedLine[]; me: string; paused: boolean; stretch?: number; game?: string }) {
   const lastId = feed.at(-1)?.id ?? 0;
-  const [seen, setSeen] = useState<number>(() => {
+  // Everything before `floor` is old news; above it, each pop-up goes only when it's dismissed
+  // (or fades), one at a time, so OK on one never takes another with it.
+  const [floor] = useState<number>(() => {
     // Nothing seen yet (a phone just joined, or a test-mode tab opened for the first time):
     // show what happened since this turn began, not the whole backlog.
     const turnStart = [...feed].reverse().find((l) => l.turn)?.id ?? lastId;
     try {
-      const v = Number(localStorage.getItem(seenKey(me)));
+      const v = Number(localStorage.getItem(seenKey(me, game)));
       return Number.isFinite(v) && v > 0 ? v : turnStart;
     } catch {
       return turnStart;
     }
   });
-  const mark = (id: number) => {
-    const next = Math.max(seen, id);
-    setSeen(next);
+  const [gone, setGone] = useState<Set<number>>(() => {
     try {
-      localStorage.setItem(seenKey(me), String(next));
+      return new Set<number>(JSON.parse(localStorage.getItem(goneKey(me, game)) ?? '[]'));
     } catch {
-      /* fine */
+      return new Set<number>();
     }
+  });
+  const mark = (id: number) => {
+    setGone((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem(goneKey(me, game), JSON.stringify([...next].slice(-60)));
+        // Everything up to the oldest pop-up still waiting is settled for good.
+        const open = feed.filter((l) => l.privateTo === me && l.alert && l.id > floor && !next.has(l.id));
+        localStorage.setItem(seenKey(me, game), String(open.length ? open[0]!.id - 1 : lastId));
+      } catch {
+        /* fine */
+      }
+      return next;
+    });
   };
 
-  const fresh = feed.filter((l) => l.privateTo === me && l.alert && l.id > seen);
-  const pay = fresh.find((l) => l.alert === 'pay');
-  const toasts = fresh.filter((l) => l.alert !== 'pay').slice(-3);
-
-  // A toast that's been on screen counts as read once the TV takes the floor: it doesn't come
-  // back after the animation. (New ones that arrive with the move wait for the TV, as before.)
+  const fresh = feed.filter((l) => l.privateTo === me && l.alert && l.id > floor && !gone.has(l.id));
+  // While the TV plays out a move, pop-ups already on screen stay put (someone else acting never
+  // takes yours away); only new ones wait, so they don't give away what's about to happen.
   const shown = useRef<number>(0);
-  if (!paused && toasts.length) shown.current = Math.max(shown.current, toasts.at(-1)!.id);
-  useEffect(() => {
-    if (paused && shown.current > seen) mark(shown.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused]);
+  if (!paused && fresh.length) shown.current = Math.max(shown.current, fresh.at(-1)!.id);
+  const visible = paused ? fresh.filter((l) => l.id <= shown.current) : fresh;
+  const pay = visible.find((l) => l.alert === 'pay');
+  const toasts = visible.filter((l) => l.alert !== 'pay').slice(-3);
 
-  // Good news fades on its own after a while.
+  // Good news fades on its own, but only after it's had a good while on screen.
+  const since = useRef(new Map<number, number>());
+  for (const l of toasts) if (!since.current.has(l.id)) since.current.set(l.id, Date.now());
   useEffect(() => {
-    if (paused || toasts.length === 0 || pay) return;
-    const t = setTimeout(() => mark(toasts.at(-1)!.id), 9000);
+    if (toasts.length === 0 || pay) return;
+    const oldest = toasts[0]!;
+    const left = Math.max(0, since.current.get(oldest.id)! + TOAST_MS * stretch - Date.now());
+    const t = setTimeout(() => mark(oldest.id), left);
     return () => clearTimeout(t);
   });
 
-  if (paused) return null;
   if (pay) {
     return (
       <div className="alert-modal" role="alertdialog" aria-labelledby={`alert-${pay.id}`}>

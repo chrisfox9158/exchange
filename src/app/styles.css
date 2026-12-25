@@ -3860,6 +3860,10 @@ button.danger {
   color: var(--mint-text);
 }
 
+.sound-controls {
+  flex-wrap: wrap;
+}
+
 .sound-controls input[type='range'] {
   width: 7rem;
   accent-color: var(--gold);

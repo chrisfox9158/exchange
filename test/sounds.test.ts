@@ -40,3 +40,14 @@ describe('TV sounds', () => {
     expect(dice).toEqual([...dice].sort((x, y) => x - y));
   });
 });
+
+describe('reading pace', () => {
+  it('stretches the pauses meant for reading when relaxed', async () => {
+    const { stretchFor } = await import('../src/app/host');
+    const host = Host.start([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], 5);
+    host.setReading('relaxed');
+    expect(host.current.show.reading).toBe('relaxed');
+    expect(stretchFor('relaxed')).toBeGreaterThan(stretchFor('normal'));
+    host.dispose();
+  });
+});
