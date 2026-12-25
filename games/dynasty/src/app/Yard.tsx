@@ -13,17 +13,18 @@ import { money, short, Silks } from './pieces';
 import { Build } from './Build';
 import { Face } from './Face';
 import { Office, Ray, RAY } from './Office';
+import { Scouts } from './Scouts';
 import { Looking, People, PersonPage } from './Staff';
 import { closeUp, lots, mapOf, Portrait, Tinted } from './Portrait';
 import { terms } from './SeasonPhone';
 import type { HorseView, SeasonView, StudView } from './seasonView';
 
-type Spot = 'people' | 'build' | 'vet' | 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
+type Spot = 'people' | 'build' | 'vet' | 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office' | 'scouting';
 /** The front office opens from the cash at the top as well. */
 type Sign = Spot;
-type At = { at: Exclude<Spot, 'build'> | 'rivals' | 'looking' | 'ray' } | { at: 'build'; what: Building } | { at: 'horse'; id: string; page: Page } | { at: 'person'; id: string } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
+type At = { at: Exclude<Spot, 'build'> | 'rivals' | 'scouts' | 'looking' | 'ray' } | { at: 'build'; what: Building } | { at: 'horse'; id: string; page: Page } | { at: 'person'; id: string } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
 /** Where each sign stands on the picture, in hundredths of its width and height. */
-const SIGNS: Record<Sign, [number, number]> = { track: [61, 27.5], barn: [1.5, 46.5], breeding: [66, 43.5], vet: [76, 55], people: [71, 67], paddock: [7, 69], gate: [63, 86.5], build: [9, 81], office: [70, 76] };
+const SIGNS: Record<Sign, [number, number]> = { track: [61, 27.5], barn: [1.5, 46.5], breeding: [66, 43.5], vet: [76, 55], people: [71, 67], paddock: [7, 62.5], gate: [63, 86.5], build: [9, 85.5], office: [70, 76], scouting: [12, 74] };
 /** Where horses stand on it. */
 const GRASS: [number, number][] = [[24, 62], [37, 65], [15, 65.5], [32, 59], [41, 60], [17, 60], [28, 66.5], [41, 67]];
 const RAIL: [number, number] = [56, 43.2];
@@ -39,7 +40,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
   const go = (to: At) => setPath([...path, to]);
   const back = () => setPath(path.slice(0, -1));
   const visit = (s: Spot) => { setVisited([...visited, s]); go(s === 'build' ? { at: s, what: 'racing' } : { at: s }); };
-  const improve = (what: 'racing' | 'breeding' | 'vet' | 'office') => <button className="act" onClick={() => go({ at: 'build', what })}><b>{what === 'office' ? (me.levels.office ? 'Improve the front office' : 'Build a front office') : `Improve this ${what === 'vet' ? 'clinic' : 'barn'}`}<small>{what === 'office' ? 'Sponsors pay 15% more for each level' : `${BUILDING_NAMES[what]}, level ${me.levels[what]}`}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
+  const improve = (what: 'racing' | 'breeding' | 'vet' | 'office' | 'scouting') => <button className="act" onClick={() => go({ at: 'build', what })}><b>{what === 'scouting' ? (me.levels.scouting ? 'Improve the scouting office' : 'Build a scouting office') : what === 'office' ? (me.levels.office ? 'Improve the front office' : 'Build a front office') : `Improve this ${what === 'vet' ? 'clinic' : 'barn'}`}<small>{what === 'scouting' ? 'More free trips, and closer guesses' : what === 'office' ? 'Sponsors pay 15% more for each level' : `${BUILDING_NAMES[what]}, level ${me.levels[what]}`}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
   const racing = me.horses.filter((h) => h.place === 'racing');
   const open = (id: string, page: Page = 'stats') => go({ at: 'horse', id, page });
 
@@ -110,12 +111,18 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
           </>
         );
       }
-      case 'gate': case 'rivals': return (
+      case 'scouting': return (
+        <>
+          <Scene place="red" picture={closeUp('scouting', me.levels.scouting)} onBack={back} />
+          <div className="pane"><h1>Scouting office<em>Level {me.levels.scouting}</em></h1><Scouts view={view} open={open} tell={tell} build={improve('scouting')} /></div>
+        </>
+      );
+      case 'gate': case 'rivals': case 'scouts': return (
         <>
           <Scene place="gate" color={see.color} onBack={back} />
           <div className="pane">
-            <div className="seg3 two"><button aria-pressed={here.at === 'gate'} onClick={() => setPath([...path.slice(0, -1), { at: 'gate' }])}>For sale</button><button aria-pressed={here.at === 'rivals'} onClick={() => setPath([...path.slice(0, -1), { at: 'rivals' }])}>Other stables</button></div>
-            {here.at === 'gate' ? <Market view={view} open={open} tell={tell} /> : <Rivals view={view} open={open} />}
+            <div className="seg3">{([['gate', 'For sale'], ['rivals', 'Rivals'], ['scouts', 'Scouts']] as const).map(([at, says]) => <button key={at} aria-pressed={here.at === at} onClick={() => setPath([...path.slice(0, -1), { at }])}>{says}</button>)}</div>
+            {here.at === 'gate' ? <Market view={view} open={open} tell={tell} /> : here.at === 'rivals' ? <Rivals view={view} open={open} /> : <Scouts view={view} open={open} tell={tell} build={me.levels.scouting ? null : improve('scouting')} />}
           </div>
         </>
       );
@@ -129,7 +136,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
       case 'horse': {
         const own = me.horses.find((h) => h.id === here.id);
         if (own) return <OwnHorse key={own.id} h={own} view={view} tell={tell} onBack={back} onBreed={() => go({ at: 'studs', mare: own.id })} first={here.page} />;
-        const other = [...view.market, ...view.table.flatMap((s) => s.horses)].find((h) => h.id === here.id);
+        const other = [...view.market, ...view.table.flatMap((s) => s.horses), ...view.scouted].find((h) => h.id === here.id);
         return other && <Other h={other} view={view} tell={tell} onBack={back} />;
       }
     }
@@ -167,6 +174,7 @@ function needs({ me, now, office }: SeasonView, visited: Spot[]): Record<Spot, b
     gate: fresh('gate', racing.length === 0),
     // The last chance to use up the year's building.
     build: fresh('build', now.week === WEEKS && me.built < BUILDS && OPEN.some((b) => (priceOf(me.levels[b]) ?? Infinity) <= me.cash)),
+    scouting: false,
     office: office.pitches.length > 0 || fresh('office', me.cash < 0),
   };
 }
@@ -185,20 +193,23 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
     paddock: ['Paddock', [foals.length && `${foals.length} ${foals.length === 1 ? 'foal' : 'foals'}`, out && `${out} resting`].filter(Boolean).join(', ') || 'Empty'],
     build: ['Build', me.built < BUILDS ? `${BUILDS - me.built} left this year` : 'Done this year'],
     gate: ['Front gate', `${view.market.length} for sale`],
+    scouting: ['Scouting', view.scouts.free ? `${view.scouts.free} free ${view.scouts.free === 1 ? 'trip' : 'trips'}` : 'No free trips'],
     office: ['Front office', view.office.pitches.length ? '3 sponsors waiting' : view.office.deal?.met ? 'Goal met' : view.office.deal?.goal ? 'Goal open' : 'Sponsor paid'],
   };
   const [back, ...near] = lots(me.levels); // the track, then everything in front of it
   const spot = ([x, y]: [number, number], n: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, transform: n % 2 ? 'scaleX(-1)' : undefined });
-  const { office } = view, notes = [...view.report.filter((r) => r.mine), ...(office.hint ? [{ bad: false, says: office.hint }] : [])].filter((n) => !read.includes(n.says));
+  const { office } = view, notes = [...view.report.filter((r) => r.mine), ...[...view.scouts.notes, ...(office.hint ? [office.hint] : [])].map((says) => ({ bad: false, says }))].filter((n) => !read.includes(n.says));
+  const fresh = view.scouted.filter((h) => view.scouts.fresh.includes(h.id) && !read.includes(`report ${h.id}`));
   const caller = view.door && view.people.find((p) => p.id === view.door!.who);
   return (
     <>
       <div className="map-box">
         <div className="knocks">
         {notes.filter((n) => n.bad).map((n) => <button key={n.says} className={n.bad ? 'knock slim bad' : 'knock slim'} onClick={() => onRead(n.says)}><b>{n.says}<small>Tap to put away</small></b></button>)}
-        {office.here && <button className="knock" onClick={ray}><Face p={RAY} /><b>{SELLER}<small>Has something to show you</small></b></button>}
+        {office.here && <button className="knock" onClick={ray}><Face p={RAY} /><b>{SELLER}<small>Has something for you</small></b></button>}
         {caller && <button className="knock" onClick={() => visit('people')}><Face p={caller} color={color} /><b>{caller.name}<small>Wants a word with you</small></b></button>}
         {office.pitches.length > 0 && <button className="knock slim" onClick={() => visit('office')}><b>Three sponsors want you<small>Pick one for the year</small></b></button>}
+        {fresh.length > 0 && <button className="knock slim" onClick={() => { onRead(`report ${fresh[0]!.id}`); open(fresh[0]!.id); }}><b>Your scout is back<small>{fresh[0]!.name}</small></b></button>}
         {notes.filter((n) => !n.bad).map((n) => <button key={n.says} className={n.bad ? 'knock slim bad' : 'knock slim'} onClick={() => onRead(n.says)}><b>{n.says}<small>Tap to put away</small></b></button>)}
         </div>
         <div className="map-in" style={{ backgroundImage: `url(${mapOf(now.week > 4)})` }}>
@@ -208,7 +219,7 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
           <Tinted name="livery-map" color={color} />
           {me.levels.office > 0 && <Tinted name={`livery-lot-office-${stageOf('office', me.levels.office)}`} color={color} />}
           {idle.slice(0, GRASS.length).map((h, i) => <Portrait key={h.id} hide={h.hide} shot="mini" foal={h.foal} style={spot(GRASS[i]!, i)} />)}
-          {(Object.keys(SIGNS) as Sign[]).filter((s) => (s !== 'vet' || me.levels.vet > 0) && (s !== 'people' || me.levels.bunkhouse > 0) && (s !== 'office' || me.levels.office > 0)).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
+          {(Object.keys(SIGNS) as Sign[]).filter((s) => (s !== 'vet' || me.levels.vet > 0) && (s !== 'people' || me.levels.bunkhouse > 0) && (s !== 'office' || me.levels.office > 0) && (s !== 'scouting' || me.levels.scouting > 0)).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
         </div>
       </div>
       <div className="dash">

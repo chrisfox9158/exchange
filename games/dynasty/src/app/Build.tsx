@@ -14,13 +14,13 @@ export function Build({ what, view: { me }, color, choose, onBack, tell }: { wha
     <>
       <Scene place="red" key={closeUp(what, level)} picture={closeUp(what, level)} {...(what === 'office' && { livery: `livery-view-office-${stageOf('office', level)}`, color })} onBack={onBack} />
       <div className="pane build">
-        <div className="seg3 six">{OPEN.map((b) => <button key={b} aria-pressed={b === what} onClick={() => choose(b)}>{BUILDING_NAMES[b].replace('Training track', 'Track').replace('Racing barn', 'Racing').replace('Breeding barn', 'Breeding').replace('Vet clinic', 'Vet').replace('Front office', 'Office')}<small>{me.levels[b] ? `Level ${me.levels[b]}` : 'Not built'}</small></button>)}</div>
+        <div className="seg3 seven">{OPEN.map((b) => <button key={b} aria-pressed={b === what} onClick={() => choose(b)}>{BUILDING_NAMES[b].replace('Training track', 'Track').replace('Racing barn', 'Racing').replace('Breeding barn', 'Breeding').replace('Vet clinic', 'Vet').replace('Front office', 'Office').replace('Scouting office', 'Scouts')}<small>{me.levels[b] ? `Level ${me.levels[b]}` : 'Not built'}</small></button>)}</div>
         <div className="ladder" role="img" aria-label={`Level ${level} of ${TOP}`}>{Array.from({ length: TOP }, (_, i) => <i key={i} className={`${i < level ? 'on' : i === level ? 'next' : ''}${steps[i + 1] ? ' big' : ''}`}>{i + 1}</i>)}</div>
         {price !== null && (
           <div className="offer">
             <h2>Level {next}<em>{short(price)}</em></h2>
             {steps[next] && <p><b>{steps[next]}</b></p>}
-            <p>{gives(what, next)}{level > START[what] && <small>Now {gives(what, level).match(/\d+%/)![0]}</small>}</p>
+            <p className={what === 'scouting' ? 'tall' : ''}>{gives(what, next)}{level > START[what] && <small>Now {what === 'scouting' ? gives(what, level).toLowerCase() : gives(what, level).match(/\d+%/)![0]}</small>}</p>
           </div>
         )}
         {price === null && <p className="say">{gives(what, level)}. There is nothing left to improve.</p>}

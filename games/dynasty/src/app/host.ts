@@ -3,7 +3,7 @@
 import { HostLink } from '@shared/net';
 import { mood, ride, type RiderMood } from '../bots/rider';
 import { computers as computerStables, gather } from '../bots/season';
-import { answers, bidFor } from '../bots/stable';
+import { answers, bidFor, meets } from '../bots/stable';
 import { OPEN, START } from '../engine/buildings';
 import { anyone, lookFrom, type Avatar } from '../engine/avatar';
 import { cardsOf, type RaceCard, type Slot } from '../engine/calendar';
@@ -32,7 +32,7 @@ export const FARM = LONGEST_STABLE;
 /** Strength became Agility and Heart became Grit. Older saves use the old names. */
 const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'sign', 'hire', 'letGo', 'switch', 'reply', 'opinion', 'dinner', 'plan', 'sponsor', 'host', 'deal', 'sendAway', 'tipOff', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'sign', 'hire', 'letGo', 'switch', 'reply', 'opinion', 'dinner', 'plan', 'sponsor', 'host', 'deal', 'sendAway', 'tipOff', 'scout', 'watch', 'shut', 'books', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
@@ -49,6 +49,10 @@ function asked(a: Ask | undefined): Ask | null {
   if (a.type === 'name' || a.type === 'rename') return typeof a.name === 'string' ? a : null;
   if (a.type === 'ask') return a.price === null || whole(a.price) ? a : null;
   if (a.type === 'fee') return a.fee === null || whole(a.fee) ? a : null;
+  if (a.type === 'scout') return typeof a.target === 'string' ? a : null;
+  if (a.type === 'watch') return typeof a.who === 'string' ? a : null;
+  if (a.type === 'answer') return a.back === undefined || whole(a.back) ? a : null;
+  if (a.type === 'offer' && a.with !== undefined) return typeof a.with === 'string' && (a.amount === null || a.amount === 0 || whole(a.amount)) ? a : null;
   if (a.type === 'offer' || a.type === 'bid') return (a.type === 'offer' && a.amount === null) || whole(a.amount) ? a : null;
   return a;
 }
@@ -356,7 +360,7 @@ export class RaceHost {
         if (['gate', 'race', 'results'].includes(season.now.step)) seatRiders(season);
       }
       // Nor were there sponsors or drug tests.
-      for (const k of ['samples', 'report', 'tips', 'calls', 'rumor', 'hints', 'host'] as const) if (season[k] === undefined) Object.assign(season, { [k]: none[k] });
+      for (const k of ['samples', 'report', 'tips', 'calls', 'rumor', 'hints', 'spotted', 'host'] as const) if (season[k] === undefined) Object.assign(season, { [k]: none[k] });
       for (const p of season.people) p.banned ??= 0;
       // Phones already in the lobby say hello again and are matched to their old stables.
       this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? newStableName(Math.random), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), here: false, gate: null, heard: 0 }; });
@@ -386,6 +390,7 @@ export class RaceHost {
     for (const e of events) if (e.type === 'refused') this.whys.set(e.stable, e.why);
     this.season = state;
     if (a.type === 'offer' && a.amount !== null) this.reply(a.target, a.stable);
+    if (a.type === 'answer' && a.back !== undefined) this.haggle(a.horse, a.from, a.stable);
     if (selling(state)) {
       if (!sold) this.auction();
       else if (a.type === 'bid' && !events.length) { this.lot = Math.max(this.lot, BID_SECONDS); this.think(); }
@@ -396,12 +401,18 @@ export class RaceHost {
     this.changed();
   }
   /** A computer stable answers an offer on the spot. */
+  private haggle(horse: string, from: string, owner: string) {
+    const buyer = stableOf(this.season!, from), says = buyer?.cpu ? meets(this.season!, from, horse) : null;
+    if (!buyer || says?.type !== 'offer') return;
+    this.season = applySeason(this.season!, says).state;
+    this.whys.set(owner, `${buyer.name} ${says.amount ? 'said yes' : 'walked away'}`);
+  }
   private reply(horse: string, from: string) {
     const owner = stableOf(this.season!, this.season!.horses[horse]?.owner ?? null);
     if (!owner?.cpu) return;
     for (const yes of answers(this.season!, owner.id)) {
       this.season = applySeason(this.season!, yes).state;
-      if (yes.type === 'answer') this.whys.set(from, yes.yes ? `${owner.name} said yes` : `${owner.name} said no to that price`);
+      if (yes.type === 'answer') this.whys.set(from, yes.yes ? `${owner.name} said yes` : yes.back ? `${owner.name} wants $${yes.back.toLocaleString('en-US')}` : `${owner.name} said no to that price`);
     }
   }
 
