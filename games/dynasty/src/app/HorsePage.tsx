@@ -182,11 +182,14 @@ function Options({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell
   const big: [string, string, string, Ask][] = [['Sell it now', short(h.quick), `The sale barn pays ${money(h.quick)} today. You won’t get it back.`, { type: 'sell', horse: h.id }]];
   if (h.place !== 'breeding' && h.sex !== 'gelding' && h.age >= 3) big.push(['Retire to breed', '', 'Its racing days end for good. It moves to your breeding barn.', { type: 'retire', horse: h.id }]);
   if (h.place === 'racing' && h.sex === 'colt' && view.now.step === 'ranch') big.push(['Geld him', '', 'He can never have foals. He learns faster, stays calmer and lasts longer.', { type: 'geld', horse: h.id }]);
+  const inside = view.me.horses.filter((x) => x.place === 'racing'), full = inside.length >= view.me.stalls.racing;
+  if (sure === 'swap') return <><h3>Who gives up a stall?</h3><div className="studs">{inside.map((x) => <button key={x.id} className="line2" onClick={() => { tell({ type: 'swap', horse: h.id, out: x.id }); setSure(null); }}><b>{x.name}<small>{x.about}</small></b><em className={x.shape}>{x.shape}</em></button>)}</div><p className="fine">It waits in the field, and can’t train or race until it has a stall again.</p></>;
   const now = big.find((b) => b[0] === sure);
   if (now) return <div className="sure"><p>{now[2]}</p><div className="pick2"><button className="no" onClick={() => { tell(now[3]); setSure(null); }}>{now[0]}</button><button onClick={() => setSure(null)}>Keep things as they are</button></div></div>;
   return (
     <div className="list">
       {h.offers.map((o) => <div key={o.from} className="box offer"><p><b>{o.name}</b> offers <b>{money(o.amount)}</b></p><div className="pick2"><button className="yes" onClick={() => tell({ type: 'answer', horse: h.id, from: o.from, yes: true })}>Sell</button><button onClick={() => tell({ type: 'answer', horse: h.id, from: o.from, yes: false })}>No</button></div></div>)}
+      {h.place === 'field' && <button className="act" onClick={() => (full ? setSure('swap') : tell({ type: 'swap', horse: h.id, out: null }))}><b>Bring it into a stall<small>It can’t train or race from the field</small></b><em>{full ? 'Swap' : ''}</em></button>}
       {priced ? (
         <div className="box"><Price value={ask} set={setAsk} /><div className="pick2"><button className="yes" onClick={() => { tell({ type: 'ask', horse: h.id, price: ask }); setPriced(false); }}>Ask this price</button><button onClick={() => { tell({ type: 'ask', horse: h.id, price: null }); setPriced(false); }}>Not for sale</button></div></div>
       ) : <button className="act" onClick={() => setPriced(true)}><b>Name a price<small>Any stable can buy it for that</small></b><em>{h.asking ? short(h.asking) : 'Not for sale'}</em></button>}

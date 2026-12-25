@@ -187,7 +187,7 @@ function Claim({ run, price, view, tell }: { run: { id: string; cant: string | n
 }
 function Rivals({ view, open }: { view: SeasonView; open: Open }) {
   const others = view.table.filter((s) => s.id !== view.me.id);
-  const [who, setWho] = useState(others[0]?.id);
+  const [who, setWho] = useState<string | undefined>(others.length < 4 ? others[0]?.id : undefined);
   return (
     <>
       <div className="stack">{others.map((s) => (
@@ -295,7 +295,7 @@ function Money({ view }: { view: SeasonView }) {
   return (
     <>
       <h2>Money<em className={cash < 0 ? 'owed' : ''}>{money(cash)}</em></h2>
-      <div className="card">{book.length ? book.slice(0, 12).map((l, i) => <p key={i} className="kv"><span>{l.what}<small>{l.when.replace(/^Year \d+, /, '')}</small></span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>) : <p className="fine">Nothing spent or won yet.</p>}</div>
+      <div className="card">{book.length ? book.slice(0, 12).map((l, i) => <p key={i} className="kv"><span><i>{l.when.replace(/^Year \d+, /, '').replace('week ', 'Wk ').replace('auction', 'Sale')}</i>{l.what}</span><b className={l.amount < 0 ? '' : 'Peak'}>{money(l.amount)}</b></p>) : <p className="fine">Nothing spent or won yet.</p>}</div>
       <p className="fine">Keeping {home} {home === 1 ? 'horse' : 'horses'} costs {money(home * STALL_COST)} a week, plus feed.</p>
     </>
   );

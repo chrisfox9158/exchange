@@ -59,7 +59,10 @@ export function quickSell(st: Season, s: Stable, h: GameHorse) {
 /** Off to a little-known barn. Horses done racing leave the game. */
 export function toBarn(st: Season, h: GameHorse) {
   st.offers = st.offers.filter((o) => o.horse !== h.id);
-  if (h.place === 'breeding' || h.life.age > 7 || h.life.age < 2) return void delete st.horses[h.id];
+  if (h.place === 'breeding' || h.life.age > 7 || h.life.age < 2) {
+    st.sale.lots = st.sale.lots.filter((l) => l.horse !== h.id);
+    return void delete st.horses[h.id];
+  }
   Object.assign(h, { owner: null, place: 'racing', asking: null, consigned: false });
 }
 

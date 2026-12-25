@@ -84,6 +84,12 @@ describe('the auction', () => {
     stableOf(st, 's0')!.stalls.racing = 2;
     expect(why(st, { type: 'bid', stable: 's0', lot: 0, amount: 100_000 })).toMatch(/stall/);
   });
+  it('keeps a horse in the catalogue out of any other deal', () => {
+    let st = to(fresh(), 'ranch', 1);
+    const h = colt(st).id;
+    st = to(act(st, { type: 'consign', stable: 's0', horse: h, on: true }), 'auction', 0);
+    expect(why(st, { type: 'sell', stable: 's0', horse: h })).toMatch(/tonight/);
+  });
   it('can’t be skipped while a horse is in the ring', () => {
     const st = open();
     expect(act(st, { type: 'next' })).toBe(st);
@@ -198,6 +204,16 @@ describe('breeding', () => {
   it('closes after week three', () => {
     const st = to(fresh(), 'ranch', 4);
     expect(why(st, { type: 'breed', stable: 's0', horse: mare(st).id, stud: 'sire1' })).toMatch(/closes/);
+  });
+  it('lets a waiting two-year-old take a stall from another horse', () => {
+    const { st, m } = bred();
+    const born = to(st, 'ranch', FOAL_WEEK), foal = horsesOf(born, 's0').find((h) => h.dam === m)!.id;
+    expect(why(born, { type: 'swap', stable: 's0', horse: foal, out: m })).toMatch(/isn’t waiting/);
+    born.horses[foal]!.life.age = 2;
+    stableOf(born, 's0')!.stalls.racing = 2;
+    expect(why(born, { type: 'swap', stable: 's0', horse: foal, out: null })).toMatch(/No free/);
+    const next = act(born, { type: 'swap', stable: 's0', horse: foal, out: m });
+    expect([next.horses[foal]!.place, next.horses[m]!.place]).toEqual(['racing', 'field']);
   });
   it('knows close relatives', () => {
     const { st, m, stud } = bred();

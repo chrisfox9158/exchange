@@ -56,6 +56,7 @@ export function cantBreed(st: Season, h: GameHorse): string | null {
   if (h.life.sex !== 'filly') return 'Only a mare can have a foal';
   if (h.life.age < 3) return 'Too young to breed';
   if (inFoal(st, h)) return 'Already bred this year';
+  if (st.now.step === 'auction') return 'Breeding opens in week 1';
   if (st.now.step !== 'ranch' || st.now.week > BREEDING_WEEKS) return `Breeding closes after week ${BREEDING_WEEKS}`;
   return null;
 }

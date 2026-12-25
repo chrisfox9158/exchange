@@ -37,6 +37,8 @@ export type SeasonAction =
   | { type: 'breed'; stable: string; horse: string; stud: string }
   | { type: 'fee'; stable: string; horse: string; fee: number | null }
   | { type: 'retire'; stable: string; horse: string }
+  /** Brings a waiting horse into a stall, in place of another when they are full. */
+  | { type: 'swap'; stable: string; horse: string; out: string | null }
   | { type: 'geld'; stable: string; horse: string }
   | { type: 'rename'; stable: string; horse: string; name: string }
   | { type: 'name'; stable: string; name: string }
@@ -135,6 +137,8 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
   const target = 'target' in action && action.target ? st.horses[action.target] : undefined;
   /** Buying, selling and retiring happen at the ranch, or before the opening auction starts and after it ends. */
   const open = step === 'ranch' || (step === 'auction' && !selling(st));
+  const listed = (h?: GameHorse) => step === 'auction' && st.sale.at < st.sale.lots.length && st.sale.lots.some((l) => l.horse === h?.id);
+  if (['sell', 'ask', 'retire', 'offer', 'answer', 'buy'].includes(action.type) && (listed(mine) || listed(target))) return no('It’s already in tonight’s sale');
   const shut = 'Not until you’re back at the ranch';
 
   switch (action.type) {
@@ -273,6 +277,16 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       hallOfFame(st, s, mine!);
       bringIn(st, s);
       break;
+    case 'swap': {
+      if (!open) return no(shut);
+      if (mine!.place !== 'field' || mine!.life.age < 2) return no('That horse isn’t waiting for a stall');
+      const out = action.out ? st.horses[action.out] : undefined;
+      if (out && (out.owner !== s.id || out.place !== 'racing')) return no('That horse isn’t in a stall');
+      if (!out && freeStalls(st, s) < 1) return no('No free racing stall');
+      if (out) Object.assign(out, { place: 'field', job: { name: 'rest', hard: false }, feed: 'oats' });
+      mine!.place = 'racing';
+      break;
+    }
     case 'geld':
       if (step !== 'ranch' || mine!.life.sex !== 'colt' || mine!.place !== 'racing') return no('Only a racing colt, at the ranch');
       mine!.life = geld(mine!.life);

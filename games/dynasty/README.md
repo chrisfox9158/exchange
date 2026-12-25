@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. Auctions, breeding, jockeys, staff and buildings are still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train. Jockeys, trainers, buildings, medicine and events are still to come.
 
 ## Play the race test
 
@@ -16,12 +16,13 @@ No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip 
 
 Join with at least one phone, then press **Start a season** on the TV. Up to three computer stables join, as long as there are gates for them.
 
-Each year is an auction, six weeks, then a year-end ceremony. Every week has four steps:
+Each year is an auction, six weeks, then a year-end ceremony. Every week has five steps:
 
-1. **Ranch:** give each horse a training job, or take your stable's one bye of the year. You have five minutes, with a warning at one. The TV can pause the clock. A horse keeps its job until you change it.
-2. **Prep:** see the chance of rain, enter one horse in each race, and vote on riding the main race. A horse runs once a week at most.
-3. **Race:** the main race on the TV. If most of its owners vote not to ride, computer riders take over and it opens at the last half mile. Chance settles a tie. The minor race is decided by the numbers.
-4. **Results:** prize money and Legend. Legend wins the game.
+1. **Ranch:** set each horse's work and feed, visit the sale barn, breed, or take your stable's one bye of the year. You have five minutes, with a warning at one. The TV can pause the clock. A horse keeps its work and feed until you change them.
+2. **Entries:** see the chance of rain and enter one horse in each race. A horse runs once a week at most.
+3. **The gate:** the weather, both fields and the odds come out. Owners in the main race vote on riding it, and anyone may put in a secret claim if the minor race is a claiming race.
+4. **Race:** the main race on the TV, with the minor race on a strip below it. If most of its owners vote not to ride, computer riders take over and it opens at the last half mile. Chance settles a tie.
+5. **Results:** places, the reason your horse finished there, money and Legend. Legend wins the game.
 
 A step ends when everyone is ready or the TV moves on. The TV saves by itself: **Resume the saved one** in the lobby brings a season back, and players get their stables back by joining with the same names.
 
@@ -29,19 +30,67 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Seed Money Stakes | 3 and up | $100,000 | Furrow Stakes | 3-year-olds | $50,000 |
 | 2 | Magnolia Derby | 3-year-olds | $500,000 | Old Ferry Handicap | 4 and up | $60,000 |
-| 3 | The Tidewater | 3-year-olds | $400,000 | Dockside Claiming | 3 and up | $25,000 |
+| 3 | The Tidewater | 3-year-olds | $400,000 | Dockside Claiming | 3 and up | $40,000 |
 | 4 | The Empire | 3-year-olds | $500,000 | First Avenue Stakes | 2-year-olds | $50,000 |
-| 5 | Boathouse Mile | 3 and up | $150,000 | Lantern Claiming | 3 and up | $25,000 |
+| 5 | Boathouse Mile | 3 and up | $150,000 | Lantern Claiming | 3 and up | $40,000 |
 | 6 | The Championship | 3 and up | $750,000 | Juvenile Championship | 2-year-olds | $150,000 |
 
 - Everyone starts with $200,000, four racing stalls, two breeding stalls, and two horses of equal quality.
-- A filled stall costs $2,500 a week. Entering costs 2% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer keep a fifth of that.
+- A filled stall costs $2,500 a week. Entering costs 1% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer keep a fifth of that.
 - Legend: 4 for a minor win; 8 for a main win; 16, 6 and 2 for the first three in the classics and the Championship; and 40 more for all three classics with one horse.
 - A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
-- Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out.
+- Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
 - You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.
 
-These are placeholders until the market is built: the sale barn sells plain horses at $20,000, every horse gets the same jockey, and horses in claiming races can't be claimed. All money is a first guess. With so little to spend it on, cash piles up.
+### Horses and their families
+
+Every horse comes from the generator (`generator.ts`). It is a real foal of one of eight public stallions, bred by the same rules as a foal of your own, so families share strengths, coats, habits and often a word in their names. One stallion retires each year.
+
+| Grade | Share of the country's horses | Average ceiling across the five abilities |
+| --- | --- | --- |
+| Cheap | 30% | 69 |
+| Plain | 49% | 74 |
+| Good | 18% | 79 |
+| Star | 3% | 86 |
+
+Little-known barns, which fill the empty gates, hardly ever have a good horse and never a star. Those come through the auction. Sale horses and new stallions improve by half a point a year.
+
+### Work and feed
+
+| Work | Builds |
+| --- | --- |
+| Fast work, Gate practice, Long gallops, Hill work, Paired work | Speed, Acceleration, Stamina, Strength, Heart |
+| Schooling | Experience, four times as fast |
+| Rest | Condition |
+
+A hard week builds twice as much as an easy one and tires the horse.
+
+| Feed | A week | Effect |
+| --- | --- | --- |
+| Hay and oats | Free | Nothing extra |
+| Sweet feed | $500 | A little condition (4 points) |
+| Bran mash | $1,000 | More condition (8 points) |
+| Protein mix | $1,500 | Training counts for 30% more |
+
+Each horse inherits one favorite, which adds 6 points of condition a week. You find it by feeding it. The phone shows what each choice should do, but never gives away an untried favorite.
+
+### Buying and selling
+
+- **Prices** come only from what anyone can see: tier, age, record and sire. A horse can be better or worse than its price.
+- **The opening auction** sells eight horses, one at a time, plus any that stables sent to it. Bidding starts at 30% of a fair price. The hammer falls 13 seconds after a horse comes in, or 7 after the last bid. **Pass** sits a horse out; when everybody passes, the computers finish quickly.
+- **The sale barn** has four priced horses a week, and plain unproven ones at $20,000. It buys any horse on the spot for 60% of a fair price.
+- **Between stables:** name a price anyone can pay, or make an offer for a rival's horse. Computer stables answer at once.
+- **Claiming races** run in weeks 3 and 5. Any runner can be claimed for $25,000. Claims are secret, a draw settles a tie, and the old owner keeps the purse.
+
+### Breeding
+
+- Send a mare or any filly of three or more to a stallion in weeks 1 to 3. She can't race again that year. The foal arrives in week 4, belongs to the mare's owner, costs nothing to keep, and joins the stable at two.
+- A shared grandparent makes a foal less tough, and a shared parent or a parent and child much less so.
+- A retired stallion stands for a fee you set, for up to three outside mares a year.
+- **Legend from bloodlines:** a winner you bred and still own earns half again. One you bred or sired for somebody else earns you a quarter.
+- **Hall of Fame:** a horse with two wins in the classics or the Championship earns 10 Legend when it leaves racing.
+
+All money is a first guess. In ten-year games between computer stables, strong stables end with a few million and nothing to spend it on, because buildings and staff don't exist yet. At a table of eight, two or three weak stables usually end up in debt.
 
 ## Riding
 
@@ -82,7 +131,7 @@ An even share is 12.5%. Each row is 2,160 simulated races.
 
 **Temperament** sets how a horse takes the whip and the crowd. *Calm* answers every whip the same, *Fiery* answers the early ones best and *Stubborn* the late ones. *Timid* is worst in traffic and *Bold* is best. Six whips add up to the same for all five.
 
-**A life** (`life.ts`) covers genes, age, training, experience and condition. The season uses all of it except breeding. Horses in single races arrive ready made.
+**A life** (`life.ts`) covers genes, age, training, experience and condition. The season uses all of it. Horses in single races arrive ready made.
 
 ### Prediction and luck
 
@@ -138,17 +187,17 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-Auctions, claiming, breeding (its rules exist, without a screen), jockeys, trainers, buildings, medicine and injuries.
+Jockeys, trainers, buildings, medicine, injuries, tack, scouting, events, shady deals, founding perks and yearly goals. Every horse gets the same jockey for now.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (stables, cash, entries and results: `apply(state, action)`), `founders.ts` (stand-in horse maker). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `breeding.ts` (stallions, foals, relatives), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
-| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season. Phones never download three.js. |
-| `test/` | Track measurements, race rules, horses, the prediction and the season (Vitest). |
+| `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain and `yard.ts` for the ranch and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `SeasonPhone.tsx` and `HorsePage.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's horse pictures in `src/pictures/` are drawn from the TV's own 3D horse by `scripts/portraits.mjs`. Phones never download three.js. |
+| `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop
 

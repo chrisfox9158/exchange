@@ -21,7 +21,7 @@ export const ROOM = 'dynasty-game-';
 const SAVE = 'dynasty.season.v2';
 const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'geld', 'rename', 'name', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
@@ -394,7 +394,7 @@ export class RaceHost {
     const { step, week } = this.season.now;
     this.since = Date.now();
     this.track = cardsOf(week).main.track;
-    this.weather = 'clear';
+    this.weather = ['gate', 'race', 'results'].includes(step) ? this.season.weather : 'clear';
     this.phase = 'season';
     this.now = this.prev = null;
     for (const s of this.seats) s.gate = null;
