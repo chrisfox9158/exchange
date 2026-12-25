@@ -2,11 +2,12 @@
 // season. Each has a countdown and a host button (Skip, Start bidding, Continue).
 
 import type { MergerPreview } from '../../engine/preview';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { COMPANIES, SECTOR_NAMES } from '../../engine/companies';
 import { companyLotIds, companyValue, sectorsOf, sharePrice } from '../../engine/market';
 import type { GameState } from '../../engine/state';
-import type { Spotlight } from '../host';
+import { TIMING, type Spotlight } from '../host';
+import { Die } from './TV';
 import { PieceBadge, pieceFor } from '../pieces';
 import { Co, Rich } from '../Rich';
 import { COLOR, money } from '../theme';
@@ -87,6 +88,75 @@ export function MergerSpot({ state, m }: { state: GameState; m: MergerPreview })
   );
 }
 
+/**
+ * A roll-off for CEO, played out slowly: each round the dice tumble, then land one player at a
+ * time; whoever's out of it fades; the last one standing takes the company.
+ */
+function RollOff({ spot, state, now }: { spot: Extract<Spotlight, { kind: 'rolloff' }>; state: GameState; now: number }) {
+  const t = now - spot.at;
+  const round = Math.min(spot.rounds.length - 1, Math.floor(t / TIMING.rolloffRoundMs));
+  const within = t - round * TIMING.rolloffRoundMs;
+  const rolls = spot.rounds[round]!;
+  const players = Object.keys(spot.rounds[0]!);
+  const inRound = Object.keys(rolls);
+  const order = players.filter((p) => inRound.includes(p));
+  // Each player's dice land in turn, a beat apart; then the round's result shows.
+  const landAt = (i: number) => 900 + i * 650;
+  const landed = (i: number) => within >= landAt(i) || t >= spot.rounds.length * TIMING.rolloffRoundMs;
+  const allLanded = order.every((_, i) => landed(i));
+  const sum = (d: [number, number]) => d[0] + d[1];
+  const high = Math.max(...order.map((p) => sum(rolls[p]!)));
+  const done = t >= spot.rounds.length * TIMING.rolloffRoundMs;
+  const name = (id: string) => state.players[id]?.name ?? 'Someone';
+  return (
+    <div className="rolloff">
+      <div className="spot-kicker">{spot.why === 'vote' ? 'A dead-even vote' : spot.why === 'challenge' ? 'A challenge, level on shares' : 'Tied for the most shares'}</div>
+      <h2>
+        Rolling for CEO of <Co t={spot.ticker} on="light" />
+      </h2>
+      {spot.rounds.length > 1 && !done && <p className="muted">{round === 0 ? 'Highest total wins.' : `Tied again. Roll ${round + 1}.`}</p>}
+      {spot.rounds.length === 1 && !done && <p className="muted">Highest total wins.</p>}
+      <div className="rolloff-players">
+        {players.map((pid) => {
+          const i = order.indexOf(pid);
+          const out = i < 0 || (allLanded && sum(rolls[pid]!) < high);
+          const won = done && pid === spot.winner;
+          const d = i >= 0 ? rolls[pid]! : [...spot.rounds].reverse().find((r) => pid in r)![pid]!;
+          const settled = i < 0 || landed(i);
+          return (
+            <div key={pid} className={`rolloff-player${out && !won ? ' out' : ''}${won ? ' won' : ''}`}>
+              <PieceBadge piece={pieceFor(state, pid)} size={56} />
+              <div className="rolloff-name">{name(pid)}</div>
+              <div className="rolloff-dice">{settled ? <><Die n={d[0]} /><Die n={d[1]} /></> : <Tumble seed={pid.length + round} />}</div>
+              <div className="rolloff-sum">{settled ? sum(d) : '…'}</div>
+            </div>
+          );
+        })}
+      </div>
+      {done && (
+        <p className="rolloff-result">
+          {name(spot.winner)} runs <Co t={spot.ticker} on="light" />.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Dice still in the air. */
+function Tumble({ seed }: { seed: number }) {
+  const [faces, setFaces] = useState<[number, number]>([1 + (seed % 6), 1 + ((seed * 7) % 6)]);
+  useEffect(() => {
+    const id = setInterval(() => setFaces([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 85);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="tumbling">
+      <Die n={faces[0]} />
+      <Die n={faces[1]} />
+    </span>
+  );
+}
+
 export function SpotlightView({ spot, state, now, onSkip }: { spot: Spotlight; state: GameState; now: number; onSkip?: () => void }) {
   // Space or Enter on the host's keyboard does the same as the button.
   useEffect(() => {
@@ -139,6 +209,12 @@ export function SpotlightView({ spot, state, now, onSkip }: { spot: Spotlight; s
         <div className="spot spot-panel spot-small" key={spot.at} style={{ borderTopColor: COLOR[spot.ticker] }}>
           <IpoNext spot={spot} state={state} />
           {footer('Next block', 'Bidding opens in')}
+        </div>
+      );
+    case 'rolloff':
+      return (
+        <div className="spot spot-panel rolloff-spot" key={spot.at} style={{ borderTopColor: COLOR[spot.ticker] }}>
+          <RollOff spot={spot} state={state} now={now} />
         </div>
       );
     case 'earnings':

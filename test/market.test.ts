@@ -84,7 +84,8 @@ describe('IPOs', () => {
     s = run(s, { type: 'bid', player: 'c', amount: 200 }, { type: 'closeAuction' });
     s = run(s, { type: 'bid', player: 'c', amount: 200 }, { type: 'closeAuction' });
     expect(s.companies.BKFL.holdings.c).toBe(20);
-    expect(s.companies.BKFL.ceo).toBe('a'); // tie at 20 goes to the earlier seat
+    // a (the founder) and c both ended up with 20 at the same moment: the dice decide.
+    expect(['a', 'c']).toContain(s.companies.BKFL.ceo);
   });
 });
 

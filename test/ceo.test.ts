@@ -34,7 +34,44 @@ describe('choosing a CEO', () => {
     expect(roll.winner).toBe(winner);
     expect(Object.keys(roll.rounds[0]!).sort()).toEqual(['a', 'b']);
     const last = roll.rounds[roll.rounds.length - 1]!;
-    expect(Math.max(...Object.values(last))).toBe(last[winner!]);
+    const sum = (d: [number, number]) => d[0] + d[1];
+    expect(Math.max(...Object.values(last).map(sum))).toBe(sum(last[winner!]!));
+  });
+
+  it('rolls off a tie that lands all at once, even against the sitting CEO', () => {
+    const { c, ...ctx } = setup({ a: 20, b: 20 }, 'b');
+    largestHolder(ctx, c, true);
+    expect(ctx.events.some((e) => e.kind === 'ceo-rolloff')).toBe(true);
+  });
+});
+
+describe('challenging when level', () => {
+  it('goes straight to the dice when the two of them are the only shareholders', async () => {
+    const { startVote } = await import('../src/engine/votes');
+    const { c, ...ctx } = setup({ a: 20, b: 20 }, 'b');
+    startVote(ctx, c.ticker, 'a', 'a', 'end-turn');
+    expect(ctx.events.some((e) => e.kind === 'ceo-rolloff')).toBe(true);
+    expect(ctx.state.phase.kind).toBe('end-turn');
+  });
+
+  it('lets a third shareholder decide, and rolls only on an exact tie', async () => {
+    const { startVote, resolveVote } = await import('../src/engine/votes');
+    const { c, ...ctx } = setup({ a: 20, b: 20, c: 10 }, 'b');
+    startVote(ctx, c.ticker, 'a', 'a', 'end-turn');
+    expect(ctx.state.phase.kind).toBe('vote');
+    const ph = ctx.state.phase as Extract<typeof ctx.state.phase, { kind: 'vote' }>;
+    // c backs the challenger: 30 of 50, a clear win, no dice.
+    resolveVote(ctx, { ...ph, votes: { c: true } });
+    expect(c.ceo).toBe('a');
+    expect(ctx.events.some((e) => e.kind === 'ceo-rolloff')).toBe(false);
+  });
+
+  it('rolls when the vote comes out exactly even', async () => {
+    const { resolveVote } = await import('../src/engine/votes');
+    const { c, ...ctx } = setup({ a: 20, b: 10, c: 10 }, 'b');
+    // a alone: 20 of 40, dead even with the CEO's side.
+    resolveVote(ctx, { kind: 'vote', ticker: c.ticker, challenger: 'a', caller: 'a', votes: { c: false }, resume: 'end-turn' });
+    expect(ctx.events.some((e) => e.kind === 'ceo-rolloff')).toBe(true);
   });
 });
 

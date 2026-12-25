@@ -232,26 +232,34 @@ export function topHolders(state: GameState, c: CompanyState): string[] {
  * Who should run the company: the largest shareholder. On a tie the sitting CEO keeps the seat;
  * a tie without them is settled by a roll-off, two dice each, rolling again until one is highest.
  */
-export function largestHolder(ctx: Ctx, c: CompanyState): string | null {
-  const { state } = ctx;
-  const top = topHolders(state, c);
+export function largestHolder(ctx: Ctx, c: CompanyState, together = false): string | null {
+  const top = topHolders(ctx.state, c);
   if (top.length <= 1) return top[0] ?? null;
-  if (c.ceo && top.includes(c.ceo)) return c.ceo;
-  let left = top;
-  const rounds: Record<string, number>[] = [];
+  // Someone who catches up later doesn't unseat the CEO by a tie; they have to challenge. When
+  // the shares land at the same moment (`together`, as when an IPO finishes), it's dice.
+  if (!together && c.ceo && top.includes(c.ceo)) return c.ceo;
+  return rollOff(ctx, c.ticker, top, together ? 'together' : 'tied');
+}
+
+/** Two dice each, rolling again among whoever ties for highest, until one is left. */
+export function rollOff(ctx: Ctx, ticker: Ticker, players: string[], why: 'together' | 'tied' | 'vote' | 'challenge'): string {
+  const { state } = ctx;
+  let left = players;
+  const rounds: Record<string, [number, number]>[] = [];
   while (left.length > 1) {
-    const rolls: Record<string, number> = {};
+    const rolls: Record<string, [number, number]> = {};
     for (const pid of left) {
       const a = rollDie(state.seed);
       const b = rollDie(a.seed);
       state.seed = b.seed;
-      rolls[pid] = a.die + b.die;
+      rolls[pid] = [a.die, b.die];
     }
     rounds.push(rolls);
-    const high = Math.max(...Object.values(rolls));
-    left = left.filter((pid) => rolls[pid] === high);
+    const sum = (pid: string) => rolls[pid]![0] + rolls[pid]![1];
+    const high = Math.max(...left.map(sum));
+    left = left.filter((pid) => sum(pid) === high);
   }
-  ctx.events.push({ kind: 'ceo-rolloff', ticker: c.ticker, rounds, winner: left[0]! });
+  ctx.events.push({ kind: 'ceo-rolloff', ticker, rounds, winner: left[0]!, why });
   return left[0]!;
 }
 

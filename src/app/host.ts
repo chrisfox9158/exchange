@@ -58,7 +58,8 @@ export type Spotlight =
   | { kind: 'card'; at: number; until: number; player: string; deck: 'daily' | 'newsflash'; title: string; text: string }
   | { kind: 'ipo'; at: number; until: number; ticker: Ticker; price: number; founders: Record<string, number>; blocks: number; blockSize: number; opening: number; pool: number }
   | { kind: 'ipo-next'; at: number; until: number; ticker: Ticker; winner: string | null; paid: number; blocksLeft: number; blockSize: number; opening: number }
-  | { kind: 'earnings'; at: number; until: number; recap: RoundRecap };
+  | { kind: 'earnings'; at: number; until: number; recap: RoundRecap }
+  | { kind: 'rolloff'; at: number; until: number; ticker: Ticker; rounds: Record<string, [number, number]>[]; winner: string; why?: 'together' | 'tied' | 'vote' | 'challenge' };
 
 export const blocksPlay = (s: Spotlight) => s.kind !== 'card';
 
@@ -94,6 +95,9 @@ export const TIMING = {
   ipoMs: 90000,
   ipoNextMs: 7000,
   earningsMs: 45000,
+  /** A CEO roll-off: the dice tumble this long per round, then the winner stands for the reveal. */
+  rolloffRoundMs: 2600,
+  rolloffRevealMs: 3500,
 };
 
 export function noShow(): Show {
@@ -288,6 +292,8 @@ export class Host {
         const blocks = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.blocksLeft : 0;
         const blockSize = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.shares : 0;
         queue({ kind: 'ipo', at: t, until: t + TIMING.ipoMs, ticker: e.ticker, price: e.price, founders: e.founders, blocks, blockSize, opening: minBid(next), pool: c.pool });
+      } else if (e.kind === 'ceo-rolloff') {
+        queue({ kind: 'rolloff', at: t, until: t + e.rounds.length * TIMING.rolloffRoundMs + TIMING.rolloffRevealMs, ticker: e.ticker, rounds: e.rounds, winner: e.winner, why: e.why });
       } else if (e.kind === 'auction-opened' && e.item.kind === 'ipo' && !events.some((x) => x.kind === 'ipo')) {
         const won = events.find((x) => x.kind === 'auction-won');
         queue({

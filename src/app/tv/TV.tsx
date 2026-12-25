@@ -241,7 +241,7 @@ function Dice({ dice, rolling }: { dice: [number, number]; rolling: boolean }) {
   );
 }
 
-const PIPS: Record<number, [number, number][]> = {
+export const PIPS: Record<number, [number, number][]> = {
   1: [[2, 2]],
   2: [[1, 1], [3, 3]],
   3: [[1, 1], [2, 2], [3, 3]],
@@ -250,7 +250,7 @@ const PIPS: Record<number, [number, number][]> = {
   6: [[1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3]],
 };
 
-function Die({ n }: { n: number }) {
+export function Die({ n }: { n: number }) {
   return (
     <svg className="die" viewBox="0 0 40 40" aria-hidden="true">
       <rect x={2} y={2} width={36} height={36} rx={8} />

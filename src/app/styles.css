@@ -3607,3 +3607,93 @@ button.danger {
   border-color: var(--ink);
   color: var(--paper);
 }
+
+/* CEO roll-off: the dice tumble, land one player at a time, and the winner takes the company. */
+.rolloff h2 {
+  margin: 0.1rem 0 0.2rem;
+}
+
+.rolloff-players {
+  display: flex;
+  justify-content: center;
+  gap: 2.4rem;
+  margin: 1.2rem 0 0.6rem;
+}
+
+.rolloff-player {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  transition: opacity 400ms, transform 400ms;
+}
+
+.rolloff-player.out {
+  opacity: 0.35;
+  transform: scale(0.92);
+}
+
+.rolloff-player.won {
+  transform: scale(1.12);
+}
+
+.rolloff-player.won .rolloff-sum {
+  color: #1f8a4c;
+}
+
+.rolloff-name {
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+
+.rolloff-dice,
+.tumbling {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.rolloff-dice .die {
+  width: 60px;
+  height: 60px;
+}
+
+.tumbling .die {
+  animation: tumble 260ms linear infinite;
+}
+
+.tumbling .die:last-child {
+  animation-direction: reverse;
+}
+
+@keyframes tumble {
+  from {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(180deg) translateY(-6px);
+  }
+  to {
+    transform: rotate(360deg) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tumbling .die {
+    animation: none;
+  }
+}
+
+.rolloff-sum {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.rolloff-result {
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.8rem;
+  margin: 0.4rem 0 0;
+  animation: pop-in 420ms var(--ease-out) both;
+}

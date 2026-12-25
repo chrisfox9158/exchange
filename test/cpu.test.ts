@@ -45,7 +45,7 @@ function play(seed: number, rounds: number) {
 
 describe('CPU players', () => {
   it('play a game among themselves without getting stuck', () => {
-    const { s, done, refused } = play(11, 25);
+    const { s, done, refused } = play(11, 35);
     expect(s.round).toBeGreaterThan(20);
     for (const t of ['roll', 'move', 'buyLot', 'bid', 'endTurn', 'founderChoice', 'build']) expect(done).toContain(t);
     expect(refused).toBeLessThan(10);

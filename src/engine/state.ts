@@ -292,7 +292,7 @@ export type GameEvent =
   | { kind: 'ipo-called-off'; ticker: Ticker }
   /** A rule shifts as the game goes on (see milestones.ts). */
   | ({ kind: 'milestone'; round: number } & Milestone)
-  | { kind: 'ceo-rolloff'; ticker: Ticker; rounds: Record<string, number>[]; winner: string }
+  | { kind: 'ceo-rolloff'; ticker: Ticker; rounds: Record<string, [number, number]>[]; winner: string; why?: 'together' | 'tied' | 'vote' | 'challenge' }
   | { kind: 'shares-bought'; player: string; ticker: Ticker; count: number; price: number; discount: boolean }
   | { kind: 'shares-sold'; player: string; ticker: Ticker; count: number; price: number }
   | { kind: 'vote-called'; ticker: Ticker; challenger: string; caller: string }

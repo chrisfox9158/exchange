@@ -1,12 +1,25 @@
 // Shareholder votes: one vote per share; a majority of player-held shares makes a challenger CEO.
 
 import type { Ticker } from './companies';
-import { playerHeldShares, type Ctx } from './market';
+import { playerHeldShares, rollOff, type Ctx } from './market';
 import type { Phase } from './state';
 
 export function startVote(ctx: Ctx, ticker: Ticker, challenger: string, caller: string, resume: 'roll' | 'end-turn') {
-  ctx.state.phase = { kind: 'vote', ticker, challenger, caller, votes: {}, resume };
-  ctx.events.push({ kind: 'vote-called', ticker, challenger, caller });
+  const { state, events } = ctx;
+  const c = state.companies[ticker];
+  events.push({ kind: 'vote-called', ticker, challenger, caller });
+  // Just the two of them, level: nobody else to decide it, so straight to the dice.
+  const holders = Object.entries(c.holdings).filter(([pid, n]) => n > 0 && !state.players[pid]!.out);
+  if (c.ceo && holders.length === 2 && holders.every(([pid]) => pid === challenger || pid === c.ceo) && (c.holdings[challenger] ?? 0) === (c.holdings[c.ceo] ?? 0)) {
+    const winner = rollOff(ctx, ticker, [c.ceo, challenger], 'challenge');
+    if (winner !== c.ceo) {
+      c.ceo = winner;
+      events.push({ kind: 'ceo', ticker, player: winner, reason: 'vote' });
+    }
+    state.phase = { kind: resume };
+    return;
+  }
+  state.phase = { kind: 'vote', ticker, challenger, caller, votes: {}, resume };
   autoCloseVote(ctx);
 }
 
@@ -30,7 +43,9 @@ export function resolveVote(ctx: Ctx, phase: Extract<Phase, { kind: 'vote' }>) {
     const yes = pid === phase.challenger ? true : phase.votes[pid] === true;
     if (yes) support += n;
   }
-  const won = support >= needed;
+  // An exactly even vote between challenger and CEO goes to the dice.
+  const even = c.ceo !== null && c.ceo !== phase.challenger && support * 2 === held;
+  const won = even ? rollOff(ctx, phase.ticker, [c.ceo!, phase.challenger], 'vote') === phase.challenger : support >= needed;
   events.push({ kind: 'vote-result', ticker: phase.ticker, challenger: phase.challenger, won, support, needed });
   if (won) {
     c.ceo = phase.challenger;

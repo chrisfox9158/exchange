@@ -773,8 +773,9 @@ function closeAuction(ctx: Ctx, phase: Extract<Phase, { kind: 'auction' }>) {
     events.push({ kind: 'auction-opened', item: next });
     return;
   }
-  // After the last block, whoever holds the most runs the company.
-  const ceo = largestHolder(ctx, c);
+  // After the last block, whoever holds the most runs the company. The shares all landed at
+  // once, so a tie for the most is settled by dice, even against the founder who's been CEO.
+  const ceo = largestHolder(ctx, c, true);
   if (ceo && ceo !== c.ceo) {
     c.ceo = ceo;
     events.push({ kind: 'ceo', ticker: item.ticker, player: ceo, reason: 'largest' });

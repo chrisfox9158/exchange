@@ -307,10 +307,12 @@ export function narrate(state: GameState, e: GameEvent): Line[] {
     case 'milestone':
       return everyone(state, milestoneText(e));
     case 'ceo-rolloff': {
-      const line = (r: Record<string, number>) => Object.entries(r).map(([pid, n]) => `${who(pid)} ${n}`).join(', ');
+      const sum = (d: number[] | number) => (Array.isArray(d) ? d[0]! + d[1]! : d);
+      const line = (r: Record<string, number[] | number>) => Object.entries(r).map(([pid, d]) => `${who(pid)} ${sum(d)}`).join(', ');
+      const why = e.why === 'vote' ? `A dead heat for CEO of ${co(e.ticker)}, so it's down to the dice` : e.why === 'challenge' ? `A challenge for CEO of ${co(e.ticker)}, level on shares, so it's down to the dice` : `Tied for the most ${co(e.ticker)} shares, so they roll for CEO`;
       return [
         {
-          text: `Tied for the most ${co(e.ticker)} shares, so they roll for CEO: ${e.rounds.map(line).join(', then ')}. ${who(e.winner)} runs ${co(e.ticker)}.`,
+          text: `${why}: ${e.rounds.map(line).join(', then ')}. ${who(e.winner)} runs ${co(e.ticker)}.`,
           big: true,
         },
       ];

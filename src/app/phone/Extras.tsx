@@ -178,6 +178,21 @@ function SpotOnPhone({ spot, state, me, now }: { spot: Exclude<Spotlight, { kind
       </section>
     );
   }
+  if (spot.kind === 'rolloff') {
+    const name = (id: string) => (id === me ? 'You' : state.players[id]!.name);
+    const players = Object.keys(spot.rounds[0] ?? {});
+    return (
+      <section className="card phone-spot">
+        <div className="spot-kicker-dark">
+          CEO of <Co t={spot.ticker} on="light" />
+        </div>
+        <h3>{players.includes(me) ? "You're rolling for CEO" : 'A roll-off for CEO'}</h3>
+        <p>
+          {players.map(name).join(' and ')} {spot.why === 'vote' ? 'came out dead even' : spot.why === 'challenge' ? 'are level on shares' : 'are tied'}. Watch the TV.
+        </p>
+      </section>
+    );
+  }
   return <Portfolio spot={spot} state={state} me={me} secs={secs} />;
 }
 
