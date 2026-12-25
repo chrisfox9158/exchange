@@ -120,6 +120,30 @@ describe('riding', () => {
     expect(run(st, 25).runners[7]!.lane).toBeLessThan(out - 1);
   });
 
+  it('prompts only the players it was asked to, late, and pays a little for good timing', () => {
+    const f = field(4);
+    let st = startRace(layoutOf('sierra'), f, 4, [6]);
+    let first = 0;
+    while (!st.runners[6]!.cue) {
+      st = apply(st, { type: 'tick' }).state;
+      expect(st.runners.every((r, i) => i === 6 || r.cue === null)).toBe(true);
+    }
+    first = rideView(st, 6).togo;
+    expect(first).toBeLessThan(481);
+    const { from, to, lasts, start: began } = st.runners[6]!.cue!;
+    expect(to).toBeLessThan(lasts);
+    const miss = apply(st, { type: 'whip', gate: 6 }).state;
+    expect(miss.runners[6]!.whipped).toBe('good'); // no gold, but no penalty either
+    while (st.t < began + from + 0.05) st = apply(st, { type: 'tick' }).state;
+    const hit = apply(st, { type: 'whip', gate: 6 }).state.runners[6]!;
+    expect(hit.whipped).toBe('sharp');
+    expect(hit.sting / miss.runners[6]!.sting).toBeCloseTo(1.18, 5);
+    // A phone that is a moment behind is judged by what it showed, but can't claim just anything.
+    while (st.t < began + to + 0.1) st = apply(st, { type: 'tick' }).state;
+    expect(apply(st, { type: 'whip', gate: 6, seen: to - 0.02 }).state.runners[6]!.whipped).toBe('sharp');
+    expect(apply(st, { type: 'whip', gate: 6, seen: -5 }).state.runners[6]!.whipped).toBe('good');
+  });
+
   it('saves stamina on the reins', () => {
     const base = run(start(), 14);
     const held = apply(base, { type: 'ride', gate: 0, steer: 0, reins: true }).state;

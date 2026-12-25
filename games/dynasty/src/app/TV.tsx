@@ -169,9 +169,10 @@ function Lobby({ host, onExit }: { host: RaceHost; onExit: () => void }) {
         {CIRCUIT.map((m) => (
           <button key={m.id} className={m.id === host.track ? 'track on' : 'track'} aria-pressed={m.id === host.track} onClick={() => host.choose(m.id)}>
             <b>{m.track}</b>
-            <span>{describe({ race: m.race, track: m.track, distance: m.distance, turns: layoutOf(m.id).turns, turf: !!m.turf })}</span>
+            <span>{describe({ race: m.race, track: m.track, distance: m.distance, turns: layoutOf(m.id).turns, turf: !!m.turf, timing: host.timing })}</span>
           </button>
         ))}
+        <button className="switch" role="switch" aria-checked={host.timing} onClick={() => host.setTiming(!host.timing)}><b>Whip timing</b><span>{host.timing ? 'On' : 'Off'}</span></button>
         <button className="go" onClick={() => host.start()}>To the gate</button>
         <button className="plain" onClick={onExit}>Leave</button>
       </section>

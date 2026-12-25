@@ -96,6 +96,7 @@ function Paddock({ see, say, onLeave }: { see: Extract<See, { phase: 'lobby' }>;
         <li><b>Whip</b> as the gate opens for a clean break.</li>
         <li>Hold <b>Reins</b> to save stamina. Sitting behind a horse saves more.</li>
         <li><b>Rail</b> is the short way round, but you can get boxed in.</li>
+        {see.card.timing && <li><b>Whip timing</b> is on. Tap when the marker crosses the gold for a little extra.</li>}
         <li>You have <b>six whips</b>. Save them until the button lights up, just over a quarter mile out.</li>
       </ul>
       <p className="tip">Your jockey steers whenever you leave the pad alone.</p>
@@ -108,6 +109,10 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
   const { ride } = see;
   const { me } = ride;
   const held = useRef({ steer: 0 as -1 | 0 | 1, reins: false });
+  // The prompt runs on this phone's own clock from the moment it arrives.
+  const cue = useRef<{ id: number; start: number } | null>(null);
+  if (!me.cue) cue.current = null;
+  else if (cue.current?.id !== me.cue.id) cue.current = { id: me.cue.id, start: performance.now() - me.cue.ran * 1000 };
   const [pressed, setPressed] = useState<Record<string, boolean>>({});
   const tell = () => say({ k: 'ride', ...held.current });
   // Let go of everything if the phone loses focus, so a horse is never stuck turning.
@@ -126,7 +131,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     if (key === 'whip') {
       if (!down) return;
       navigator.vibrate?.(25);
-      say({ k: 'whip' });
+      say({ k: 'whip', ...(cue.current ? { seen: (performance.now() - cue.current.start) / 1000 } : {}) });
       return;
     }
     if (key === 'reins') held.current.reins = down;
@@ -145,7 +150,7 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped ? 'Good response' : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.time && me.whips > 0 ? 'Whip now' : me.covered ? 'Good cover, saving stamina' : '';
+  const note = me.finish ? `Home in ${me.finish}` : ride.t < 0 ? 'Whip when the gate opens' : ride.t < 4 && me.broke ? { clean: 'Clean break', fair: 'Fair break', slow: 'Slow break' }[me.broke] : me.whipped === 'soon' ? 'Too soon. That cost stamina.' : me.whipped === 'sharp' ? 'Perfect timing' : me.whipped ? 'Good response' : me.boxed ? 'Boxed in. Find a way out.' : me.stamina === 0 ? 'Nothing left' : me.cue ? 'Whip in the gold' : me.time && me.whips > 0 ? 'Whip now' : me.covered ? 'Good cover, saving stamina' : '';
   return (
     <main className="phone ride">
       <header>
@@ -170,11 +175,35 @@ function Ride({ see, say }: { see: Extract<See, { phase: 'race' }>; say: (s: Say
           <button {...hold('out')}><span>Outside</span><svg viewBox="0 0 40 26"><path d="M20 25 1 1H39Z" /></svg></button>
         </div>
         <div className="buttons">
-          <button {...hold('whip')}><i><b>A</b>Whip</i></button>
+          <button {...hold('whip')}><i><b>A</b>Whip{me.cue && cue.current && <Timing key={me.cue.id} cue={me.cue} start={cue.current.start} />}</i></button>
           <button {...hold('reins')}><i><b>B</b>Reins</i></button>
         </div>
       </div>
     </main>
+  );
+}
+
+/** The whip prompt: a white marker runs round the button's rim and the gold is where to tap. */
+function Timing({ cue, start }: { cue: NonNullable<Extract<See, { phase: 'race' }>['ride']['me']['cue']>; start: number }) {
+  const marker = useRef<SVGGElement>(null);
+  const { lasts } = cue;
+  useEffect(() => {
+    let raf = 0;
+    const turn = () => {
+      raf = requestAnimationFrame(turn);
+      const f = Math.min(1, (performance.now() - start) / 1000 / lasts);
+      marker.current?.setAttribute('transform', `rotate(${(f * 360).toFixed(1)} 50 50)`);
+    };
+    turn();
+    return () => cancelAnimationFrame(raf);
+  }, [start, lasts]);
+  const share = (s: number) => (s / lasts) * 100;
+  return (
+    <svg className="timing" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="45" pathLength="100" className="rim" />
+      <circle cx="50" cy="50" r="45" pathLength="100" className="gold" strokeDasharray={`${share(cue.to - cue.from)} 100`} strokeDashoffset={-share(cue.from)} transform="rotate(-90 50 50)" />
+      <g ref={marker}><path d="M50 -3V15" className="marker" /></g>
+    </svg>
   );
 }
 
