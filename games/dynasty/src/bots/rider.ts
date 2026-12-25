@@ -10,17 +10,19 @@ export interface RiderMood {
   /** Metres between uses. */
   every: number;
   settles: boolean;
+  /** Whips it will use, out of six. Computers ride below their best so a decent ride is rewarded. */
+  uses: number;
 }
 
 export function mood(style: Style, random: () => number): RiderMood {
   const late = { front: 300, stalker: 330, midpack: 350, closer: 370 }[style];
-  return { jump: random() < 0.4 ? 0.05 + random() * 0.15 : null, goes: late - 60 + random() * 90, every: 38 + random() * 22, settles: random() < 0.5 };
+  return { jump: random() < 0.2 ? 0.05 + random() * 0.15 : null, goes: late - 60 + random() * 90, every: 38 + random() * 22, settles: random() < 0.5, uses: 1 + Math.floor(random() * 3) };
 }
 
 export function ride(v: RideView, m: RiderMood, style: Style): { reins: boolean; whip: boolean } {
   if (v.t < 1) return { reins: false, whip: m.jump !== null && v.me.broke === null && v.t >= m.jump && v.t < 0.3 };
   const used = 6 - v.me.whips;
-  const whip = v.me.whips > 0 && !v.me.boxed && v.togo < m.goes - used * m.every && v.togo > 8;
+  const whip = used < m.uses && !v.me.boxed && v.togo < m.goes - used * m.every && v.togo > 8;
   // Take a short hold down the middle of a long race while there is cover to sit in.
   const reins = m.settles && style !== 'front' && v.me.covered && v.togo > 700 && v.togo < 1000;
   return { reins, whip };
