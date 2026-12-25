@@ -6,6 +6,7 @@ import { QUIRK_NAMES, TEMPER_NAMES, wetName } from '../engine/horse';
 import { REACT, SETTLE } from '../engine/race';
 import { MILE, miles } from '../engine/track';
 import { COLORS, colors } from '../tv/looks';
+import { SeasonPhone } from './SeasonPhone';
 import { ROOM, type Say, type See } from './host';
 import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
 
@@ -53,6 +54,7 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
       {trouble && <div className="trouble">{trouble}</div>}
       {see.phase === 'lobby' && <Paddock see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'race' && <Ride see={see} say={say} />}
+      {see.phase === 'season' && <SeasonPhone see={see} say={say} />}
       {see.phase === 'result' && <Done see={see} />}
     </>
   );
@@ -248,7 +250,7 @@ function Done({ see }: { see: Extract<See, { phase: 'result' }> }) {
       <header><b>{see.card.race}</b><span>{see.card.track}</span></header>
       <div className="placed" style={{ borderColor: colors(see.color).main }}><strong>{ordinal(place)}</strong><span>{mine.name}</span><em>{place === 1 ? `Won in ${mine.time}` : `${mine.gap}${/\d/.test(mine.gap) ? (mine.gap === '1' ? ' length' : ' lengths') : ''} back, ${mine.time}`}</em></div>
       <ol>{see.rows.map((r, i) => <li key={r.gate} className={r.gate === see.gate ? 'me' : ''}><i>{i + 1}</i><Cloth gate={r.gate} /><b>{r.name}</b><em>{r.gap}</em></li>)}</ol>
-      <p className="tip">Start the next race from the TV.</p>
+      <p className="tip">Carry on from the TV.</p>
     </main>
   );
 }

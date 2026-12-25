@@ -112,6 +112,11 @@ export class HostLink<Say, See> {
     }
   }
 
+  /** Ends the connections of players who no longer have a seat, so their phones ask again. */
+  drop(gone: (playerId: string) => boolean) {
+    for (const { conn, playerId } of [...this.conns.values()]) if (playerId && gone(playerId)) conn.close();
+  }
+
   connected(): Set<string> {
     return new Set([...this.conns.values()].filter((c) => c.conn.open && c.playerId).map((c) => c.playerId!));
   }

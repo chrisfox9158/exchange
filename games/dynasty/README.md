@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This folder holds the race test**, not the whole game. It exists to answer one question first: is riding a real-time race on a phone fun? There are no stables, money, seasons or breeding here yet.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. Auctions, breeding, jockeys, staff and buildings are still to come.
 
 ## Play the race test
 
@@ -11,6 +11,37 @@ A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, bree
 3. Pick a race on the TV and press **To the gate**. Computer riders take every other horse, so one phone is enough; up to eight can play.
 
 No phone handy? **Ride with this keyboard** uses the arrow keys, A for the whip and B for the reins. Whip timing prompts appear only on phones.
+
+## The season (early build)
+
+Join with at least one phone, then press **Start a season** on the TV. Up to three computer stables join, as long as there are gates for them.
+
+Each year is an auction, six weeks, then a year-end ceremony. Every week has four steps:
+
+1. **Ranch:** give each horse a training job, or take your stable's one bye of the year. You have five minutes, with a warning at one. The TV can pause the clock. A horse keeps its job until you change it.
+2. **Prep:** see the chance of rain, enter one horse in each race, and vote on riding the main race. A horse runs once a week at most.
+3. **Race:** the main race on the TV. If most of its owners vote not to ride, computer riders take over and it opens at the last half mile. Chance settles a tie. The minor race is decided by the numbers.
+4. **Results:** prize money and Legend. Legend wins the game.
+
+A step ends when everyone is ready or the TV moves on. The TV saves by itself: **Resume the saved one** in the lobby brings a season back, and players get their stables back by joining with the same names.
+
+| Week | Main race | Runs | Purse | Minor race | Runs | Purse |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Seed Money Stakes | 3 and up | $100,000 | Furrow Stakes | 3-year-olds | $50,000 |
+| 2 | Magnolia Derby | 3-year-olds | $500,000 | Old Ferry Handicap | 4 and up | $60,000 |
+| 3 | The Tidewater | 3-year-olds | $400,000 | Dockside Claiming | 3 and up | $25,000 |
+| 4 | The Empire | 3-year-olds | $500,000 | First Avenue Stakes | 2-year-olds | $50,000 |
+| 5 | Boathouse Mile | 3 and up | $150,000 | Lantern Claiming | 3 and up | $25,000 |
+| 6 | The Championship | 3 and up | $750,000 | Juvenile Championship | 2-year-olds | $150,000 |
+
+- Everyone starts with $200,000, four racing stalls, two breeding stalls, and two horses of equal quality.
+- A filled stall costs $2,500 a week. Entering costs 2% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer keep a fifth of that.
+- Legend: 4 for a minor win; 8 for a main win; 16, 6 and 2 for the first three in the classics and the Championship; and 40 more for all three classics with one horse.
+- A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
+- Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out.
+- You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.
+
+These are placeholders until the market is built: the sale barn sells plain horses at $20,000, every horse gets the same jockey, and horses in claiming races can't be claimed. All money is a first guess. With so little to spend it on, cash piles up.
 
 ## Riding
 
@@ -51,7 +82,7 @@ An even share is 12.5%. Each row is 2,160 simulated races.
 
 **Temperament** sets how a horse takes the whip and the crowd. *Calm* answers every whip the same, *Fiery* answers the early ones best and *Stubborn* the late ones. *Timid* is worst in traffic and *Bold* is best. Six whips add up to the same for all five.
 
-**A life** (`life.ts`) covers genes, age, training, experience and condition. The rules are written and tested, but the race test doesn't use them yet: its horses arrive ready made.
+**A life** (`life.ts`) covers genes, age, training, experience and condition. The season uses all of it except breeding. Horses in single races arrive ready made.
 
 ### Prediction and luck
 
@@ -105,19 +136,19 @@ Races run in real time at real speeds. The shapes follow published measurements 
 
 Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside the dirt and are smaller.
 
-## Not in the test
+## Not built yet
 
-Injuries, jockey abilities and minor races. Aging, condition, training and breeding have rules but no screens yet.
+Auctions, claiming, breeding (its rules exist, without a screen), jockeys, trainers, buildings, medicine and injuries.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The race: pure TypeScript. `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
-| `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `simulate.ts`, which runs races in bulk. |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (stables, cash, entries and results: `apply(state, action)`), `founders.ts` (stand-in horse maker). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. Phones never download three.js. |
-| `test/` | Track measurements, race rules, horses and the prediction (Vitest). |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season. Phones never download three.js. |
+| `test/` | Track measurements, race rules, horses, the prediction and the season (Vitest). |
 
 ## Develop
 
@@ -126,6 +157,7 @@ From the repo root:
 ```sh
 npm run dev:dynasty                    # Dynasty in a local browser
 npm test                               # every game's tests
+npm run seasons:dynasty -- 4            # four ten-year games with computer stables
 npm run simulate:dynasty -- 200 field  # 200 races a track: times, margins, styles
 npm run simulate:dynasty -- 200 rides  # what a good, idle or greedy ride is worth
 ```

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runRace, type Plan } from '../src/bots/simulate';
+import { runRace, type Plan } from '../src/bots/run';
 import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { fillField, PICKS } from '../src/engine/names';
 import { apply, clock, LENGTH, margin, parTime, rideView, startRace, stretchCall, timed, TIMING, type RaceState } from '../src/engine/race';
