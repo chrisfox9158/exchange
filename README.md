@@ -22,6 +22,7 @@ Test mode (**Test mode** on the home screen) runs every seat in one browser, for
 - **Building:** each street of three lots is tagged $ to $$$$ (Treasury Row is the prize). A company that owns a whole street can build offices, then a Tower; the CEO pays, gets new shares, and must stand on the company's HQ or land. Tolls go up to 40 times.
 - **Late game:** 3 rounds make a quarter and 4 quarters a year. Through year one the Exchange's start-up bonus winds down to its normal payment; from year two (round 13) tolls and earnings inflate each round and the Exchange's free money fades, gone by round 24. Insiders get a break on their own company's land, never a free ride: 75% off for a 20% holder, 50% for the CEO, 90% for both, shrinking to 40%, 20% and 50% once three players are left. Every one of these shifts is announced on the TV and every phone as it happens.
 - **Endings:** the table picks a cash goal (adjustable, $20m by default) or last one standing. The closing bell ends any game after round 60: richest player still in wins.
+- **Sound and buzz:** the TV plays six short cues made in code (dice, big tolls, auction gavel, earnings bell, CEO roll-off drumroll, finale), timed to the animations, with a switch and volume on the TV; sound starts when the host presses Start. Android phones buzz once when the game is waiting on that player.
 - **Deals:** any mix of cash, shares and lots; answer with accept, decline or a counter-offer. Up to three offers per player per turn.
 
 The full rules, with every number, are in the rules doc.

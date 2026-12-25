@@ -3,7 +3,7 @@
 // Big moments (cards, IPOs, earnings season) take over the board area for a while.
 
 import { bankSupply } from '../../engine/buildings';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSquare } from '../../engine/board';
 import { BOARD } from '../../engine/boardInstance';
 import { COMPANIES } from '../../engine/companies';
@@ -17,10 +17,55 @@ import { useHeld } from '../useHeld';
 import { endingLine } from '../Ending';
 import { Board, tokenSquare } from './Board';
 import { MergerSpot, SpotlightView } from './Spotlights';
+import { playAt, setSoundSettings, soundSettings, unlockAudio } from '../audio';
 import { GameSummary } from '../Summary';
 import { pendingMerger } from '../../engine/preview';
 
 /** Re-renders every animation frame while something is moving, otherwise a few times a second. */
+/** Plays each new sound the host has timed, once. Any tap on the TV also wakes the audio. */
+function useSounds(show: Show) {
+  const played = useRef(new Set<number>());
+  const first = useRef(true);
+  useEffect(() => {
+    const wake = () => unlockAudio();
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
+  useEffect(() => {
+    const now = Date.now();
+    for (const s of show.sounds ?? []) {
+      if (played.current.has(s.id)) continue;
+      played.current.add(s.id);
+      // Don't replay a backlog when the page (re)opens; anything still to come is fine.
+      if (first.current && s.at < now) continue;
+      if (s.at > now - 400) playAt(s.cue, s.at);
+    }
+    first.current = false;
+  }, [show.sounds]);
+}
+
+/** The host's sound switch and volume. */
+function SoundControls() {
+  const [s, setS] = useState(soundSettings());
+  const update = (next: typeof s) => {
+    setS(next);
+    setSoundSettings(next);
+    unlockAudio();
+  };
+  return (
+    <div className="sound-controls">
+      <button className="link" onClick={() => update({ ...s, on: !s.on })} aria-pressed={s.on}>
+        Sound {s.on ? 'on' : 'off'}
+      </button>
+      {s.on && <input type="range" min={0.1} max={1} step={0.05} value={s.volume} aria-label="Volume" onChange={(e) => update({ ...s, volume: Number(e.target.value) })} />}
+    </div>
+  );
+}
+
 function useNow(show: Show): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -54,6 +99,7 @@ export function TV({ snap, joinPanel, onSkip, onStallSkip }: { snap: HostSnapsho
   const focus = settled && deciding ? state.players[currentId]!.position : !settled && show.motion && now >= show.motion.at ? tokenSquare(state, show, now, show.motion.player).square : null;
   // The market and the standings keep their old numbers until the move has played out.
   const shownState = useHeld(state, !settled);
+  useSounds(show);
   // A decision that would force a merger: put it up for the whole room.
   const merger = useMemo(() => (settled ? pendingMerger(state) : null), [state, settled]);
 
@@ -96,6 +142,7 @@ export function TV({ snap, joinPanel, onSkip, onStallSkip }: { snap: HostSnapsho
         <Supply state={shownState} />
         <Players state={shownState} />
         {joinPanel}
+        <SoundControls />
       </aside>
     </div>
   );

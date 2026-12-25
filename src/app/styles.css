@@ -3852,3 +3852,23 @@ button.danger {
   font-size: 0.9rem;
   color: var(--mint-text);
 }
+
+/* The host's sound switch, tucked at the foot of the TV's side panel. */
+.sound-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 0.4rem;
+  color: var(--mint-text);
+  font-size: 0.9rem;
+}
+
+.sound-controls .link {
+  color: var(--mint-text);
+}
+
+.sound-controls input[type='range'] {
+  width: 7rem;
+  accent-color: var(--gold);
+}

@@ -1,3 +1,4 @@
+import { unlockAudio } from './audio';
 import { HowToPlay } from './HowToPlay';
 import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
@@ -86,6 +87,7 @@ export function Local({ onExit }: { onExit: () => void }) {
     return (
       <Setup
         onStart={(names, ending, pieces, cpus) => {
+          unlockAudio();
           const h = Host.start(
             names.map((name, i) => ({ id: `p${i + 1}`, name, piece: pieces[i], cpu: cpus[i] })),
             undefined,

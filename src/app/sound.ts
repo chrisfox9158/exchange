@@ -43,16 +43,39 @@ function tone(ctx: Ctx, out: AudioNode, t: number, freq: number, dur: number, ga
   o.stop(t + dur + 0.05);
 }
 
-/** Dice: a quick rattle of clicks that slows as they settle. */
-function dice(ctx: Ctx, out: AudioNode, t: number) {
+/** One die bouncing to rest: each bounce closer and softer than the last, like a real one. */
+function bounces(ctx: Ctx, out: AudioNode, t: number, pitch: number, body: number, count: number, gap: number, gain: number, q = 5) {
   let at = t;
-  for (let i = 0; i < 9; i++) {
-    noise(ctx, out, at, 0.025, 2600 + Math.random() * 1800, 6, 0.55 - i * 0.04);
-    at += 0.045 + i * 0.012 + Math.random() * 0.02;
+  let g = gain;
+  let d = gap;
+  for (let i = 0; i < count; i++) {
+    noise(ctx, out, at, 0.03, body * (0.9 + Math.random() * 0.2), q, g);
+    tone(ctx, out, at, pitch * (0.97 + Math.random() * 0.06), 0.05, g * 0.25, { type: 'triangle' });
+    at += d;
+    d *= 0.62;
+    g *= 0.68;
   }
-  // The last two land with a little more weight.
-  noise(ctx, out, at + 0.04, 0.04, 1600, 4, 0.45);
-  noise(ctx, out, at + 0.11, 0.04, 1400, 4, 0.35);
+}
+
+/**
+ * Dice on a wooden table: two dice bouncing to rest, with a hollow knock to each landing, then
+ * one tips over onto its face a moment later. The last knock lands DICE_LAND_MS after the start,
+ * which the TV lines up with the moment its dice stop.
+ */
+function dice(ctx: Ctx, out: AudioNode, t: number) {
+  bounces(ctx, out, t, 520, 1100, 6, 0.17, 0.75, 4);
+  bounces(ctx, out, t + 0.035, 610, 1300, 6, 0.15, 0.6, 4);
+  tipOver(ctx, out, t + 0.49);
+}
+
+/** From the start of the dice cue to its last knock, in milliseconds. */
+export const DICE_LAND_MS = 540;
+
+/** A single die rolling over once more: a small knock and a tiny settle. */
+function tipOver(ctx: Ctx, out: AudioNode, t: number, level = 1) {
+  noise(ctx, out, t, 0.035, 1150, 4, 0.34 * level);
+  tone(ctx, out, t, 540, 0.06, 0.09 * level, { type: 'triangle' });
+  noise(ctx, out, t + 0.05, 0.025, 1250, 4, 0.1 * level);
 }
 
 /** A big toll: a low, soft thunk with a coin's glint on top. */
@@ -112,7 +135,7 @@ function finale(ctx: Ctx, out: AudioNode, t: number) {
 const CUES: Record<Cue, (ctx: Ctx, out: AudioNode, t: number) => void> = { dice, toll, gavel, bell, drumroll, finale };
 
 /** How long each cue runs, for rendering. */
-export const CUE_SECONDS: Record<Cue, number> = { dice: 1.1, toll: 0.6, gavel: 0.6, bell: 2.8, drumroll: 2.1, finale: 3.2 };
+export const CUE_SECONDS: Record<Cue, number> = { dice: 0.8, toll: 0.6, gavel: 0.6, bell: 2.8, drumroll: 2.1, finale: 3.2 };
 
 /** Evens out how loud each cue lands, so none jumps out over the others. */
 const TRIM: Record<Cue, number> = { dice: 2.6, toll: 1.7, gavel: 1.9, bell: 1.3, drumroll: 1.05, finale: 1.6 };

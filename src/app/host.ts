@@ -2,6 +2,7 @@
 // countdowns, keeps the TV's running commentary, and saves after every change so a refresh
 // picks up where the game left off. It knows nothing about the network; transports plug in.
 
+import { DICE_LAND_MS, type Cue } from './sound';
 import { CpuDriver } from './cpuDriver';
 import { getSquare, type LotSquare } from '../engine/board';
 import { BOARD } from '../engine/boardInstance';
@@ -74,6 +75,8 @@ export interface Show {
   paceUntil: number;
   /** When anyone last did anything, so the host can be offered a skip for a stalled turn. */
   lastAction?: number;
+  /** Sounds for the TV, each timed to the animation it belongs to. */
+  sounds?: { id: number; cue: Cue; at: number }[];
 }
 
 export interface HostSnapshot {
@@ -265,6 +268,11 @@ export class Host {
     const now = Date.now();
     const show: Show = { ...this.snapshot.show, spotlights: (this.snapshot.show.spotlights ?? []).filter((s) => s.until > now) };
     let t = Math.max(now, show.paceUntil);
+    // Sounds, timed to what they go with; old ones drop off.
+    const sounds = (show.sounds ?? []).filter((x) => x.at > now - 10000);
+    let nextSound = (show.sounds?.at(-1)?.id ?? 0) + 1;
+    const sound = (cue: Cue, at: number) => sounds.push({ id: nextSound++, cue, at });
+    let landed = t;
     const queue = (s: Spotlight) => {
       // A new pop-up cuts the one before it short.
       for (const o of show.spotlights) if (o.until > s.at) o.until = s.at;
@@ -278,11 +286,21 @@ export class Host {
       }
       if (e.kind === 'rolled') {
         show.dice = { player: e.player, dice: e.dice, at: t };
+        // The dice sound's last knock lands as the dice on screen stop.
+        sound('dice', t + TIMING.diceMs - DICE_LAND_MS);
         t += TIMING.diceMs;
       } else if (e.kind === 'moved') {
         const from = prev.players[e.player]?.position ?? e.path[0]!;
         show.motion = { player: e.player, from, path: e.path, at: t };
+        landed = t + e.path.length * TIMING.stepMs;
         t += e.path.length * TIMING.stepMs + TIMING.landMs;
+      } else if ((e.kind === 'toll' || e.kind === 'company-toll') && e.amount >= Math.max(200, 0.1 * worthOf(prev, e.player))) {
+        // Only the big ones, as the token lands.
+        sound('toll', landed);
+      } else if (e.kind === 'auction-won' || e.kind === 'auction-unsold') {
+        sound('gavel', t);
+      } else if (e.kind === 'game-over') {
+        sound('finale', t);
       } else if (e.kind === 'card') {
         queue({ kind: 'card', at: t, until: t + TIMING.cardMs, player: e.player, deck: e.deck, title: e.title, text: e.text });
         t += TIMING.cardPaceMs;
@@ -293,7 +311,10 @@ export class Host {
         const blockSize = ph.kind === 'auction' && ph.item.kind === 'ipo' ? ph.item.shares : 0;
         queue({ kind: 'ipo', at: t, until: t + TIMING.ipoMs, ticker: e.ticker, price: e.price, founders: e.founders, blocks, blockSize, opening: minBid(next), pool: c.pool });
       } else if (e.kind === 'ceo-rolloff') {
-        queue({ kind: 'rolloff', at: t, until: t + e.rounds.length * TIMING.rolloffRoundMs + TIMING.rolloffRevealMs, ticker: e.ticker, rounds: e.rounds, winner: e.winner, why: e.why });
+        const at = t;
+        queue({ kind: 'rolloff', at, until: at + e.rounds.length * TIMING.rolloffRoundMs + TIMING.rolloffRevealMs, ticker: e.ticker, rounds: e.rounds, winner: e.winner, why: e.why });
+        // A drumroll under each round; its hit lands as the second player's dice do.
+        e.rounds.forEach((_, i) => sound('drumroll', at + i * TIMING.rolloffRoundMs));
       } else if (e.kind === 'auction-opened' && e.item.kind === 'ipo' && !events.some((x) => x.kind === 'ipo')) {
         const won = events.find((x) => x.kind === 'auction-won');
         queue({
@@ -308,9 +329,11 @@ export class Host {
           opening: minBid(next),
         });
       } else if (e.kind === 'round' && (e.earnings ?? true)) {
+        sound('bell', t);
         queue({ kind: 'earnings', at: t, until: t + TIMING.earningsMs, recap: this.recap(next, events, log) });
       }
     }
+    show.sounds = sounds.slice(-12);
     show.paceUntil = Math.max(show.paceUntil, t);
     return show;
   }

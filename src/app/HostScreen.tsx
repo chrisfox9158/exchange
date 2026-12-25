@@ -1,3 +1,4 @@
+import { unlockAudio } from './audio';
 import { HowToPlay } from './HowToPlay';
 import { ATTITUDES, PERSONAS, type Persona } from '../bots/cpu';
 import { isReadableSave } from '../engine/state';
@@ -275,6 +276,8 @@ export function HostScreen({ onExit }: { onExit: () => void }) {
           className="primary huge"
           disabled={seats.length < 3}
           onClick={() => {
+            // The Start click is what lets the TV make sound.
+            unlockAudio();
             const h = Host.start(
               seats.map((s) => ({ id: s.id, name: s.name, piece: s.piece, cpu: s.cpu })),
               undefined,
