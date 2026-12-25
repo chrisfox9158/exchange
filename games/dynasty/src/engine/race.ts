@@ -34,14 +34,19 @@ const TAP = 0.04; // m/s each
 const HOLD_LINE = 2; // seconds the jockey keeps a player's chosen path before steering again
 /** The luck of the day, as a share of a horse's pace. With the luck of the trip, this is tuned so the
  *  favorite on the predicted odds wins about 38% of the time, as real favorites do. */
-const LUCK = 0.0043;
+const LUCK = 0.0037;
 const GATE = 0.0006; // pace allowed per gate outward, so an outside draw is a small handicap and not a lost race
 const GROUND = 0.5; // share of the extra ground on a turn that a wide horse pays for
 /** What a point of each ability is worth, as a share of a horse's even pace. Speed counts most in a
  *  sprint and wears off with distance (WEAR), as Stamina takes over. */
-const PACE = { speed: 0.00074, stamina: 0.00078, accel: 0.00006, strength: 0.0002, heart: 0.00008 };
+const PACE = { speed: 0.00074, stamina: 0.00078, accel: 0.00006, grit: 0.00016 };
 const WEAR = 0.6;
-const RALLY = 0.0003; // extra pace a point of Heart above 60 finds in the last furlong
+/** What Agility does. A point is worth CORNER of a horse's pace on a 150 m turn, more on a tighter one and nothing
+ *  on the straight; WIDE is how much less ground it loses out wide, and NIMBLE how much faster it changes lanes. */
+const CORNER = 0.0004;
+const WIDE = 0.015;
+const NIMBLE = 0.014;
+const RALLY = 0.0003; // extra pace a point of Grit above 60 finds in the last furlong
 const DUEL = 0.0005; // and more with a rival alongside
 const SPRAY = 0.02; // extra stamina spent with mud in the face
 const CROWD = 0.03; // and in a tight pack
@@ -184,7 +189,7 @@ export function startRace(layout: Layout, field: Horse[], seed: number, cued: nu
   const runners = field.map((h, i): Runner => {
     const able = onGround(h, on);
     const fit = (1 - long * WEAR) * (able.speed - 75) * PACE.speed + (0.2 + long * 0.6) * (able.stamina - 75) * PACE.stamina + (1 - long * 0.6) * (able.accel - 75) * PACE.accel;
-    const even = base * FOOTING[on.mud] * (1 + fit + (h.jockey - 75) * 0.0002 + (able.strength - 75) * PACE.strength + (able.heart - 75) * PACE.heart + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
+    const even = base * FOOTING[on.mud] * (1 + fit + (h.jockey - 75) * 0.0002 + (able.grit - 75) * PACE.grit + (i - (GATES - 1) / 2) * GATE + bell(st) * LUCK);
     return {
       ...h,
       s: 0,
@@ -254,7 +259,7 @@ function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?
   const used = WHIPS - r.whips;
   r.whips--;
   r.burst = 1;
-  r.sting = (1 + (r.able.heart - 75) * 0.006 + (r.able.accel - 75) * 0.006) * answer(r, used) * (1 - 0.2 * Math.min(1, r.crowd * r.hurts.crowd));
+  r.sting = (1 + (r.able.grit - 75) * 0.006 + (r.able.accel - 75) * 0.006) * answer(r, used) * (1 - 0.2 * Math.min(1, r.crowd * r.hurts.crowd));
   // A horse asked for more in the last quarter-mile or so finds some it wasn't giving. Asked too
   // soon, it only spends what it needed for the end.
   const early = clamp((togo(st, r) - SAVE_UNTIL) / 250, 0, 1);
@@ -339,7 +344,7 @@ function tick(st: RaceState, events: RaceEvent[]) {
     const bother = r.spray * r.hurts.spray;
     const fret = r.crowd * r.hurts.crowd;
     const accel = r.able.accel - bother * 12 - fret * 14;
-    const heart = r.able.heart - bother * 8;
+    const grit = r.able.grit - bother * 8;
 
     // The pace the jockey asks for.
     let want: number;
@@ -355,9 +360,10 @@ function tick(st: RaceState, events: RaceEvent[]) {
       const drive = clamp((DRIVE_FROM - left) / 160, 0, 1);
       want = pace + (Math.min(spend, r.top) - pace) * drive;
       want = Math.min(want, r.tank > 0.002 ? spend * 1.09 : r.even * 0.93);
-      // Heart rallies a horse late, most of all one that is running dry or is looked in the eye.
-      const rally = clamp((420 - left) / 200, 0, 1) * (heart - 60);
+      // Grit rallies a horse late, most of all one that is running dry or is looked in the eye.
+      const rally = clamp((420 - left) / 200, 0, 1) * (grit - 60);
       fight = 1 + rally * (RALLY * (r.tank < 0.12 ? 1.5 : 1) + (inside || outside ? (r.quirks.includes('company') ? 2 : 1) * DUEL : 0));
+      fight *= 1 + (r.able.agility - 75) * CORNER * curve * 150;
       if (done > 0.5 && ahead === Infinity && r.quirks.includes('idles') && old.every((o, j) => j === i || o.s < r.s - LENGTH)) fight *= 0.994;
       want *= fight * (1 - fret * SHY);
       if (r.reins) want *= 0.962;
@@ -390,14 +396,15 @@ function tick(st: RaceState, events: RaceEvent[]) {
     r.pad = r.steer ? 0 : Math.min(HOLD_LINE, r.pad + TICK);
     const mine = r.steer !== 0 || (r.pad < HOLD_LINE && r.boxed <= 0.35);
     const pick = r.finish !== null ? 0 : mine ? r.steer : jockeyLine(st, old, i, curve);
-    const speed = pick * 1.55 * clamp(r.v / 10, 0, 1);
-    r.side += clamp(speed - r.side, -4 * TICK, 4 * TICK);
+    const quick = nimble(r);
+    const speed = pick * 1.55 * quick * clamp(r.v / 10, 0, 1);
+    r.side += clamp(speed - r.side, -4 * quick * TICK, 4 * quick * TICK);
     if ((r.side < 0 && inside) || (r.side > 0 && outside)) {
-      // Leaning on a neighbor: a stronger horse gains ground slowly.
-      r.side = Math.sign(r.side) * (r.steer ? clamp((r.able.strength - 55) * 0.006, 0, 0.25) : 0);
+      // Working into a gap that isn't there yet: a nimble horse gains ground slowly.
+      r.side = Math.sign(r.side) * (r.steer ? clamp((r.able.agility - 55) * 0.006, 0, 0.25) : 0);
     }
     r.lane = clamp(r.lane + r.side * TICK, RAIL, layout.shape.width - 1.5);
-    r.s += (r.v / (1 + (wide(curve, r.lane) - 1) * GROUND * (r.quirks.includes('corners') ? 0.75 : 1))) * TICK;
+    r.s += (r.v / (1 + (wide(curve, r.lane) - 1) * GROUND * (r.quirks.includes('corners') ? 0.75 : 1) * clamp(1 - (r.able.agility - 75) * WIDE, 0.6, 1.4))) * TICK;
   });
 
   // Keep bodies apart: a horse pushed into gives way outward.
@@ -456,14 +463,19 @@ function prompt(st: RaceState, r: Runner) {
   r.cue = { id: Math.round(st.t * 30), start: st.t, lasts, from, to: from + width, bestFrom: from + (width * (1 - GOLD)) / 2, bestTo: from + (width * (1 + GOLD)) / 2 };
 }
 
+/** How quickly a horse changes lanes: 1 for an average one. */
+const nimble = (r: Runner) => clamp(1 + (r.able.agility - 75) * NIMBLE, 0.65, 1.4);
+
 /** Where the jockey steers when left alone: save ground when it's free, go around when it isn't. */
 function jockeyLine(st: RaceState, all: { s: number; lane: number; v: number }[], i: number, curve: number): -1 | 0 | 1 {
   const me = all[i]!;
   const r = st.runners[i]!;
   if (me.s < 40) return 0;
+  // A nimble horse fits through a tighter gap, and gets out of trouble sooner.
+  const room = BODY * clamp(1 - (r.able.agility - 75) * 0.006, 0.86, 1.1);
   const free = (lane: number, reach: number) =>
-    lane >= RAIL - 0.01 && lane < st.layout.shape.width - 2 && !all.some((o, j) => j !== i && Math.abs(o.lane - lane) < BODY && o.s - me.s > -LENGTH * 1.15 && o.s - me.s < reach);
-  if (r.boxed > 0.35) {
+    lane >= RAIL - 0.01 && lane < st.layout.shape.width - 2 && !all.some((o, j) => j !== i && Math.abs(o.lane - lane) < room && o.s - me.s > -LENGTH * 1.15 && o.s - me.s < reach);
+  if (r.boxed > 0.35 / nimble(r)) {
     if (free(me.lane + BODY, LENGTH * 1.6) || free(me.lane + BODY * 2, LENGTH * 2)) return 1;
     if (free(me.lane - BODY, LENGTH * 2.5)) return -1;
     return free(me.lane + 0.4, LENGTH * 0.4) ? 1 : 0;

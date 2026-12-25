@@ -26,7 +26,7 @@ export interface Genes {
   abilities: Record<Ability, Pair<number>>;
   /** When the horse comes to hand, in years: below zero is early, above is late. */
   bloom: Pair<number>;
-  /** 0 to 100, average 50. Tough horses tire less, heal faster, last longer and hide a little Heart. */
+  /** 0 to 100, average 50. Tough horses tire less, heal faster, last longer and hide a little Grit. */
   tough: Pair<number>;
   wet: Pair<number>;
   temper: Pair<Temper>;
@@ -69,8 +69,8 @@ export function coatOf({ coat }: Genes): CoatColor {
 }
 /** The most this horse could ever be. Hidden: a trainer only hints at it. */
 export function ceiling(g: Genes): Abilities {
-  const top = (k: Ability) => clamp(mean(g.abilities[k]) + (k === 'heart' ? (toughness(g) - 50) * 0.08 : 0), 30, 99);
-  return { speed: top('speed'), accel: top('accel'), stamina: top('stamina'), strength: top('strength'), heart: top('heart') };
+  const top = (k: Ability) => clamp(mean(g.abilities[k]) + (k === 'grit' ? (toughness(g) - 50) * 0.08 : 0), 30, 99);
+  return { speed: top('speed'), accel: top('accel'), stamina: top('stamina'), agility: top('agility'), grit: top('grit') };
 }
 
 /** A foal takes one value from each parent for everything, picked by chance, with a small change of its own. */
@@ -105,8 +105,8 @@ export function breed(sire: Genes, dam: Genes, seed: number): { genes: Genes; se
 /** Points below the ceiling at each age, from real speed figures: 10 to 15 lengths gained from 2 to
  *  about 4 1/2, then 6 to 9 1/2 lost over the next five years. */
 const YOUNG: [number, number][] = [[1, 24], [2, 15], [3, 4], [4, 0]];
-/** Speed and Acceleration go first and Heart last. */
-const FADES: Record<Ability, number> = { speed: 1.4, accel: 1.4, stamina: 0.9, strength: 0.9, heart: 0.4 };
+/** Speed and Acceleration go first and Grit last. */
+const FADES: Record<Ability, number> = { speed: 1.4, accel: 1.4, stamina: 0.9, agility: 1.1, grit: 0.4 };
 
 /** How far below its ceiling an ability sits because of age. */
 export function ageGap(g: Genes, sex: Sex, age: number, k: Ability): number {
@@ -128,7 +128,7 @@ export function ageGap(g: Genes, sex: Sex, age: number, k: Ability): number {
 export function abilitiesNow(l: Life): Abilities {
   const top = ceiling(l.genes);
   const now = (k: Ability) => clamp(top[k] - ageGap(l.genes, l.sex, l.age, k) - (1 - l.trained[k]) * 8, 5, 99);
-  return { speed: now('speed'), accel: now('accel'), stamina: now('stamina'), strength: now('strength'), heart: now('heart') };
+  return { speed: now('speed'), accel: now('accel'), stamina: now('stamina'), agility: now('agility'), grit: now('grit') };
 }
 
 // --- Condition ---

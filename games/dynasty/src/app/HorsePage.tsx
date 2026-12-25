@@ -11,7 +11,7 @@ import { money, short } from './pieces';
 import type { Ask } from './host';
 import type { Branch, HorseView, SeasonView, Seen } from './seasonView';
 
-export const ABILITY: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', strength: 'Strength', heart: 'Heart' };
+export const ABILITY: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', agility: 'Agility', grit: 'Grit' };
 type Tell = (a: Ask) => void;
 export type Page = 'stats' | 'train' | 'feed' | 'vet' | 'family' | 'more';
 
@@ -19,8 +19,8 @@ const ICONS: Record<JobName, string> = {
   speed: 'M13 2 5 13h6l-2 9 9-12h-6z',
   accel: 'M4 3v18M20 3v18M4 8h16M8 8v13M12 8v13M16 8v13',
   stamina: 'M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6M8 10h8a2 2 0 0 1 0 4H8a2 2 0 0 1 0-4',
-  strength: 'M2 20 9 8l4 6 3-4 6 10z',
-  heart: 'M12 21 4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6z',
+  agility: 'M6 21c0-5 12-4 12-9S6 8 6 3M3 6l3-3 3 3',
+  grit: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
   school: 'M4 5h7a1 1 0 0 1 1 1v14a2 2 0 0 0-2-2H4zM20 5h-7a1 1 0 0 0-1 1v14a2 2 0 0 1 2-2h6z',
   rest: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',
 };
@@ -79,7 +79,15 @@ function Stats({ h }: { h: HorseView }) {
   );
 }
 
-const TEACHES: Record<JobName, Ability | null> = { speed: 'speed', accel: 'accel', stamina: 'stamina', strength: 'strength', heart: 'heart', school: null, rest: null };
+const TEACHES: Record<JobName, Ability | null> = { speed: 'speed', accel: 'accel', stamina: 'stamina', agility: 'agility', grit: 'grit', school: null, rest: null };
+/** What each ability does in a race, so nobody has to guess what the work is for. */
+const DOES: Record<Ability, string> = {
+  speed: 'Top pace. It counts most in short races.',
+  accel: 'Leaves the gate faster and quickens when asked.',
+  stamina: 'Holds its pace for longer. It counts most in long races.',
+  agility: 'Keeps its speed on turns, changes lanes faster and slips through gaps.',
+  grit: 'Copes with mud, stays calm in a crowd and rallies late.',
+};
 const WORKS = JOBS.filter((j) => j !== 'rest');
 
 /** What it does this week: which work, and how hard. */
@@ -116,6 +124,7 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
         <button aria-pressed={!rests && job.hard} disabled={!ranch || h.care === 'ice'} onClick={() => set(rests ? last : job.name, true, also)}>Hard</button>
       </div>
       <p className="then">{ranch ? <><b>{rests ? 'Recovers fastest' : builds.length ? builds.map(up).join(', ') : 'Calmer, and steadier in traffic'}</b><span className={now.shape}>{now.shape} by race day</span></> : 'Work is set at the ranch.'}</p>
+      {ranch && !rests && builds.length > 0 && <p className="fine">{builds.map((a) => (two ? `${ABILITY[a]}: ${DOES[a]}` : DOES[a])).join(' ')}</p>}
     </>
   );
 }

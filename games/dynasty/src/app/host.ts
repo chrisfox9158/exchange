@@ -22,6 +22,8 @@ import { hideOf, seasonView, type SeasonView } from './seasonView';
 export const ROOM = 'dynasty-game-';
 const SAVE = 'dynasty.season.v2';
 const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
+/** Strength became Agility and Heart became Grit. Older saves use the old names. */
+const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
 const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
@@ -288,7 +290,7 @@ export class RaceHost {
   }
   resume() {
     try {
-      const { season, seats } = JSON.parse(localStorage.getItem(SAVE)!) as { season: Season; seats: Seat[] };
+      const { season, seats } = JSON.parse(updated(localStorage.getItem(SAVE)!)) as { season: Season; seats: Seat[] };
       // Phones already in the lobby say hello again and are matched to their old stables.
       this.seats = seats.map((s) => ({ ...s, here: false, gate: null, heard: 0 }));
       // Games saved before buildings could grow start from the basic ranch, and their horses start sound.

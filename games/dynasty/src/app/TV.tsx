@@ -131,7 +131,7 @@ export function TV({ onExit }: { onExit: () => void }) {
       const names = `${host.race} ${host.now.runners.map((r) => r.name).join()}`;
       const seat = (g: number) => host.seats.find((s) => s.gate === g);
       if (w.field !== names) {
-        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : host.wears[g] ? colors(host.wears[g]!) : null, host.hides[g])), predict(host.now.runners, layoutOf(host.track).distance, host.now.ground).map((f) => f.odds));
+        scene.setField(host.now.runners.map((r, g) => lookOf(r.name, g, seat(g) ? colors(seat(g)!.color) : host.wears[g] ? colors(host.wears[g]!) : null, host.hides[g])), predict(host.now.runners, layoutOf(host.track), host.now.ground).map((f) => f.odds));
         w.field = names;
       }
       // The horn is handed to the speakers a moment early, so it sounds as the gate opens.

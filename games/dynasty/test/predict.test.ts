@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { runRace } from '../src/bots/run';
-import { CIRCUIT } from '../src/engine/circuit';
+import { CIRCUIT, layoutOf } from '../src/engine/circuit';
 import { fillField } from '../src/engine/names';
 import { odds, predict } from '../src/engine/predict';
 
 describe('the prediction engine', () => {
   it('is only numbers: same field, same answer, and the chances add up to one', () => {
     const { field } = fillField([], 5);
-    const a = predict(field, 2000);
-    expect(predict(field, 2000)).toEqual(a);
+    const a = predict(field, layoutOf('empire'));
+    expect(predict(field, layoutOf('empire'))).toEqual(a);
     expect(a.reduce((x, f) => x + f.chance, 0)).toBeCloseTo(1, 6);
     const better = field.map((h, i) => (i === 3 ? { ...h, speed: h.speed + 6 } : h));
-    expect(predict(better, 2000)[3]!.chance).toBeGreaterThan(a[3]!.chance);
+    expect(predict(better, layoutOf('empire'))[3]!.chance).toBeGreaterThan(a[3]!.chance);
   });
 
   it('writes odds the way a track board does', () => {
@@ -27,7 +27,7 @@ describe('the prediction engine', () => {
     for (let i = 0; i < n; i++) {
       const m = CIRCUIT[i % 6]!;
       const { field } = fillField([], i * 613 + 11);
-      const f = predict(field, m.distance);
+      const f = predict(field, layoutOf(m.id));
       const best = f.reduce((b, x, g) => (x.chance > f[b]!.chance ? g : b), 0);
       const { places } = runRace(m.id, field, i * 47 + 3);
       wins += +(places[best] === 1);

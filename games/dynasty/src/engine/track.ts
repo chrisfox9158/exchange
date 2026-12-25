@@ -110,6 +110,13 @@ export function wide(curve: number, lane: number): number {
   return 1 + curve * (lane - OFF_RAIL);
 }
 
+/** How many half-circles a race runs round, start to wire. */
+export function turnsOf(l: Layout): number {
+  let bend = 0;
+  for (let u = 2.5; u < l.distance; u += 5) bend += ground(l, -u, OFF_RAIL).curve * 5;
+  return bend / Math.PI;
+}
+
 /** "3/8 mile", "1 1/4 miles": American style, to the nearest sixteenth. */
 export function miles(metres: number): string {
   const n = Math.round((metres / MILE) * 16);

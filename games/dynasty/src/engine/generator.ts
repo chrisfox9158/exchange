@@ -92,7 +92,7 @@ export function newHorse(d: Dice, sires: Sire[], taken: Set<string>, want: { age
     sire: sire.id, dam: newName(d, new Set([...taken, name]), 'filly', grade), marks: Math.floor(roll(d) * 9973),
     life: {
       name, sex, genes: foal.genes, age, condition: 100,
-      trained: { speed: worked, accel: worked, stamina: worked, strength: worked, heart: worked },
+      trained: { speed: worked, accel: worked, stamina: worked, agility: worked, grit: worked },
       seasoning: age <= 2 ? 0 : Math.min(0.7, 0.2 + (age - 3) * 0.15),
     },
   };

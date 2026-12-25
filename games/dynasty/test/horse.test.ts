@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { runRace } from '../src/bots/run';
+import { layoutOf } from '../src/engine/circuit';
 import { crowdHurts, limit, onGround, sprayHurts, type Ground } from '../src/engine/conditions';
 import { ABILITIES, answer, ORDINARY, type Horse, type Temper } from '../src/engine/horse';
+import { apply, GATES, startRace } from '../src/engine/race';
 import { abilitiesNow, afterRace, afterWeek, bloomOf, breed, canBreed, ceiling, coatOf, geld, raceDay, shapeOf, tired, type Genes, type Life } from '../src/engine/life';
 
-const plain = (o: Partial<Horse> = {}): Horse => ({ name: 'Plain', owner: null, style: 'midpack', speed: 75, accel: 75, stamina: 75, strength: 75, heart: 75, jockey: 75, ...ORDINARY, ...o });
+const plain = (o: Partial<Horse> = {}): Horse => ({ name: 'Plain', owner: null, style: 'midpack', speed: 75, accel: 75, stamina: 75, agility: 75, grit: 75, jockey: 75, ...ORDINARY, ...o });
 const light: Ground = { mud: 'light', turf: false };
 const heavy: Ground = { mud: 'heavy', turf: false };
 const genes = (o: Partial<Genes> = {}): Genes => ({
-  abilities: { speed: [90, 70], accel: [80, 80], stamina: [75, 85], strength: [70, 80], heart: [80, 80] },
+  abilities: { speed: [90, 70], accel: [80, 80], stamina: [75, 85], agility: [70, 80], grit: [80, 80] },
   bloom: [0, 0], tough: [50, 50], wet: [0, 0], temper: ['calm', 'fiery'], style: ['front', 'closer'], quirks: ['quick', null],
   feed: ['mash', 'mash'], coat: { black: [true, false], bay: [true, false], grey: [false, false], dark: [false, false] }, ...o,
 });
-const life = (o: Partial<Life> = {}): Life => ({ name: 'Test', sex: 'colt', genes: genes(), age: 4, trained: { speed: 1, accel: 1, stamina: 1, strength: 1, heart: 1 }, seasoning: 0.4, condition: 100, ...o });
+const life = (o: Partial<Life> = {}): Life => ({ name: 'Test', sex: 'colt', genes: genes(), age: 4, trained: { speed: 1, accel: 1, stamina: 1, agility: 1, grit: 1 }, seasoning: 0.4, condition: 100, ...o });
 
 describe('mud and traffic', () => {
   it('only ever limit a horse, and a mud lover the least', () => {
@@ -26,10 +28,14 @@ describe('mud and traffic', () => {
     expect(onGround(plain({ wet: -1 }), { mud: 'dry', turf: false })).toEqual(onGround(plain(), { mud: 'dry', turf: false }));
   });
 
-  it('ask for nerve in light mud and muscle in heavy, and turf is kinder', () => {
-    const brave = plain({ heart: 90 }), strong = plain({ strength: 90 });
-    expect(limit(brave, light)).toBeLessThan(limit(strong, light));
-    expect(limit(strong, heavy)).toBeLessThan(limit(brave, heavy));
+  it('ask for Grit, which Agility cannot replace, and turf is kinder', () => {
+    const gritty = plain({ grit: 90 }), agile = plain({ agility: 90 });
+    for (const g of [light, heavy]) {
+      expect(limit(gritty, g)).toBeLessThan(limit(plain(), g));
+      expect(limit(agile, g)).toBe(limit(plain(), g));
+    }
+    expect(crowdHurts(gritty)).toBeLessThan(crowdHurts(plain()));
+    expect(crowdHurts(agile)).toBe(crowdHurts(plain()));
     expect(limit(plain(), { mud: 'heavy', turf: true })).toBeLessThan(limit(plain(), heavy));
     expect(onGround(plain(), heavy).stamina).toBeLessThan(onGround(plain(), light).stamina - 1);
   });
@@ -52,6 +58,30 @@ describe('mud and traffic', () => {
   });
 });
 
+describe('Agility', () => {
+  const field = (o: Partial<Horse>) => Array.from({ length: GATES }, (_, i) => plain({ name: `H${i}`, ...(i === 3 ? o : {}) }));
+  /** Drives one horse alone, well clear of the rest, and says how it went. */
+  const alone = (o: Partial<Horse>, togo: number, steer: 0 | 1, ticks: number) => {
+    let st = startRace(layoutOf('sierra'), field(o), 9);
+    const at = layoutOf('sierra').distance - togo;
+    st = { ...st, t: 60, runners: st.runners.map((r, i) => (i === 3 ? { ...r, s: at, v: r.even, lane: 1, tank: 0.6 } : { ...r, s: 0 })) };
+    if (steer) st = apply(st, { type: 'ride', gate: 3, steer, reins: false }).state;
+    for (let i = 0; i < ticks; i++) st = apply(st, { type: 'tick' }).state;
+    return { ran: st.runners[3]!.s - at, lane: st.runners[3]!.lane };
+  };
+  const agile = { agility: 90 }, clumsy = { agility: 60 };
+
+  it('carries speed round a turn and does nothing on the straight', () => {
+    const { home } = layoutOf('sierra').shape;
+    expect(alone(agile, home + 250, 0, 150).ran).toBeGreaterThan(alone(clumsy, home + 250, 0, 150).ran + 0.5);
+    expect(alone(agile, home - 20, 0, 90).ran).toBeCloseTo(alone(clumsy, home - 20, 0, 90).ran, 6);
+  });
+
+  it('moves over sooner when asked', () => {
+    expect(alone(agile, 250, 1, 40).lane).toBeGreaterThan(alone(clumsy, 250, 1, 40).lane * 1.2);
+  });
+});
+
 describe('temperament', () => {
   it('moves the best whips around without making any horse simply better', () => {
     const row = (temper: Temper, seasoning = 0) => [0, 1, 2, 3, 4, 5].map((n) => answer({ temper, seasoning }, n));
@@ -65,14 +95,14 @@ describe('temperament', () => {
 });
 
 describe('a life', () => {
-  it('grows to a peak at 4 and 5 and fades unevenly, Heart last', () => {
+  it('grows to a peak at 4 and 5 and fades unevenly, Grit last', () => {
     const at = (age: number, o = {}) => abilitiesNow(life({ age, ...o }));
     const total = (age: number) => ABILITIES.reduce((n, k) => n + at(age)[k], 0) / 5;
     expect(total(4) - total(2)).toBeCloseTo(15, 0);
     expect(total(4) - total(3)).toBeCloseTo(4, 0);
     expect(total(5)).toBeCloseTo(total(4), 5);
     expect(total(9)).toBeLessThan(total(7));
-    expect(at(5).speed - at(8).speed).toBeGreaterThan((at(5).heart - at(8).heart) * 2.5);
+    expect(at(5).speed - at(8).speed).toBeGreaterThan((at(5).grit - at(8).grit) * 2.5);
   });
 
   it('lets some come early and others late', () => {
@@ -106,7 +136,7 @@ describe('a life', () => {
   });
 
   it('learns from racing and training, and never trains past its ceiling', () => {
-    let l = life({ seasoning: 0, trained: { speed: 0, accel: 0, stamina: 0, strength: 0, heart: 0 } });
+    let l = life({ seasoning: 0, trained: { speed: 0, accel: 0, stamina: 0, agility: 0, grit: 0 } });
     const before = abilitiesNow(l).speed;
     for (let i = 0; i < 40; i++) l = afterRace(afterWeek(l, 'hard', ['speed']), 'minor');
     expect(l.seasoning).toBeGreaterThan(0.8);
