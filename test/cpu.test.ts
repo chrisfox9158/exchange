@@ -51,13 +51,26 @@ describe('CPU players', () => {
     expect(refused).toBeLessThan(10);
   });
 
-  it('answers a deal, and turns down one the proposer can’t pay for', () => {
+  it('answers a deal by its value, without peeking at anyone else’s cash', () => {
     const s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B', cpu: 'banker' }, { id: 'c', name: 'C' }], 4, DEFAULT_CONFIG);
     s.lots['LOT:NEON-E-1'] = { owner: 'b', company: null };
-    s.deals = [{ id: 'd1', from: 'a', to: 'b', give: { cash: 999999, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:NEON-E-1'] } }];
+    s.deals = [{ id: 'd1', from: 'a', to: 'b', give: { cash: 20, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:NEON-E-1'] } }];
     expect(cpuAction(s, 'b', 'banker', () => 0.5)).toMatchObject({ type: 'respondDeal', accept: false });
     s.deals = [{ id: 'd2', from: 'a', to: 'b', give: { cash: 400, shares: {}, lots: [] }, get: { cash: 0, shares: {}, lots: ['LOT:NEON-E-1'] } }];
-    expect(cpuAction(s, 'b', 'banker', () => 0.5)).toMatchObject({ type: 'respondDeal', accept: true });
+    const rich = cpuAction(s, 'b', 'banker', () => 0.5);
+    s.players.a!.cash = 1;
+    expect(cpuAction(s, 'b', 'banker', () => 0.5)).toEqual(rich);
+    expect(rich).toMatchObject({ type: 'respondDeal', accept: true });
+  });
+
+  it('sees the game the way its phone does', async () => {
+    const { cpuView } = await import('../src/bots/cpu');
+    const s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B', cpu: 'banker' }, { id: 'c', name: 'C' }], 4, DEFAULT_CONFIG);
+    const v = cpuView(s, 'b', () => 0.25);
+    expect(v.players.a!.cash).toBe(-1);
+    expect(v.players.b!.cash).toBe(s.players.b!.cash);
+    expect(v.decks.daily).toEqual([]);
+    expect(v.seed).not.toBe(s.seed);
   });
 });
 

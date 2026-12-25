@@ -217,6 +217,11 @@ export function buildPayment(state: GameState, meId: string, persona: Persona, t
 const isShort = (state: GameState, me: string, t: Ticker) => (state.shorts ?? []).some((s) => s.player === me && s.ticker === t);
 
 /** What landing here would cost this player, roughly. */
+/** Whether a player still holds the shares and lots in a bundle. */
+function holds(state: GameState, pid: string, side: DealSide): boolean {
+  return Object.entries(side.shares).every(([t, n]) => (state.companies[t as Ticker].holdings[pid] ?? 0) >= (n ?? 0)) && side.lots.every((id) => state.lots[id]?.owner === pid);
+}
+
 function landingCost(state: GameState, me: PlayerState, to: string): number {
   const sq = BOARD.squares.get(to);
   if (!sq) return 0;
@@ -256,7 +261,27 @@ function buildSpots(state: GameState, me: string): Set<string> {
 }
 
 /** The next thing this CPU wants to do, or null when it has nothing to do right now. */
-export function cpuAction(state: GameState, meId: string, persona: Persona, rand: () => number): Action | null {
+/**
+ * The game as a CPU is allowed to see it, the same as its phone: nobody else's cash, no deck
+ * order, only its own deals. The random seed is scrambled too, so a look ahead can't peek at the
+ * dice or cards to come.
+ */
+export function cpuView(state: GameState, meId: string, rand: () => number): GameState {
+  const players: GameState['players'] = {};
+  for (const [id, p] of Object.entries(state.players)) players[id] = id === meId ? p : { ...p, cash: -1 };
+  return {
+    ...state,
+    players,
+    decks: { daily: [], newsflash: [] },
+    deals: state.deals.filter((d) => d.from === meId || d.to === meId),
+    seed: Math.floor(rand() * 2 ** 31),
+  };
+}
+
+export function cpuAction(real: GameState, meId: string, persona: Persona, rand: () => number): Action | null {
+  if (!real.players[meId] || real.players[meId]!.out) return null;
+  // It plays from what its phone would show, nothing more.
+  const state = cpuView(real, meId, rand);
   const a = ATTITUDES[persona];
   const me = state.players[meId];
   if (!me || me.out) return null;
@@ -270,10 +295,10 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
     const gives = worthTo(state, meId, persona, deal.get, false);
     // A deal the proposer can no longer pay for, or that asks for what it doesn't hold, is a no.
     const from = state.players[deal.from]!;
-    const canPay = from.cash >= deal.give.cash && me.cash >= deal.get.cash;
-    const holds = (pid: string, side: DealSide) =>
-      Object.entries(side.shares).every(([t, n]) => (state.companies[t as Ticker].holdings[pid] ?? 0) >= (n ?? 0)) && side.lots.every((id) => state.lots[id]?.owner === pid);
-    const ok = canPay && holds(deal.from, deal.give) && holds(meId, deal.get) && gets >= gives * a.dealBar * (1 + (rand() - 0.5) * 0.1 * a.whim);
+    // It can't see the proposer's cash; the game itself refuses a deal they can't pay for.
+    const canPay = me.cash >= deal.get.cash;
+    void from;
+    const ok = canPay && holds(state, deal.from, deal.give) && holds(state, meId, deal.get) && gets >= gives * a.dealBar * (1 + (rand() - 0.5) * 0.1 * a.whim);
     return { type: 'respondDeal', player: meId, dealId: deal.id, accept: ok };
   }
   const rights = state.rights.find((r) => r.holder === meId && me.cash - r.shares * r.price >= a.cushion);
@@ -343,6 +368,8 @@ export function cpuAction(state: GameState, meId: string, persona: Persona, rand
     case 'buyout-offer': {
       if (ph.owner !== meId) return null;
       // Weigh the bundle the way it values things against what the lot means to it.
+      // An offer of shares or lots the CEO no longer holds can't go through: say no.
+      if (ph.offer && !holds(state, ph.ceo, { ...ph.offer, cash: 0 })) return { type: 'respondBuyout', player: meId, accept: false };
       const offered = worthTo(state, meId, persona, ph.offer ?? { cash: ph.amount, shares: {}, lots: [] }, true);
       const lot = worthTo(state, meId, persona, { cash: 0, shares: {}, lots: [ph.lotId] }, false);
       return { type: 'respondBuyout', player: meId, accept: offered >= lot * (persona === 'shark' ? 2.2 : persona === 'banker' ? 1.4 : 1.8) };

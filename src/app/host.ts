@@ -370,7 +370,8 @@ function itemOf(phase: GameState['phase']) {
 /** The TV's copy: every player's cash hidden, deck order hidden, private lines removed. */
 export function tvView(s: HostSnapshot): HostSnapshot {
   const state = structuredClone(s.state);
-  for (const p of Object.values(state.players)) p.cash = -1;
+  // Cash is private until the game is over.
+  if (state.phase.kind !== 'game-over') for (const p of Object.values(state.players)) p.cash = -1;
   state.decks = { daily: [], newsflash: [] };
   state.deals = []; // offers stay between the two players until accepted
   return { state, clock: s.clock, show: hideWorth(s.show, null), feed: s.feed.filter((l) => !l.privateTo) };
@@ -392,7 +393,7 @@ function hideWorth(show: Show, keep: string | null): Show {
 /** A phone's copy: only its own cash, and only its own private lines. */
 export function phoneView(s: HostSnapshot, playerId: string): HostSnapshot {
   const state = structuredClone(s.state);
-  for (const p of Object.values(state.players)) if (p.id !== playerId) p.cash = -1;
+  if (state.phase.kind !== 'game-over') for (const p of Object.values(state.players)) if (p.id !== playerId) p.cash = -1;
   state.decks = { daily: [], newsflash: [] };
   state.deals = state.deals.filter((d) => d.from === playerId || d.to === playerId);
   return { state, clock: s.clock, show: hideWorth(s.show, playerId), feed: s.feed.filter((l) => !l.privateTo || l.privateTo === playerId) };

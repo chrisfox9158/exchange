@@ -117,6 +117,8 @@ export class CpuDriver {
     if (ph.kind === 'buyout-force') return { type: 'forceBuyout', player: id, pay: false };
     if (ph.kind === 'founders' && action.type === 'founderChoice') return { ...action, join: !action.join };
     if (action.type === 'respondDeal' && action.accept) return { ...action, accept: false };
+    if (action.type === 'respondBuyout' && action.accept) return { ...action, accept: false };
+    if (action.type === 'respondJoin' && action.join) return { ...action, join: false };
     return null;
   }
 }
