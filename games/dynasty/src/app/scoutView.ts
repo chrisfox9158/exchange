@@ -4,6 +4,7 @@ import type { Abilities } from '../engine/horse';
 import type { Bloom } from '../engine/life';
 import { atOnce, cantScout, facts, freeTrips, SHUT, tripCost, type Report } from '../engine/scouting';
 import { yearName } from '../engine/calendar';
+import { year as is } from '../engine/headlines';
 import { stableOf, type GameHorse, type Season, type Stable } from '../engine/state';
 
 /** Real numbers for someone else's horse, from a scout or from its owner. */
@@ -44,12 +45,12 @@ const BLOOM: Record<Bloom, string> = { early: 'Early, and fades early', normal: 
 const range = ([a, b]: Report['prime']) => (a === b ? a : `${a} to ${b}`);
 
 export function reportOn(st: Season, s: Stable, h: GameHorse): ReportView | null {
-  const r = s.reports[h.id], open = h.books && h.owner;
+  const r = s.reports[h.id], printed = is(st, 'form') && h.life.age > 1, open = (h.books && h.owner) || printed;
   if (!r && !open) return null;
   const x = open ? facts(st, h) : r!;
   const when = x.year === st.now.year ? (x.week ? `week ${x.week}` : 'before the sale') : yearName(x.year);
   return {
-    from: open ? 'From its owner' : `Your scout, ${when}`, now: x.now, temper: x.temper, mud: x.mud, habits: x.habits, body: `${x.shape}, ${LEGS[x.legs].toLowerCase()}`,
+    from: printed && !r ? 'From The Backstretch' : open && !printed ? 'From its owner' : `Your scout, ${when}`, now: x.now, temper: x.temper, mud: x.mud, habits: x.habits, body: `${x.shape}, ${LEGS[x.legs].toLowerCase()}`,
     prime: r ? range(r.prime) : null, bloom: r ? BLOOM[r.bloom] : null, gives: r?.gives ?? null,
   };
 }

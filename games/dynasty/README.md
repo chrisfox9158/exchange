@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve all seven buildings. Horses get sore and hurt, and a vet can help. A sponsor pays you each year, and a man named Ray Poole sells things you shouldn't buy. Scouts tell you what a horse is before you pay for it. Tack and events are still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed and train horses, hire a jockey and a trainer, and improve all seven buildings. Horses get sore and hurt, and a vet can help. A sponsor pays you each year, and a man named Ray Poole sells things you shouldn't buy. Scouts tell you what a horse is before you pay for it. A headline changes one rule each year, and after ten years every stable gets its story told. Tack is still to come.
 
 ## Play the race test
 
@@ -18,13 +18,14 @@ Before the season, each phone sets up a stable:
 
 - **Name:** up to 20 letters. You name it as you join, or take one the game makes up.
 - **Colors:** 12 main colors, 14 second colors and 8 patterns. No two stables share a main color. Your jockeys' silks, your gate and your arrow in a race all wear them.
+- **Perk:** one thing your family got right (see *Founding perks*).
 - **Owner:** build, skin, hair, hat, clothes and extras. Drag to turn your owner round, or tap **Surprise me**.
 
-The owners line up on the TV as everyone picks. A phone remembers its stable for next time. Colors and owners are for looks only.
+The owners line up on the TV as everyone picks. A phone remembers its stable for next time. Colors and owners are for looks only; the perk isn't.
 
 Join with at least one phone, then press **Start a season** on the TV. Up to three computer stables join, as long as there are gates for them.
 
-Each year is an auction, six weeks, then a year-end ceremony. From the second year, Signing Day comes before the auction. Every week has five steps:
+Each year opens with a newspaper, then has an auction, six weeks and a year-end ceremony. From the second year, Signing Day comes before the auction. Every week has five steps:
 
 1. **Ranch:** set each horse's work and feed, visit the sale barn, breed, or take your stable's one bye of the year. You have five minutes, with a warning at one. The TV can pause the clock. A horse keeps its work and feed until you change them.
 2. **Entries:** see the chance of rain and enter one horse in each race. A horse runs once a week at most.
@@ -49,6 +50,50 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 - A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
 - Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
 - You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.
+
+### Founding perks
+
+Every stable picks one. Two stables may pick the same.
+
+| Perk | What it does |
+| --- | --- |
+| The old mare | A retired mare to breed from, with a champion in her family |
+| The horseman | Your first trainer has skill 81, not 75, and is loyal to you |
+| The good barn | One more racing stall for good, and upkeep costs a fifth less |
+| The back track | Your training track starts at level 4 |
+| The eye | Three free scouting trips every year |
+| The handshake | Every jockey starts out warm to you, now and later |
+
+In 160 simulated ten-year games for each perk, a computer stable finished with 288 to 310 Legend on average, against 264 for the same stable with none. The gaps between perks are about as wide as chance alone would make them.
+
+### The Backstretch
+
+The paper opens every year on the TV and every phone: a headline, last year's awards and anyone who retired. From the second year, its headline changes one rule for everyone until the next winter. No headline repeats until all 16 have run.
+
+| Headline | This year |
+| --- | --- |
+| Almanac says wet, and it means it | Rain is 40 points likelier on every race day |
+| No rain in sight until Christmas | It never rains on a race day |
+| Stewards order twice the drug tests | Tests are twice as likely, and asking for one is free |
+| Oil man puts a million on the Derby | The Magnolia Derby pays $1,000,000 |
+| Mystery buyer pays full price for anything | A horse sold on the spot fetches its full worth |
+| Everybody wants a foal | Horses of 2 and under, and public stallions' fees, are up by half |
+| Banks go quiet, and horses go cheap | Every horse is 30% cheaper, to buy or sell |
+| Carpenters looking for work | Building costs 25% less, with three levels a year, not two |
+| Saturday racing goes coast to coast | Winning a main race is worth half as much Legend again |
+| Too many riders, not enough rides | Jockeys and trainers ask for 30% less |
+| New vet school opens its doors | Vet bills are halved, and injuries heal twice as fast |
+| Cheap horses, real money | Claiming races pay three times the purse |
+| The year of the 2-year-old | Both 2-year-old races pay twice the purse and Legend |
+| Track offers a bounty on favorites | Win any race at 5-1 or longer, and the track adds $50,000 |
+| Good times on Main Street | Sponsors pay half as much again |
+| We print everything | Everyone's horses of 2 and up show their real numbers. How good they'll get stays secret |
+
+Each one was played for ten years running in 40 simulated games. None changed how often stables end in debt by much.
+
+### After ten years
+
+The TV charts everyone's Legend year by year beside the final standings, then turns through each stable's own story: what kind of stable it was, its best horse in the ring, its finest race, its closest rival, its best homebred and its best jockey. Each phone keeps its own copy. **Play ten more years** carries on with the same stables.
 
 ### The ranch
 
@@ -373,16 +418,16 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-Tack, events and founding perks.
+Tack, feed a horse can't handle, and how a horse responds to medicine.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `sponsors.ts` (offers, goals and hosting), `scouting.ts` (scouts, reports, watching a stable, closed gates), `shady.ts` (what Ray sells, suspicion, tests and penalties), `placing.ts` (what a finish is worth, and how to undo one), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `people.ts` (jockeys and trainers, and what they do for a horse), `staff.ts` (Signing Day, pay, visits), `peopleNames.ts`, `avatar.ts` (how a person looks), `sponsors.ts` (offers, goals and hosting), `scouting.ts` (scouts, reports, watching a stable, closed gates), `shady.ts` (what Ray sells, suspicion, tests and penalties), `headlines.ts` (the year's headline and its rule), `perks.ts` (founding perks), `saga.ts` (each stable's history and its story at the end), `placing.ts` (what a finish is worth, and how to undo one), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain, `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring, `circle.ts` for the Winner's Circle, and `human.ts` for people, whose portraits come from `faces.ts`. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
-| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers), `Office.tsx` (sponsors, money and Ray), `Scouts.tsx` (reports and rivals), `scoutView.ts` (what a report may say) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |
+| `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx`, `Staff.tsx` (jockeys and trainers), `Office.tsx` (sponsors, money and Ray), `Scouts.tsx` (reports and rivals), `scoutView.ts` (what a report may say) and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. `Maker.tsx` is the stable you set up in the lobby, `Paper.tsx` the front page, `Recap.tsx` the end of ten years, `Winners.tsx` the TV's results, and `Face.tsx` everyone's portrait. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. A phone downloads three.js once, after the page has opened, to draw people. If it can't, small flat faces stand in. |
 | `test/` | Track measurements, race rules, horses, the prediction, the season and the market (Vitest). |
 
 ## Develop

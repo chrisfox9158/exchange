@@ -1,7 +1,7 @@
 // The front office: the year's sponsor, the books, and a page for the man with the bag.
 import { useState, type ReactNode } from 'react';
 import { stageOf } from '../engine/buildings';
-import { SELLER, TIP_OFF, type Cheat } from '../engine/shady';
+import { SELLER, type Cheat } from '../engine/shady';
 import type { Terms } from '../engine/sponsors';
 import { Face } from './Face';
 import { Scene } from './HorsePage';
@@ -116,5 +116,5 @@ const Suspicion = ({ view: { office } }: { view: SeasonView }) => (
 /** At the gate: have another stable's runner tested. */
 export function TipOff({ id, view, tell }: { id: string; view: SeasonView; tell: Tell }) {
   const mine = view.office.tip === id, other = view.office.tip !== null && !mine;
-  return <div className="box"><button className="wide" disabled={!mine && !other && view.me.cash < TIP_OFF} onClick={() => tell({ type: 'tipOff', target: mine ? null : id })}>{mine ? 'Call off the drug test' : other ? 'Test this one instead' : `Have it drug tested, ${money(TIP_OFF)}`}</button><p className="fine">Nobody learns who asked. If the test fails, the stewards return your fee.</p></div>;
+  return <div className="box"><button className="wide" disabled={!mine && !other && view.me.cash < view.costs.tip} onClick={() => tell({ type: 'tipOff', target: mine ? null : id })}>{mine ? 'Call off the drug test' : other ? 'Test this one instead' : view.costs.tip ? `Have it drug tested, ${money(view.costs.tip)}` : 'Have it drug tested, free this year'}</button><p className="fine">Nobody learns who asked.{view.costs.tip > 0 && ' If the test fails, the stewards return your fee.'}</p></div>;
 }

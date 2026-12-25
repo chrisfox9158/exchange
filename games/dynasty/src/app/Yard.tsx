@@ -2,7 +2,7 @@
 // A red dot on a building means something in it needs its owner.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { WEEKS, type Slot } from '../engine/calendar';
-import { BUILDING_NAMES, BUILDS, OPEN, priceOf, stageOf, type Building } from '../engine/buildings';
+import { BUILDING_NAMES, OPEN, stageOf, type Building } from '../engine/buildings';
 import { ABILITIES } from '../engine/horse';
 import { SELLER } from '../engine/shady';
 import { JOB_NAMES } from '../engine/season';
@@ -40,7 +40,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
   const go = (to: At) => setPath([...path, to]);
   const back = () => setPath(path.slice(0, -1));
   const visit = (s: Spot) => { setVisited([...visited, s]); go(s === 'build' ? { at: s, what: 'racing' } : { at: s }); };
-  const improve = (what: 'racing' | 'breeding' | 'vet' | 'office' | 'scouting') => <button className="act" onClick={() => go({ at: 'build', what })}><b>{what === 'scouting' ? (me.levels.scouting ? 'Improve the scouting office' : 'Build a scouting office') : what === 'office' ? (me.levels.office ? 'Improve the front office' : 'Build a front office') : `Improve this ${what === 'vet' ? 'clinic' : 'barn'}`}<small>{what === 'scouting' ? 'More free trips, and closer guesses' : what === 'office' ? 'Sponsors pay 15% more for each level' : `${BUILDING_NAMES[what]}, level ${me.levels[what]}`}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
+  const improve = (what: 'racing' | 'breeding' | 'vet' | 'office' | 'scouting') => <button className="act" onClick={() => go({ at: 'build', what })}><b>{what === 'scouting' ? (me.levels.scouting ? 'Improve the scouting office' : 'Build a scouting office') : what === 'office' ? (me.levels.office ? 'Improve the front office' : 'Build a front office') : `Improve this ${what === 'vet' ? 'clinic' : 'barn'}`}<small>{what === 'scouting' ? 'More free trips, and closer guesses' : what === 'office' ? 'Sponsors pay 15% more for each level' : `${BUILDING_NAMES[what]}, level ${me.levels[what]}`}</small></b><em>{((p) => (p ? short(p) : 'Best'))(view.costs.build[what])}</em></button>;
   const racing = me.horses.filter((h) => h.place === 'racing');
   const open = (id: string, page: Page = 'stats') => go({ at: 'horse', id, page });
 
@@ -48,7 +48,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
     if (!here) return null;
     switch (here.at) {
       case 'build': return <Build what={here.what} view={view} color={see.color} onBack={back} choose={(what) => setPath([...path.slice(0, -1), { at: 'build', what }])} tell={tell} />;
-      case 'people': return <People view={view} tell={tell} onBack={back} open={(id) => go({ at: 'person', id })} look={() => go({ at: 'looking' })} build={<button className="act" onClick={() => go({ at: 'build', what: 'bunkhouse' })}><b>{me.levels.bunkhouse ? 'Improve the bunkhouse' : 'Build a bunkhouse'}<small>People ask for less, and warm to you faster</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels.bunkhouse))}</em></button>} />;
+      case 'people': return <People view={view} tell={tell} onBack={back} open={(id) => go({ at: 'person', id })} look={() => go({ at: 'looking' })} build={<button className="act" onClick={() => go({ at: 'build', what: 'bunkhouse' })}><b>{me.levels.bunkhouse ? 'Improve the bunkhouse' : 'Build a bunkhouse'}<small>People ask for less, and warm to you faster</small></b><em>{((p) => (p ? short(p) : 'Best'))(view.costs.build.bunkhouse)}</em></button>} />;
       case 'looking': return <Looking view={view} onBack={back} open={(id) => go({ at: 'person', id })} />;
       case 'person': { const p = view.people.find((x) => x.id === here.id); return p && <PersonPage p={p} view={view} tell={tell} onBack={back} />; }
       case 'track': {
@@ -158,7 +158,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
 const Empty = ({ title, text }: { title: string; text: string }) => <><h1>{title}</h1><p className="say">{text}</p></>;
 
 /** What needs its owner, building by building. Offers stay lit; the rest go out once you have been to look. */
-function needs({ me, now, office }: SeasonView, visited: Spot[]): Record<Spot, boolean> {
+function needs({ me, now, office, costs }: SeasonView, visited: Spot[]): Record<Spot, boolean> {
   const at = (...places: HorseView['place'][]) => me.horses.filter((h) => places.includes(h.place)), offered = (hs: HorseView[]) => hs.some((h) => h.offers.length > 0);
   const racing = at('racing'), room = racing.length < me.stalls.racing;
   const ailing = racing.some((h) => h.legs === 2 && !h.care && !me.onBye);
@@ -173,7 +173,7 @@ function needs({ me, now, office }: SeasonView, visited: Spot[]): Record<Spot, b
     paddock: offered(at('field')) || fresh('paddock', at('field').some((h) => (h.foal ? h.mayName && now.week === 4 : room))),
     gate: fresh('gate', racing.length === 0),
     // The last chance to use up the year's building.
-    build: fresh('build', now.week === WEEKS && me.built < BUILDS && OPEN.some((b) => (priceOf(me.levels[b]) ?? Infinity) <= me.cash)),
+    build: fresh('build', now.week === WEEKS && me.built < costs.builds && OPEN.some((b) => (costs.build[b] ?? Infinity) <= me.cash)),
     scouting: false,
     office: office.pitches.length > 0 || fresh('office', me.cash < 0),
   };
@@ -191,7 +191,7 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
     breeding: ['Breeding barn', now.week > 3 ? 'Closed for now' : now.week === 3 ? 'Last week' : ready ? `${ready} ready` : `Open to week 3`],
     people: ['Bunkhouse', ((n) => (n ? `${n} work for you` : 'Nobody yet'))(view.people.filter((p) => p.boss?.id === me.id).length)],
     paddock: ['Paddock', [foals.length && `${foals.length} ${foals.length === 1 ? 'foal' : 'foals'}`, out && `${out} resting`].filter(Boolean).join(', ') || 'Empty'],
-    build: ['Build', me.built < BUILDS ? `${BUILDS - me.built} left this year` : 'Done this year'],
+    build: ['Build', me.built < view.costs.builds ? `${view.costs.builds - me.built} left this year` : 'Done this year'],
     gate: ['Front gate', `${view.market.length} for sale`],
     scouting: ['Scouting', view.scouts.free ? `${view.scouts.free} free ${view.scouts.free === 1 ? 'trip' : 'trips'}` : 'No free trips'],
     office: ['Front office', view.office.pitches.length ? '3 sponsors waiting' : view.office.deal?.met ? 'Goal met' : view.office.deal?.goal ? 'Goal open' : 'Sponsor paid'],

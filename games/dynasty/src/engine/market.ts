@@ -1,6 +1,7 @@
 // Buying and selling: what a horse is worth, the opening auction, the sale barn, private offers and claims.
 import { pick, roll } from './dice';
 import type { Grade } from './generator';
+import { CRAZE, SLUMP, year } from './headlines';
 import { overall, tierOf, type Tier } from './life';
 import { PITCHES_AT } from './sponsors';
 import { add, freeStalls, pay, PLAIN_PRICE, stableOf, type GameHorse, type Season, type Stable } from './state';
@@ -21,10 +22,11 @@ export function appraise(st: Season, h: GameHorse): number {
   const run = h.place === 'breeding' ? 0.35 : (BY_AGE[h.life.age] ?? 0.12);
   // A long injury costs a year, and one that ends a career leaves only a parent.
   const fit = h.place === 'breeding' || !h.out ? 1 : h.out.kind === 'career' ? 0.2 : h.out.kind === 'season' ? 0.7 : 0.95;
-  return round(base * run * blood * fit + (h.life.sex === 'gelding' ? 0 : proven));
+  const mood = year(st, 'slump') ? SLUMP : year(st, 'craze') && h.life.age <= 2 ? CRAZE : 1;
+  return round((base * run * blood * fit + (h.life.sex === 'gelding' ? 0 : proven)) * mood);
 }
 /** The sale barn takes any horse on the spot, for less than it might fetch. */
-export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * ((stableOf(st, h.owner)?.levels.office ?? 0) >= PITCHES_AT ? 0.7 : 0.6));
+export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * (year(st, 'buyer') ? 1 : (stableOf(st, h.owner)?.levels.office ?? 0) >= PITCHES_AT ? 0.7 : 0.6));
 
 /** Moves a horse to a new stable, wherever it has room. */
 export function hand(st: Season, h: GameHorse, to: Stable) {

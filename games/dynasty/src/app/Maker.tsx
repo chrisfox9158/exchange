@@ -1,6 +1,7 @@
 // The lobby on a phone, before a season: name the stable, pick its colors, and choose who owns it.
 import { useEffect, useRef, useState } from 'react';
 import { anyone, BUILDS, EXTRAS, HAIRS, HATS, lookFrom, SKINS, TINTS, WEARS, type Avatar, type Part } from '../engine/avatar';
+import { isPerk, PERK, PERKS, type Perk } from '../engine/perks';
 import { newStableName } from '../engine/stableNames';
 import { colors, MAINS, PATTERN_NAMES, PATTERNS, TRIMS, wearable, wearing } from '../tv/looks';
 import type { Mirror, View } from '../tv/faces';
@@ -11,19 +12,19 @@ import { Silks } from './pieces';
 type Lobby = Extract<See, { phase: 'lobby' }>;
 /** The stable a phone made last time: `{ color, look, farm }`. */
 const KEPT = 'dynasty.stable';
-interface Kept { color?: string; look?: Avatar; farm?: string }
+interface Kept { color?: string; look?: Avatar; farm?: string; perk?: Perk }
 export function kept(): Kept {
   try {
     const k = JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Kept, look = lookFrom(k.look);
-    return { ...(wearable(k.color) && { color: k.color }), ...(look && { look }), ...(typeof k.farm === 'string' && { farm: k.farm.slice(0, FARM) }) };
+    return { ...(wearable(k.color) && { color: k.color }), ...(look && { look }), ...(typeof k.farm === 'string' && { farm: k.farm.slice(0, FARM) }), ...(isPerk(k.perk) && { perk: k.perk }) };
   } catch {
     return {};
   }
 }
 export const keep = (more: Kept) => localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...more }));
 
-type Tab = 'body' | 'hair' | 'hat' | 'clothes' | 'extras' | 'colors';
-const TABS: [Tab, string][] = [['colors', 'Colors'], ['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['hat', 'Hat'], ['extras', 'Extras']];
+type Tab = 'body' | 'hair' | 'hat' | 'clothes' | 'extras' | 'colors' | 'perk';
+const TABS: [Tab, string][] = [['colors', 'Colors'], ['perk', 'Perk'], ['body', 'Body'], ['hair', 'Hair'], ['clothes', 'Clothes'], ['hat', 'Hat'], ['extras', 'Extras']];
 
 export function Maker({ see, say, onLeave }: { see: Lobby; say: (s: Say) => void; onLeave: () => void }) {
   // What the player sees changes at once; the TV hears about it a moment later.
@@ -62,6 +63,11 @@ export function Maker({ see, say, onLeave }: { see: Lobby; say: (s: Say) => void
           {dots('Second color', Object.entries(TRIMS), trim, (t) => paint(wearing(main, t, pattern)))}
           <h2>Silks</h2>
           <div className="silk8">{PATTERNS.map((p) => <button key={p} aria-label={PATTERN_NAMES[p]} aria-pressed={p === pattern} onClick={() => paint(wearing(main, trim, p))}><Silks color={wearing(main, trim, p)} /></button>)}</div>
+        </>}
+        {tab === 'perk' && <>
+          <h2>One thing your family got right</h2>
+          <div className="perks">{PERKS.map((p) => <button key={p} aria-pressed={p === see.perk} onClick={() => { keep({ perk: p }); say({ k: 'setup', perk: p }); }}>{PERK[p].name}</button>)}</div>
+          <p className="perkis"><b>{PERK[see.perk].does}.</b> {PERK[see.perk].was}</p>
         </>}
         {tab === 'body' && <>{tries('build', BUILDS, 'full')}<h2>Skin</h2>{dots('Skin', numbered(SKINS), String(look.skin), (i) => dress({ skin: Number(i) }))}</>}
         {tab === 'hair' && <>{tries('hair', HAIRS, 'head')}<h2>Hair color</h2>{dots('Hair color', numbered(TINTS), String(look.tint), (i) => dress({ tint: Number(i) }))}</>}
@@ -113,6 +119,6 @@ export function useKept(see: See | null, say: (s: Say) => void) {
     sent.current = true;
     const k = kept();
     keep({ look: k.look ?? lobby.look, farm: k.farm ?? lobby.farm });
-    if (k.look || k.color || k.farm) say({ k: 'setup', ...k });
+    if (k.look || k.color || k.farm || k.perk) say({ k: 'setup', ...k });
   }, [!!lobby]);
 }

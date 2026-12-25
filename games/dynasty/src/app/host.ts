@@ -15,6 +15,8 @@ import { CARES } from '../engine/health';
 import { CHEATS } from '../engine/shady';
 import { firstPeople, seatRiders } from '../engine/people';
 import { apply as applySeason, blank, JOBS, newSeason, clean, nobody, ownerLook, paySheet, racesOf, stableOf, type Season, type SeasonAction } from '../engine/season';
+import { storyOf } from '../engine/headlines';
+import { isPerk, PERKS, type Perk } from '../engine/perks';
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
 import { nextBid, selling } from '../engine/market';
@@ -67,10 +69,12 @@ const SOLD_SECONDS = 3;
 const PODIUM_SECONDS = 14;
 /** How long each name from Signing Day has the TV to itself. */
 const NAME_SECONDS = 4;
+/** How long each page of the final story stays up. */
+const PAGE_SECONDS = 14;
 
 /** What a phone may ask for in the season. The host fills in whose stable it is. */
 export type Ask = SeasonAction extends infer A ? (A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
-export type Say = { k: 'season'; ask: Ask } | { k: 'setup'; style?: Style; color?: string; farm?: string; look?: Avatar } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
+export type Say = { k: 'season'; ask: Ask } | { k: 'setup'; style?: Style; color?: string; farm?: string; look?: Avatar; perk?: Perk } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
 
 export interface Card {
   race: string;
@@ -91,7 +95,7 @@ export interface ResultRow {
 }
 export type See =
   /** `taken` is the main colors other stables wear. */
-  | { phase: 'lobby'; mode: 'season' | 'race'; card: Card; style: Style; color: string; farm: string; look: Avatar; taken: string[] }
+  | { phase: 'lobby'; mode: 'season' | 'race'; card: Card; style: Style; color: string; farm: string; look: Avatar; perk: Perk; taken: string[] }
   | { phase: 'race'; card: Card; color: string; ride: RideView }
   | { phase: 'season'; color: string; view: SeasonView; why: string | null }
   | { phase: 'result'; card: Card; color: string; gate: number; rows: ResultRow[] };
@@ -105,6 +109,8 @@ export interface Seat {
   /** What its stable will be called, and how its owner looks. */
   farm: string;
   look: Avatar;
+  /** What its stable's history has left it. */
+  perk: Perk;
   here: boolean;
   gate: number | null;
   /** Race time when its phone last spoke. */
@@ -121,6 +127,9 @@ export class RaceHost {
   /** The race whose winner stands in the Winner's Circle. */
   podium: Slot = 'main';
   private picked = false;
+  /** The page of the final story on the TV: -1 for the standings, then the stables, best first. */
+  page = -1;
+  private turned = false;
   /** Seconds left at the ranch, counted down by the TV. Null when nothing is timed. */
   left: number | null = null;
   held = false;
@@ -212,7 +221,7 @@ export class RaceHost {
     }
     if (this.phase === 'lobby') this.seats = this.seats.filter((s) => s.here);
     if (this.seats.length >= GATES) return { refuse: 'All eight gates are taken.' };
-    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: this.freeColors()[0]!, farm: newStableName(Math.random, [...this.seats.map((s) => s.farm), ...RIVALS.map(([n]) => n)]), look: anyone(Math.random), here: true, gate: null, heard: 0 };
+    const seat: Seat = { id: `p${Date.now().toString(36)}${this.seats.length}`, token, name: name || 'Rider', style: PICKS[this.seats.length % PICKS.length]!.style, color: this.freeColors()[0]!, farm: newStableName(Math.random, [...this.seats.map((s) => s.farm), ...RIVALS.map(([n]) => n)]), look: anyone(Math.random), perk: PERKS[Math.floor(Math.random() * PERKS.length)]!, here: true, gate: null, heard: 0 };
     this.seats.push(seat);
     this.greets = seat.id;
     return { playerId: seat.id };
@@ -251,6 +260,7 @@ export class RaceHost {
       const look = lookFrom(say.look), farm = typeof say.farm === 'string' ? say.farm.replace(/\s+/g, ' ').trim().slice(0, FARM) : '';
       if (look) s.look = look;
       if (farm) s.farm = farm;
+      if (isPerk(say.perk)) s.perk = say.perk;
       if (!say.style) this.greets = s.id;
       this.changed();
     } else if (say.k === 'ride') this.act(s, { type: 'ride', gate: s.gate ?? -1, steer: say.steer === 1 ? 1 : say.steer === -1 ? -1 : 0, reins: !!say.reins });
@@ -322,7 +332,7 @@ export class RaceHost {
   /** Everyone at the table gets a stable, and up to three computer stables join them. */
   startSeason(seed = Math.floor(Math.random() * 2 ** 31)) {
     this.seats = this.seats.filter((s) => s.here && s.token !== 'keyboard');
-    const people = this.seats.map((s) => ({ id: s.id, name: s.farm, owner: s.name, color: s.color, look: s.look, cpu: false }));
+    const people = this.seats.map((s) => ({ id: s.id, name: s.farm, owner: s.name, color: s.color, look: s.look, perk: s.perk as Perk | null, cpu: false }));
     // Two stables can't share a name, so the second one is numbered the way a horse would be.
     const had = new Set<string>(RIVALS.map(([n]) => n.toLowerCase()));
     for (const p of people) {
@@ -331,7 +341,7 @@ export class RaceHost {
       had.add(p.name.toLowerCase());
     }
     const free = this.freeColors();
-    const rivals = RIVALS.slice(0, Math.min(RIVALS.length, GATES - people.length)).map(([name, owner], i) => ({ id: `cpu${i}`, name, owner, color: free[i]!, cpu: true }));
+    const rivals = RIVALS.slice(0, Math.min(RIVALS.length, GATES - people.length)).map(([name, owner], i) => ({ id: `cpu${i}`, name, owner, color: free[i]!, perk: PERKS[(seed + i * 5) % PERKS.length]!, cpu: true }));
     this.season = newSeason([...people, ...rivals], seed);
     this.arrive();
   }
@@ -360,10 +370,10 @@ export class RaceHost {
         if (['gate', 'race', 'results'].includes(season.now.step)) seatRiders(season);
       }
       // Nor were there sponsors or drug tests.
-      for (const k of ['samples', 'report', 'tips', 'calls', 'rumor', 'hints', 'spotted', 'host'] as const) if (season[k] === undefined) Object.assign(season, { [k]: none[k] });
+      for (const k of ['samples', 'report', 'tips', 'calls', 'rumor', 'hints', 'spotted', 'host', 'headline', 'told'] as const) if (season[k] === undefined) Object.assign(season, { [k]: none[k] });
       for (const p of season.people) p.banned ??= 0;
       // Phones already in the lobby say hello again and are matched to their old stables.
-      this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? newStableName(Math.random), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), here: false, gate: null, heard: 0 }; });
+      this.seats = seats.map((s) => { const own = stableOf(season, s.id); return { ...s, farm: own?.name ?? newStableName(Math.random), look: own?.look ?? ownerLook({ id: s.id, owner: s.name }), perk: own?.perk ?? PERKS[0], here: false, gate: null, heard: 0 }; });
       season.paid ??= { main: [], minor: [] };
       if (season.now.step === 'results' && !season.paid.main.length) for (const slot of ['main', 'minor'] as const) season.paid[slot] = paySheet(season, slot);
       this.season = season;
@@ -385,7 +395,7 @@ export class RaceHost {
   manage(a: SeasonAction): void {
     if (!this.season) return;
     const { state, events } = applySeason(this.season, a);
-    const was = this.season.now, sold = selling(this.season);
+    const was = this.season.now, over = this.season.over, sold = selling(this.season);
     if ('stable' in a) this.whys.delete(a.stable);
     for (const e of events) if (e.type === 'refused') this.whys.set(e.stable, e.why);
     this.season = state;
@@ -395,6 +405,7 @@ export class RaceHost {
       if (!sold) this.auction();
       else if (a.type === 'bid' && !events.length) { this.lot = Math.max(this.lot, BID_SECONDS); this.think(); }
     }
+    if (state.over && !over) this.finale();
     if (state.now.step !== was.step || state.now.week !== was.week || state.now.year !== was.year) return this.arrive();
     if (a.type === 'ready' && this.everyone()) return this.manage({ type: 'next' });
     this.save();
@@ -481,6 +492,8 @@ export class RaceHost {
     this.since = Date.now();
     this.track = cardsOf(week).main.track;
     this.weather = ['gate', 'race', 'results'].includes(step) ? this.season.weather : 'clear';
+    const { photo } = storyOf(this.season);
+    if (step === 'paper' && photo.at === 'track') { this.track = photo.track; this.weather = photo.weather; }
     this.phase = 'season';
     this.now = this.prev = null;
     for (const s of this.seats) s.gate = null;
@@ -499,6 +512,9 @@ export class RaceHost {
         else for (const f of this.listeners) { this.version++; f(); }
       }, 1000);
     this.save();
+    this.page = -1;
+    this.turned = false;
+    if (this.season.over) this.finale();
     this.shown = 0;
     if (step === 'signed') this.clock = setInterval(() => { if (!this.held && this.shown < this.season!.signed.length) { this.shown++; this.changed(); } }, NAME_SECONDS * 1000);
     this.podium = 'main';
@@ -507,6 +523,18 @@ export class RaceHost {
     if (selling(this.season)) this.auction();
     if (step === 'race') this.runSeasonRace();
     else this.changed();
+  }
+  /** The end of ten years: the standings, then each stable's story in turn, until someone picks a page. */
+  private finale() {
+    this.page = -1;
+    this.turned = false;
+    if (this.clock) clearInterval(this.clock);
+    this.clock = setInterval(() => { if (!this.turned && !this.held) this.turn(this.page + 1 >= this.season!.stables.length ? -1 : this.page + 1, false); }, PAGE_SECONDS * 1000);
+  }
+  turn(page: number, by = true) {
+    this.page = page;
+    this.turned = by;
+    this.changed();
   }
   /** The TV's own button. It waits a moment after a step begins, so a late press can't skip one. */
   moveOn() {
@@ -640,7 +668,7 @@ export class RaceHost {
       return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold, shown: this.shown }), why: this.whys.get(s.id) ?? null };
     const card = this.card();
     if (this.phase === 'lobby' || s.gate === null)
-      return { phase: 'lobby', mode: this.mode, card, style: s.style, color: s.color, farm: s.farm, look: s.look, taken: this.seats.filter((o) => o !== s && o.here).map((o) => mainOf(o.color)) };
+      return { phase: 'lobby', mode: this.mode, card, style: s.style, color: s.color, farm: s.farm, look: s.look, perk: s.perk, taken: this.seats.filter((o) => o !== s && o.here).map((o) => mainOf(o.color)) };
     if (this.phase === 'result') return { phase: 'result', card, color: s.color, gate: s.gate, rows: this.rows() };
     const ride = rideView(this.now!, s.gate);
     const names = new Map(this.seats.map((x) => [x.id, x.name]));

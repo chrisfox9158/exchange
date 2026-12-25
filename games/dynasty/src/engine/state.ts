@@ -1,6 +1,6 @@
 // What a season is made of, and the small helpers every part of its rules shares.
 // The rules themselves: season.ts (the week), market.ts (buying and selling), breeding.ts (families).
-import { stallsIn, type Levels } from './buildings';
+import { BUILDS, priceOf, stallsIn, type Levels } from './buildings';
 import { cardsOf, type Moment, type RaceCard, type Slot } from './calendar';
 import { bell, roll } from './dice';
 import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
@@ -10,6 +10,9 @@ import type { Ability } from './horse';
 import type { Known, Person } from './people';
 import type { Project, Visit } from './staff';
 import type { Avatar } from './avatar';
+import { CUT, MORE_BUILDS, year, type Headline } from './headlines';
+import { TIGHT, type Perk } from './perks';
+import { newSaga, type Saga } from './saga';
 import type { Call, Dope, Report, Sample } from './shady';
 import type { Report as Scouted, Trip, Watched } from './scouting';
 import { HOSTED, noTally, type Deal, type Tally } from './sponsors';
@@ -144,9 +147,12 @@ export interface Stable {
   sent: number;
   /** Its gates are closed to scouts this week. */
   shut: boolean;
+  /** The piece of its history it started with, and what it has done since. */
+  perk: Perk | null;
+  saga: Saga;
 }
 /** What every stable starts with besides its name, horses and cash. */
-export const clean = (): Pick<Stable, 'deal' | 'pitches' | 'tally' | 'friend' | 'shamed' | 'hosted' | 'heat' | 'caught' | 'ray' | 'rays' | 'reports' | 'watched' | 'turned' | 'trips' | 'sent' | 'shut'> => ({ reports: {}, watched: {}, turned: [], trips: [], sent: 0, shut: false, deal: null, pitches: [], tally: noTally(), friend: null, shamed: false, hosted: false, heat: 0, caught: 0, ray: false, rays: [] });
+export const clean = (): Pick<Stable, 'deal' | 'pitches' | 'tally' | 'friend' | 'shamed' | 'hosted' | 'heat' | 'caught' | 'ray' | 'rays' | 'reports' | 'watched' | 'turned' | 'trips' | 'sent' | 'shut' | 'perk' | 'saga'> => ({ perk: null, saga: newSaga(), reports: {}, watched: {}, turned: [], trips: [], sent: 0, shut: false, deal: null, pitches: [], tally: noTally(), friend: null, shamed: false, hosted: false, heat: 0, caught: 0, ray: false, rays: [] });
 export interface Lot {
   horse: string;
   start: number;
@@ -258,6 +264,9 @@ export interface Season {
   spotted: Record<string, string>;
   /** The stable that has put more money into this week's main race. */
   host: string | null;
+  /** What kind of year it is, or null in the first, and the headlines that have been used. */
+  headline: Headline | null;
+  told: Headline[];
   news: string[];
   awards: string[];
 }
@@ -265,11 +274,21 @@ export interface Season {
 /** This week's two races, with whatever a stable has added to the purse. */
 export function racesOf(st: Season): Record<Slot, RaceCard> {
   const { main, minor } = cardsOf(st.now.week);
-  return { main: st.host ? { ...main, purse: main.purse * HOSTED } : main, minor };
+  // Some years a headline changes what a race pays.
+  const more = (c: RaceCard) => (year(st, 'oil') && c.classic && c.name.includes('Magnolia') ? 2 : year(st, 'claims') && c.claiming ? 3 : year(st, 'babies') && c.ages[1] === 2 ? 2 : 1);
+  const paid = (c: RaceCard, by: number): RaceCard => (by === 1 ? c : { ...c, purse: c.purse * by });
+  return { main: paid(main, more(main) * (st.host ? HOSTED : 1)), minor: paid(minor, more(minor)) };
 }
 export const stableOf = (st: Season, id: string | null) => st.stables.find((s) => s.id === id);
 export const horsesOf = (st: Season, id: string, place?: GameHorse['place']) => Object.values(st.horses).filter((h) => h.owner === id && (!place || h.place === place));
-export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => stallsIn(s.levels)[place] - horsesOf(st, s.id, place).length;
+export const freeStalls = (st: Season, s: Stable, place: 'racing' | 'breeding' = 'racing') => stallsOf(s)[place] - horsesOf(st, s.id, place).length;
+/** Its barns, and the extra stall some families were left. */
+export const stallsOf = (s: Pick<Stable, 'levels' | 'perk'>) => { const n = stallsIn(s.levels); return { ...n, racing: n.racing + (s.perk === 'barn' ? 1 : 0) }; };
+/** What a week costs for each horse. */
+export const upkeep = (s: Pick<Stable, 'perk'>) => STALL_COST * (s.perk === 'barn' ? TIGHT : 1);
+/** What the next level of a building costs this year, and how many a stable may add. */
+export const buildCost = (st: Season, level: number) => { const n = priceOf(level); return n === null ? null : n * (year(st, 'builders') ? CUT : 1); };
+export const buildsIn = (st: Season) => (year(st, 'builders') ? MORE_BUILDS : BUILDS);
 export const isCrown = (h: GameHorse, year: number) => h.record.classics.filter((y) => y === year).length === 3;
 /** On a bye a stable may still run one horse, which then gets no rest. */
 export const onBye = (st: Season, s: Stable) => s.bye === st.now.week;
@@ -317,7 +336,7 @@ export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | '
   job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, books: false, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false, told: [], dope: null, juiced: false, asterisk: 0,
 });
 /** Everything about people, before there are any. */
-export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects' | 'samples' | 'report' | 'tips' | 'calls' | 'rumor' | 'hints' | 'spotted' | 'host'> => ({ spotted: {}, samples: [], report: [], tips: {}, calls: {}, rumor: null, hints: {}, host: null, people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
+export const nobody = (): Pick<Season, 'people' | 'day' | 'bids' | 'signed' | 'farewells' | 'eyes' | 'switched' | 'riders' | 'visits' | 'promises' | 'words' | 'projects' | 'samples' | 'report' | 'tips' | 'calls' | 'rumor' | 'hints' | 'spotted' | 'host' | 'headline' | 'told'> => ({ headline: null, told: [], spotted: {}, samples: [], report: [], tips: {}, calls: {}, rumor: null, hints: {}, host: null, people: [], day: [], bids: {}, signed: [], farewells: [], eyes: {}, switched: [], riders: { main: [], minor: [] }, visits: {}, promises: [], words: {}, projects: {} });
 export function add(st: Season, owner: string | null, want: { age: number; sex?: 'colt' | 'filly'; grade?: Grade }): GameHorse {
   const grade = want.grade ?? newGrade(st, 'barn');
   const { life, sire, dam, marks } = newHorse(st, st.sires, namesTaken(st), { ...want, grade }, want.grade ? progress(st) : progress(st) / 2);

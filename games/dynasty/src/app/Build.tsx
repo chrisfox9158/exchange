@@ -1,13 +1,13 @@
 // The build menu: one page for all the buildings. Pick one, see what the next level brings, and pay for it.
-import { BUILDING_NAMES, BUILDS, gives, OPEN, priceOf, stageOf, START, STEPS, TOP, type Building } from '../engine/buildings';
+import { BUILDING_NAMES, gives, OPEN, stageOf, START, STEPS, TOP, type Building } from '../engine/buildings';
 import { Scene } from './HorsePage';
 import type { Tell } from './Lists';
 import { money, short } from './pieces';
 import { closeUp } from './Portrait';
 import type { SeasonView } from './seasonView';
 
-export function Build({ what, view: { me }, color, choose, onBack, tell }: { what: Building; view: SeasonView; color: string; choose: (b: Building) => void; onBack: () => void; tell: Tell }) {
-  const level = me.levels[what], next = level + 1, price = priceOf(level), left = BUILDS - me.built, steps = STEPS[what];
+export function Build({ what, view: { me, costs }, color, choose, onBack, tell }: { what: Building; view: SeasonView; color: string; choose: (b: Building) => void; onBack: () => void; tell: Tell }) {
+  const level = me.levels[what], next = level + 1, price = costs.build[what], left = costs.builds - me.built, steps = STEPS[what];
   const ahead = Object.entries(steps).filter(([l]) => Number(l) > next);
   const why = price === null ? 'It can’t get any better' : left < 1 ? 'Building opens again next year' : me.cash < price ? `You need ${money(price)}` : null;
   return (
@@ -28,7 +28,7 @@ export function Build({ what, view: { me }, color, choose, onBack, tell }: { wha
       </div>
       <div className="foot">
         <button className="main" disabled={!!why} onClick={() => tell({ type: 'build', what })}>{why ?? `Build ${level ? `level ${next}` : `the ${BUILDING_NAMES[what].toLowerCase()}`} for ${money(price!)}`}</button>
-        <p className="fine">{left > 0 ? `${left} of ${BUILDS} levels left this year` : `You added ${BUILDS} levels this year`}</p>
+        <p className="fine">{left > 0 ? `${left} of ${costs.builds} levels left this year` : `You added ${costs.builds} levels this year`}</p>
       </div>
     </>
   );

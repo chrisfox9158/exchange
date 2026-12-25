@@ -2,6 +2,7 @@
 // money now, or less money now and a goal that pays much better.
 import { SPLIT, type Slot } from './calendar';
 import { pick, roll } from './dice';
+import { BOOM, year } from './headlines';
 
 import { pay, racesOf, type GameHorse, type Season, type Stable } from './state';
 
@@ -80,7 +81,7 @@ export const HOSTED = 1.5;
 const round = (n: number) => Math.round(n / 1000) * 1000;
 /** Three offers for the year. */
 export function pitch(st: Season, s: Stable) {
-  const k = (1 + HAGGLE * s.levels.office) * (s.shamed ? SHAMED : 1), names: string[] = [...BRANDS];
+  const k = (1 + HAGGLE * s.levels.office) * (s.shamed ? SHAMED : 1) * (year(st, 'boom') ? BOOM : 1), names: string[] = [...BRANDS];
   const brand = (skip?: string) => names.splice(names.indexOf(pick(st, names.filter((n) => n !== skip))), 1)[0]!;
   const goal = (terms: 'fair' | 'hard') => pick(st, GOALS[terms].filter((g) => g.what !== 'homebred' || st.now.year > 2));
   // An old friend asks for something again, so it may take a different kind of year to please them.

@@ -13,7 +13,9 @@ import { Retro } from '../tv/kit';
 import { CLOTHS, colors, lookOf, markings, type Hide } from '../tv/looks';
 import { Ranch } from '../tv/ranch';
 import { SaleScene } from '../tv/yard';
-import { horsesOf, whereabouts } from '../engine/season';
+import { storyOf } from '../engine/headlines';
+import { recap } from '../engine/saga';
+import { horsesOf, standings, whereabouts } from '../engine/season';
 import { hideOf } from './seasonView';
 import { goingOf, RaceScene } from '../tv/raceScene';
 import { RaceSound } from '../tv/raceSound';
@@ -101,8 +103,9 @@ export function TV({ onExit }: { onExit: () => void }) {
     /** Between races: the ranch, or a horse in the ring. False when the track should show instead. */
     const home = (): boolean => {
       const st = host.phase === 'season' ? host.season : null;
-      if (!st || !['signing', 'signed', 'ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
-      if (['signing', 'signed', 'ranch'].includes(st.now.step)) {
+      const photo = st?.now.step === 'paper' ? storyOf(st).photo.at : null;
+      if (!st || photo === 'track' || !['paper', 'signing', 'signed', 'ranch', 'auction', 'ceremony'].includes(st.now.step)) return false;
+      if (photo === 'ranch' || ['signing', 'signed', 'ranch'].includes(st.now.step)) {
         const visit = Math.floor(clockwork / VISIT);
         const late = st.now.week > 4 || st.now.week === 0;
         if (!yard.ranch || yard.late !== late) {
@@ -129,14 +132,21 @@ export function TV({ onExit }: { onExit: () => void }) {
       const { lots } = st.sale, live = st.now.step === 'auction' && (host.sold || (st.sale.at >= 0 && st.sale.at < lots.length));
       const eyed = Math.floor(clockwork / 9) % Math.max(1, lots.length);
       const star = Object.values(st.horses).sort((a, b) => b.record.year - a.record.year)[0];
-      const h = st.now.step === 'ceremony' ? star : st.horses[(live ? lots[host.sold ? host.sold.at : st.sale.at] : lots[eyed])?.horse ?? ''];
+      // The end of the game: the best horse of whichever stable's story is up, even if it left long ago.
+      if (st.over) {
+        const best = host.page < 0 ? null : recap(st, standings(st)[host.page]!).best, key = `story ${host.page}`;
+        if (yard.shown !== key) { yard.ring.show(best && wears(best), false); yard.shown = key; }
+        yard.ring.draw(w.retro, clockwork, 0);
+        return true;
+      }
+      const h = st.now.step === 'ceremony' || photo ? star : st.horses[(live ? lots[host.sold ? host.sold.at : st.sale.at] : lots[eyed])?.horse ?? ''];
       if (yard.shown !== `ring ${h?.id}`) {
         yard.ring.show(h ? wears(hideOf(h)) : null, h?.life.age === 2);
         yard.shown = `ring ${h?.id}`;
         host.eyed = eyed;
         beat((n) => n + 1);
       }
-      yard.ring.draw(w.retro, clockwork, st.now.step === 'auction' ? 0 : -0.4);
+      yard.ring.draw(w.retro, clockwork, st.now.step === 'auction' || photo ? 0 : -0.4);
       return true;
     };
     const draw = (seconds: number) => {
@@ -233,10 +243,11 @@ export function TV({ onExit }: { onExit: () => void }) {
     };
   }, [keys, host]);
 
+  const at = host.phase === 'season' ? host.season : null, frame = !at ? '' : at.over ? (host.page < 0 ? 'peek gone' : 'peek') : at.now.step === 'paper' ? 'peek photo' : ['signing', 'ranch', 'auction'].includes(at.now.step) ? 'peek' : '';
   return (
     <div className="tv-frame">
       <div className="tv" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <canvas ref={canvas} className={host.phase === 'season' && ['signing', 'ranch', 'auction'].includes(host.season?.now.step ?? '') && !host.season?.over ? 'peek' : ''} />
+        <canvas ref={canvas} className={frame} />
         <div className="arrows" ref={arrows}>
           {(host.phase === 'race' || host.phase === 'result') && host.seats.filter((s) => s.gate !== null).map((s) => <div key={s.id} data-gate={s.gate!} style={{ display: 'none' }}><Arrow color={s.color} /></div>)}
         </div>

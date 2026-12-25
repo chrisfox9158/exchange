@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { seasonView } from '../src/app/seasonView';
 import { computers, playStep } from '../src/bots/season';
 import { cardsOf, SPLIT, type Slot } from '../src/engine/calendar';
@@ -7,7 +8,7 @@ import { newSeason, stableOf, type Season } from '../src/engine/season';
 const SLOTS: Slot[] = ['main', 'minor'];
 /** Plays computer stables on to the results of the first week, keeping the moment before anyone is paid. */
 function week(seed: number): [before: Season, after: Season] {
-  let st = computers(newSeason(Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green_gold_sash', cpu: true })), seed)), was = st;
+  let st = computers(opened(Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green_gold_sash', cpu: true })), seed)), was = st;
   for (let i = 0; i < 400 && st.now.step !== 'results'; i++) { was = st; st = playStep(st); }
   return [was, st];
 }

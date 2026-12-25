@@ -5,6 +5,7 @@ import { bell, pick, roll } from './dice';
 import { ABILITIES, type Ability, type Gift, type Style } from './horse';
 import type { Life, Track } from './life';
 import { newPersonName, type Role } from './peopleNames';
+import { TRUST, trusted } from './perks';
 import type { GameHorse, Season, Stable } from './state';
 
 export type { Role } from './peopleNames';
@@ -110,7 +111,7 @@ export function newPerson(st: Season, role: Role, how: { fresh?: boolean; even?:
     id: `${role[0]}${st.nextId++}`, role, name: newPersonName(st, taken, role), skill, best,
     years: how.fresh ? 0 : 2 + Math.floor(roll(st) * 9), left: how.fresh ? 6 + Math.floor(roll(st) * 3) : how.even ? 4 + Math.floor(roll(st) * 3) : 2 + Math.floor(roll(st) * 5),
     gift: role === 'jockey' ? pick(st, GIFTS) : pick(st, CRAFTS), nature: pick(st, NATURES), way: role === 'jockey' ? pick(st, ['front', 'stalker', 'midpack', 'closer'] as Style[]) : pick(st, WAYS),
-    boss: how.even ?? null, loyal: {}, knows: {}, hurt: 0, starts: 0, wins: 0, grand: 0, purse: 0, year: { starts: 0, wins: 0, purse: 0 }, asked: false, fed: false, banned: 0,
+    boss: how.even ?? null, loyal: role === 'jockey' ? Object.fromEntries(trusted(st).map((s) => [s.id, TRUST])) : {}, knows: {}, hurt: 0, starts: 0, wins: 0, grand: 0, purse: 0, year: { starts: 0, wins: 0, purse: 0 }, asked: false, fed: false, banned: 0,
   };
   st.people.push(p);
   return p;

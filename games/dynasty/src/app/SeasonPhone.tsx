@@ -13,6 +13,8 @@ import { Cloth, money, ordinal, short, Silks } from './pieces';
 import { backdrop, Portrait, type Place } from './Portrait';
 import type { SeasonView } from './seasonView';
 import { Face } from './Face';
+import { Paper } from './Paper';
+import { Story } from './Recap';
 import { PersonPage, Signings, SigningDay } from './Staff';
 import { Yard } from './Yard';
 
@@ -40,8 +42,8 @@ function RaceWeek({ see, say }: Props) {
   const back = () => setOpen(null);
   const busy = now.step === 'race' || view.over;
   /** The race card is navy and gold. Everything that belongs to the ranch and its business is daylight. */
-  const day = ['signing', 'signed', 'auction'].includes(now.step) && !view.over, page = own || other || person;
-  const tabs: [Tab, string][] = [['now', STEP_NAMES[now.step].replace('The gate', 'Gate').replace('Signing Day', 'Signing')], ['stable', 'Stable'], ['market', 'Market'], ['rivals', 'Rivals']];
+  const day = view.over || ['paper', 'signing', 'signed', 'auction'].includes(now.step), page = own || other || person;
+  const tabs: [Tab, string][] = [['now', STEP_NAMES[now.step].replace('The gate', 'Gate').replace('Signing Day', 'Signing').replace('The paper', 'Paper')], ['stable', 'Stable'], ['market', 'Market'], ['rivals', 'Rivals']];
   const wants = me.horses.some((h) => h.offers.length);
   return (
     <main className={day || purse || page || tab !== 'now' ? `phone season yard${page ? '' : ' listed'}` : 'phone season'}>
@@ -60,7 +62,7 @@ function RaceWeek({ see, say }: Props) {
           : <div className="pane flat"><Rivals view={view} open={show} /></div>}
       </section>
       <footer>
-        {!busy && !live && !open && <button className={me.ready ? 'go set' : 'go'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : now.step === 'signing' ? 'My offers are in' : now.step === 'results' || now.step === 'ceremony' || now.step === 'signed' ? 'Carry on' : now.step === 'gate' ? 'To the gate' : 'Ready'}</button>}
+        {!busy && !live && !open && <button className={me.ready ? 'go set' : 'go'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : now.step === 'signing' ? 'My offers are in' : now.step === 'results' || now.step === 'ceremony' || now.step === 'signed' || now.step === 'paper' ? 'Carry on' : now.step === 'gate' ? 'To the gate' : 'Ready'}</button>}
         <nav>{tabs.map(([t, n]) => <button key={t} aria-pressed={tab === t && !purse} onClick={() => go(t)}>{n}{t === 'stable' && wants && <i className="dot" />}</button>)}</nav>
       </footer>
     </main>
@@ -69,9 +71,10 @@ function RaceWeek({ see, say }: Props) {
 
 function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: Open; live: boolean }) {
   const { me, now, cards } = view;
-  if (view.over) return <><Medal view={view} title="The final standings" /><Table view={view} /></>;
+  if (view.over) return <Story view={view} />;
   switch (now.step) {
     case 'auction': return live ? <Bidding view={view} tell={tell} /> : <Catalogue view={view} open={open} />;
+    case 'paper': return <Paper view={view} />;
     case 'signing': return <SigningDay view={view} open={open} />;
     case 'signed': return <Signings view={view} />;
     case 'ranch': return null; // Yard.tsx
@@ -203,4 +206,3 @@ function Results({ view }: { view: SeasonView }) {
 // --- Year end, money ---
 
 const Medal = ({ view, title }: { view: SeasonView; title: string }) => <div className="sky"><span>{title}</span><b>{ordinal(view.me.place)}</b><span>{view.me.legend} Legend</span></div>;
-const Table = ({ view }: { view: SeasonView }) => <div className="card">{view.table.map((s, i) => <p key={s.id} className="kv"><span>{i + 1}. {s.name}</span><b>{s.legend}</b></p>)}</div>;

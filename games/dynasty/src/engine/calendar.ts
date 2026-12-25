@@ -1,4 +1,4 @@
-// The year: Signing Day (from the second year), an auction, six weeks of ranch, entries, gate, race and results, then the ceremony.
+// The year: the front page, Signing Day (from the second year), an auction, six weeks of ranch, entries, gate, race and results, then the ceremony.
 // Every number about a race that isn't the race itself lives here: who may run, and what it pays.
 import type { TrackId } from './circuit';
 import { FURLONG, MILE } from './track';
@@ -8,19 +8,21 @@ export const WEEKS = 6;
 export const SEASONS = 10;
 
 /** `signing` is when offers go in, and `signed` is when the TV tells who went where. */
-export type Step = 'signing' | 'signed' | 'auction' | 'ranch' | 'prep' | 'gate' | 'race' | 'results' | 'ceremony';
+/** `paper` is the front page that opens each year. */
+export type Step = 'paper' | 'signing' | 'signed' | 'auction' | 'ranch' | 'prep' | 'gate' | 'race' | 'results' | 'ceremony';
 /** `year` counts from 1. `week` is 0 before the first week and stays at 6 for the ceremony. */
 export interface Moment {
   year: number;
   week: number;
   step: Step;
 }
-export const OPENING: Moment = { year: 1, week: 0, step: 'auction' };
-export const STEP_NAMES: Record<Step, string> = { signing: 'Signing Day', signed: 'Signing Day', auction: 'Auction', ranch: 'Ranch', prep: 'Entries', gate: 'The gate', race: 'Race', results: 'Results', ceremony: 'Ceremony' };
+export const OPENING: Moment = { year: 1, week: 0, step: 'paper' };
+export const STEP_NAMES: Record<Step, string> = { paper: 'The paper', signing: 'Signing Day', signed: 'Signing Day', auction: 'Auction', ranch: 'Ranch', prep: 'Entries', gate: 'The gate', race: 'Race', results: 'Results', ceremony: 'Ceremony' };
 export const yearName = (year: number) => String(FIRST_YEAR + year - 1);
 
 export function after({ year, week, step }: Moment): Moment {
   switch (step) {
+    case 'paper': return { year, week: 0, step: year > 1 ? 'signing' : 'auction' };
     case 'signing': return { year, week: 0, step: 'signed' };
     case 'signed': return { year, week: 0, step: 'auction' };
     case 'auction': return { year, week: 1, step: 'ranch' };
@@ -29,7 +31,7 @@ export function after({ year, week, step }: Moment): Moment {
     case 'gate': return { year, week, step: 'race' };
     case 'race': return { year, week, step: 'results' };
     case 'results': return week < WEEKS ? { year, week: week + 1, step: 'ranch' } : { year, week, step: 'ceremony' };
-    case 'ceremony': return { year: year + 1, week: 0, step: 'signing' };
+    case 'ceremony': return { year: year + 1, week: 0, step: 'paper' };
   }
 }
 

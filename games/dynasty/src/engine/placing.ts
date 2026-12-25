@@ -1,10 +1,23 @@
 // What a finish is worth: the purse, the Legend, the records and the year's tally. Every one of them can be
 // taken back, because a failed drug test moves everyone behind it up a place.
-import { CROWN, LEGEND, SPLIT, type Slot } from './calendar';
+import { CROWN, LEGEND, SPLIT, type RaceCard, type Slot } from './calendar';
+import { BOUNTY, ON_AIR, year as is } from './headlines';
 import { riderOf, trainerOf } from './people';
 import { kept, RIDER_CUT, TRAINER_CUT } from './staff';
-import { count } from './sponsors';
-import { isCrown, racesOf, stableOf, type GameHorse, type PayRow, type Season } from './state';
+import { record } from './saga';
+import { count, LONG_ODDS } from './sponsors';
+import { isCrown, pay, racesOf, stableOf, type GameHorse, type PayRow, type Season, type Stable } from './state';
+
+/** Legend for a place, in this kind of year. */
+export function legendFor(st: Season, card: RaceCard, at: number): number {
+  const n = LEGEND[card.prize][at] ?? 0;
+  return n * (is(st, 'babies') && card.ages[1] === 2 ? 2 : is(st, 'tv') && at === 0 && card.prize !== 'minor' ? ON_AIR : 1);
+}
+/** In some years a long shot's owner gets a bonus from the track, or gives it back. */
+export function bounty(st: Season, slot: Slot, s: Stable | undefined, horse: string, sign: number) {
+  const [a, b] = (st.odds[slot][st.field[slot].indexOf(horse)] ?? '1-1').split('-').map(Number) as [number, number];
+  if (s && sign && is(st, 'longshots') && a / b >= LONG_ODDS) pay(st, s, sign > 0 ? 'Long-shot bonus' : 'Long-shot bonus returned', BOUNTY * sign);
+}
 
 /** Who earns what from a race that has been run. */
 export function paySheet(st: Season, slot: Slot): PayRow[] {
@@ -12,7 +25,7 @@ export function paySheet(st: Season, slot: Slot): PayRow[] {
   return st.finish[slot]!.flatMap((id, place) => {
     const h = st.horses[id];
     if (!h) return [];
-    const won = Math.round(card.purse * (SPLIT[place] ?? 0)), s = stableOf(st, h.owner), points = LEGEND[card.prize][place] ?? 0;
+    const won = Math.round(card.purse * (SPLIT[place] ?? 0)), s = stableOf(st, h.owner), points = legendFor(st, card, place);
     const seat = st.riders[slot][st.field[slot].indexOf(id)] ?? '', t = trainerOf(st, h.owner);
     return [{
       horse: id, name: h.life.name, stable: s?.id ?? null, won,
@@ -29,7 +42,7 @@ export function paySheet(st: Season, slot: Slot): PayRow[] {
  *  Returns the news it makes. The purse itself is paid by whoever calls this. */
 export function place(st: Season, slot: Slot, h: GameHorse, owner: string | null, at: number, sign: 1 | -1 = 1): string[] {
   const card = racesOf(st)[slot], news: string[] = [], s = stableOf(st, owner);
-  const won = Math.round(card.purse * (SPLIT[at] ?? 0)), points = LEGEND[card.prize][at] ?? 0, year = st.now.year;
+  const won = Math.round(card.purse * (SPLIT[at] ?? 0)), points = legendFor(st, card, at), year = st.now.year;
   const crowned = isCrown(h, year);
   h.record.earned += won * sign;
   h.record.year += won * sign;
@@ -50,8 +63,10 @@ export function place(st: Season, slot: Slot, h: GameHorse, owner: string | null
   if (s) {
     s.legend += points * sign;
     count(st, s, slot, h, at, won, sign);
+    record(st, s, slot, h, at, won, sign);
     if (at === 0 && card.classic && (sign > 0 ? isCrown(h, year) : crowned)) {
       s.legend += CROWN * sign;
+      s.saga.crowns += sign;
       const row = st.paid[slot].find((r) => r.horse === h.id);
       if (row && sign > 0) row.legend += CROWN;
       if (sign > 0) news.unshift(`${h.life.name} won all three classics. ${s.name} has a crown.`);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opened } from './helpers';
 import { bidFor } from '../src/bots/stable';
 import { runSale } from '../src/bots/season';
 import { FOAL_WEEK, kinship, studs } from '../src/engine/breeding';
@@ -10,7 +11,7 @@ import { appraise, nextBid, quickPrice, selling } from '../src/engine/market';
 import { add, apply, HALL_LEGEND, horsesOf, newSeason, stableOf, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
-const fresh = (n = 3, seed = 11) => newSeason(people(n), seed);
+const fresh = (n = 3, seed = 11) => opened(people(n), seed);
 const act = (st: Season, ...as: SeasonAction[]) => as.reduce((s, a) => apply(s, a).state, st);
 const why = (st: Season, a: SeasonAction) => apply(st, a).events.flatMap((e) => (e.type === 'refused' ? [e.why] : []))[0];
 const to = (st: Season, step: Step, week = st.now.week): Season => {
@@ -95,7 +96,7 @@ describe('the auction', () => {
     expect(act(st, { type: 'next' })).toBe(st);
   });
   it('ends when computers run out of nerve, with nobody in debt', () => {
-    const st = runSale(act(newSeason(people(6, true), 3), { type: 'next' }));
+    const st = runSale(act(opened(people(6, true), 3), { type: 'next' }));
     expect(st.sale.at).toBe(8);
     expect(st.sale.lots.some((l) => l.sold)).toBe(true);
     for (const s of st.stables) expect(s.cash).toBeGreaterThan(0);
