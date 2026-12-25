@@ -2,23 +2,24 @@
 // A red dot on a building means something in it needs its owner.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { WEEKS, type Slot } from '../engine/calendar';
-import { START } from '../engine/buildings';
+import { BUILDING_NAMES, BUILDS, OPEN, priceOf, type Building } from '../engine/buildings';
 import { ABILITIES } from '../engine/horse';
 import { JOB_NAMES } from '../engine/season';
 import type { Say, See } from './host';
 import { ABILITY, CLOSE, Feeding, OwnHorse, Scene, Tiers, Training, type Page } from './HorsePage';
 import { Clock, HorseRow, Market, Money, Name, Other, placeOf, Rivals, type Tell } from './Lists';
 import { money, short, Silks } from './pieces';
-import { livery, lots, mapOf, Portrait } from './Portrait';
+import { Build } from './Build';
+import { closeUp, livery, lots, mapOf, Portrait } from './Portrait';
 import { terms } from './SeasonPhone';
 import type { HorseView, SeasonView, StudView } from './seasonView';
 
-type Spot = 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
+type Spot = 'build' | 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
 /** The money page opens from the cash at the top, until a stable has a front office. */
 type Sign = Exclude<Spot, 'office'>;
-type At = { at: Spot | 'rivals' } | { at: 'horse'; id: string; page: Page } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
+type At = { at: Exclude<Spot, 'build'> | 'rivals' } | { at: 'build'; what: Building } | { at: 'horse'; id: string; page: Page } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
 /** Where each sign stands on the picture, in hundredths of its width and height. */
-const SIGNS: Record<Sign, [number, number]> = { track: [16, 27.5], barn: [1.5, 46.5], breeding: [59, 54], paddock: [7, 69], gate: [63, 84] };
+const SIGNS: Record<Sign, [number, number]> = { track: [16, 27.5], barn: [1.5, 46.5], breeding: [59, 54], paddock: [7, 69], gate: [63, 84], build: [66, 69] };
 /** Where horses stand on it. */
 const GRASS: [number, number][] = [[24, 62], [37, 65], [15, 65.5], [32, 59], [41, 60], [17, 60], [28, 66.5], [41, 67]];
 const RAIL: [number, number] = [56, 43.2];
@@ -32,13 +33,15 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
   const here = path[path.length - 1];
   const go = (to: At) => setPath([...path, to]);
   const back = () => setPath(path.slice(0, -1));
-  const visit = (s: Spot) => { setVisited([...visited, s]); go({ at: s }); };
+  const visit = (s: Spot) => { setVisited([...visited, s]); go(s === 'build' ? { at: s, what: 'racing' } : { at: s }); };
+  const improve = (what: 'racing' | 'breeding') => <button className="act" onClick={() => go({ at: 'build', what })}><b>Improve this barn<small>{BUILDING_NAMES[what]}, level {me.levels[what]}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
   const racing = me.horses.filter((h) => h.place === 'racing');
   const open = (id: string, page: Page = 'stats') => go({ at: 'horse', id, page });
 
   const page = (): ReactNode => {
     if (!here) return null;
     switch (here.at) {
+      case 'build': return <Build what={here.what} view={view} onBack={back} choose={(what) => setPath([...path.slice(0, -1), { at: 'build', what }])} tell={tell} />;
       case 'track': {
         const h = racing.find((x) => x.id === chosen) ?? racing[0];
         return (
@@ -48,8 +51,8 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
               {h ? (
                 <>
                   <h1>{h.name}<em className={h.shape}>{h.shape}</em></h1>
-                  <p className="sub">Best at {h.best}</p>
-                  <div className="chips">{racing.map((x) => <button key={x.id} aria-pressed={x === h} aria-label={x.name} onClick={() => setChosen(x.id)}><Portrait hide={x.hide} /></button>)}<button className="feedbtn" onClick={() => go({ at: 'feed', id: h.id })}>Feed</button></div>
+                  <div className="sub fed"><span>Best at {h.best}</span><button onClick={() => go({ at: 'build', what: 'track' })}>Improve</button><button className="feedbtn" onClick={() => go({ at: 'feed', id: h.id })}>Feed</button></div>
+                  <div className="chips">{racing.map((x) => <button key={x.id} aria-pressed={x === h} aria-label={x.name} onClick={() => setChosen(x.id)}><Portrait hide={x.hide} /></button>)}</div>
                   <Training key={h.id} h={h} view={view} tell={tell} />
                 </>
               ) : <Empty title="Training track" text="You have no racehorse to train. Look for one at the front gate." />}
@@ -63,7 +66,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
       }
       case 'barn': return (
         <>
-          <Scene place="red" onBack={back} />
+          <Scene place="red" picture={closeUp('racing', me.levels.racing)} onBack={back} />
           <div className="pane">
             <h1>Racing barn<em>{racing.length} of {me.stalls.racing} stalls</em></h1>
             <div className="stack">
@@ -71,10 +74,11 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
               {Array.from({ length: me.stalls.racing - racing.length }, (_, i) => <button key={i} className="hr empty" onClick={() => visit('gate')}><i className="portrait head" /><b>Empty stall<small>Find a horse at the front gate</small></b></button>)}
             </div>
             <Bye view={view} tell={tell} />
+            {improve('racing')}
           </div>
         </>
       );
-      case 'breeding': return <Breeding view={view} onBack={back} open={open} go={go} />;
+      case 'breeding': return <Breeding view={view} onBack={back} open={open} go={go} improve={improve('breeding')} />;
       case 'paddock': {
         const out = me.horses.filter((h) => h.seen === 'paddock');
         return (
@@ -138,6 +142,8 @@ function needs({ me, now }: SeasonView, visited: Spot[]): Record<Spot, boolean> 
     breeding: offered(at('breeding')) || fresh('breeding', at('breeding').some((h) => h.sex === 'filly' && !h.breed && !h.carrying)),
     paddock: offered(at('field')) || fresh('paddock', at('field').some((h) => (h.foal ? h.mayName && now.week === 4 : room))),
     gate: fresh('gate', racing.length === 0),
+    // The last chance to use up the year's building.
+    build: fresh('build', now.week === WEEKS && me.built < BUILDS && OPEN.some((b) => (priceOf(me.levels[b]) ?? Infinity) <= me.cash)),
     office: fresh('office', me.cash < 0),
   };
 }
@@ -152,9 +158,10 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
     barn: ['Racing barn', `${racing.length} of ${me.stalls.racing} stalls`],
     breeding: ['Breeding barn', now.week > 3 ? 'Closed for now' : now.week === 3 ? 'Last week' : ready ? `${ready} ready` : `Open to week 3`],
     paddock: ['Paddock', [foals.length && `${foals.length} ${foals.length === 1 ? 'foal' : 'foals'}`, out && `${out} resting`].filter(Boolean).join(', ') || 'Empty'],
+    build: ['Build', me.built < BUILDS ? `${BUILDS - me.built} left this year` : 'Done this year'],
     gate: ['Front gate', `${view.market.length} for sale`],
   };
-  const [back, ...near] = lots(START); // the track, then everything in front of it
+  const [back, ...near] = lots(me.levels); // the track, then everything in front of it
   const spot = ([x, y]: [number, number], n: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, transform: n % 2 ? 'scaleX(-1)' : undefined });
   return (
     <>
@@ -170,9 +177,10 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
       </div>
       <div className="dash">
         <div className="races">{(['main', 'minor'] as Slot[]).map((slot) => <p key={slot}><b>{cards[slot].name}</b><span>{terms(view, slot)}</span></p>)}</div>
-        <div className="mine2">
-          {racing.map((h) => <button key={h.id} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={h.shape}>{h.shape}</span>. {me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}</small></b></button>)}
-          {Array.from({ length: Math.max(0, me.stalls.racing - racing.length) }, (_, i) => <button key={i} className="none" onClick={() => visit('gate')}><i className="portrait head" /><b>Empty stall<small>Find a horse</small></b></button>)}
+        <div className={me.stalls.racing > 4 ? 'mine2 many' : 'mine2'}>
+          {racing.map((h) => <button key={h.id} className={h.shape} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={h.shape}>{h.shape}</span>. {me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}</small></b></button>)}
+          {/* A big barn shares one place for its empty stalls, to leave room for the map. */}
+          {Array.from({ length: Math.min(me.stalls.racing > 4 ? 1 : 4, me.stalls.racing - racing.length) }, (_, i) => <button key={i} className="none" onClick={() => visit('gate')}><i className="portrait head" /><b>{me.stalls.racing > 4 && me.stalls.racing - racing.length > 1 ? `${me.stalls.racing - racing.length} empty stalls` : 'Empty stall'}<small>Find a horse</small></b></button>)}
         </div>
         <button className={me.ready ? 'main set' : 'main'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : 'Done for the week'}</button>
       </div>
@@ -187,12 +195,12 @@ function Bye({ view: { me, now }, tell }: { view: SeasonView; tell: Tell }) {
   return <><button className="act" aria-pressed={me.onBye} onClick={() => tell({ type: 'bye', on: !me.onBye })}><b>{me.onBye ? 'On your bye' : 'Take your bye week'}<small>{me.onBye ? 'Everyone rests, and one horse may run' : 'Everyone rests, once a year'}</small></b><em>{me.onBye ? 'Undo' : ''}</em></button></>;
 }
 
-function Breeding({ view, onBack, open, go }: { view: SeasonView; onBack: () => void; open: (id: string, page?: Page) => void; go: (to: At) => void }) {
+function Breeding({ view, onBack, open, go, improve }: { view: SeasonView; improve: ReactNode; onBack: () => void; open: (id: string, page?: Page) => void; go: (to: At) => void }) {
   const { me, now } = view, barn = me.horses.filter((h) => h.place === 'breeding');
   const mares = me.horses.filter((h) => h.sex === 'filly' && !h.foal && h.place !== 'field'), sires = barn.filter((h) => h.sex === 'colt');
   return (
     <>
-      <Scene place="white" onBack={onBack} />
+      <Scene place="white" picture={closeUp('breeding', me.levels.breeding)} onBack={onBack} />
       <div className="pane">
         <h1>Breeding barn<em>{barn.length} of {me.stalls.breeding} stalls</em></h1>
         <p className="sub">{now.week <= 3 ? 'Choose a match by week 3. Foals come in week 4.' : 'Breeding opens again next year.'}</p>
@@ -200,8 +208,9 @@ function Breeding({ view, onBack, open, go }: { view: SeasonView; onBack: () => 
           <HorseRow key={h.id} h={h} open={(id) => (h.breed || h.carrying || h.offers.length ? open(id, h.offers.length ? 'more' : 'family') : go({ at: 'studs', mare: id }))} side={h.carrying ? <small>In foal to {h.carrying}</small> : h.breed ? <small>{h.breed}</small> : <><span className="link">Find a match</span><small>{h.place === 'racing' ? 'Racing now' : 'Ready'}</small></>} />
         ))}</div>}
         {!mares.length && <p className="say">You need a mare to breed. Any filly of 3 or more can have a foal.</p>}
-        {sires.length > 0 && <><h2>Your stallions<em>3 visits each</em></h2><div className="stack">{sires.map((h) => <HorseRow key={h.id} h={h} open={(id) => open(id, 'family')} side={<small>{placeOf(h)}</small>} />)}</div></>}
+        {sires.length > 0 && <><h2>Your stallions<em>{me.visits} visits each</em></h2><div className="stack">{sires.map((h) => <HorseRow key={h.id} h={h} open={(id) => open(id, 'family')} side={<small>{placeOf(h)}</small>} />)}</div></>}
         <button className="act" onClick={() => go({ at: 'studs', mare: null })}><b>All stallions<small>Look them over before you choose</small></b><em>{view.studs.length}</em></button>
+        {improve}
       </div>
     </>
   );

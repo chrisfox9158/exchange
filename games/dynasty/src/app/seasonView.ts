@@ -1,12 +1,13 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
 import { cardsOf, type Moment, type RaceCard, type Slot } from '../engine/calendar';
+import { stallsIn, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
 import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Ability } from '../engine/horse';
 import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, likes, overall, quirksOf, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
 import { STYLE_NAMES } from '../engine/names';
-import { barred, horsesOf, JOBS, onBye, stableOf, standings, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type Season } from '../engine/season';
+import { barred, horsesOf, JOBS, onBye, stableOf, standings, trackFor, whereabouts, workOf, type GameHorse, type Job, type JobName, type Kin, type Line, type Season } from '../engine/season';
 import type { Weather } from '../engine/weather';
 import type { Hide } from '../tv/looks';
 
@@ -119,7 +120,7 @@ export interface SeasonView {
   over: boolean;
   years: number;
   cards: Record<Slot, RaceCard>;
-  me: { id: string; name: string; cash: number; legend: number; place: number; stalls: { racing: number; breeding: number }; horses: HorseView[]; book: Line[]; wants: Record<Slot, string | null>; vote: boolean; claim: string | null; ready: boolean; bye: number | null; onBye: boolean };
+  me: { id: string; name: string; cash: number; legend: number; place: number; stalls: { racing: number; breeding: number }; visits: number; levels: Levels; built: number; horses: HorseView[]; book: Line[]; wants: Record<Slot, string | null>; vote: boolean; claim: string | null; ready: boolean; bye: number | null; onBye: boolean };
   table: { id: string; name: string; owner: string; color: string; legend: number; ready: boolean; horses: Seen[] }[];
   family: Record<string, Pedigree>;
   market: SaleView[];
@@ -167,7 +168,7 @@ function mine(st: Season, h: GameHorse): HorseView {
   /** A guess uses only what the owner knows, so an untried favorite stays a surprise. */
   const guess = (job: Job, feed: Feed): Guess => {
     const plain = { ...l, genes: { ...g, feed: (h.tried.includes(feed) || likes(g) !== feed ? g.feed : ['none', 'none']) as typeof g.feed } };
-    const next = afterWeek(plain, ...workOf(job), feed);
+    const next = afterWeek(plain, ...workOf(job), feed, trackFor(stableOf(st, h.owner)!, h));
     const was = abilitiesNow(l), now = abilitiesNow(next);
     return { gain: ABILITIES.reduce((n, k) => n + now[k] - was[k], 0), shape: shapeOf(next.condition) };
   };
@@ -234,7 +235,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
   return {
     now: st.now, over: st.over, years: st.years, cards: cardsOf(st.now.week),
     me: {
-      id, name: s.name, cash: s.cash, legend: s.legend, place: order.indexOf(s) + 1, stalls: s.stalls, horses: own.map((h) => mine(st, h)), book: [...s.book].reverse().slice(0, 14),
+      id, name: s.name, cash: s.cash, legend: s.legend, place: order.indexOf(s) + 1, stalls: stallsIn(s.levels), visits: visitsOf(s.levels), levels: s.levels, built: s.built, horses: own.map((h) => mine(st, h)), book: [...s.book].reverse().slice(0, 14),
       wants: st.wants[id] ?? { main: null, minor: null }, vote: st.votes[id] ?? true, claim: st.claims[id] ?? null, ready: st.ready.includes(id), bye: s.bye, onBye: onBye(st, s),
     },
     table: order.map((o) => ({

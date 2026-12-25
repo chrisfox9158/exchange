@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { bidFor } from '../src/bots/stable';
 import { runSale } from '../src/bots/season';
-import { FOAL_WEEK, kinship, OUTSIDE_MARES, studs } from '../src/engine/breeding';
+import { FOAL_WEEK, kinship, studs } from '../src/engine/breeding';
 import type { Step } from '../src/engine/calendar';
 import { newHorse, newSires } from '../src/engine/generator';
 import { LONGEST } from '../src/engine/horseNames';
 import { afterWeek, FAVORITE, FEEDS, likes, promise } from '../src/engine/life';
 import { appraise, nextBid, quickPrice, selling } from '../src/engine/market';
-import { apply, HALL_LEGEND, horsesOf, newSeason, stableOf, type Season, type SeasonAction } from '../src/engine/season';
+import { add, apply, HALL_LEGEND, horsesOf, newSeason, stableOf, type Season, type SeasonAction } from '../src/engine/season';
 
 const people = (n: number, cpu = false) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
 const fresh = (n = 3, seed = 11) => newSeason(people(n), seed);
@@ -81,7 +81,7 @@ describe('the auction', () => {
   it('never lets a stable bid money it doesn’t have, or past its stalls', () => {
     const st = open();
     expect(why(st, { type: 'bid', stable: 's0', lot: 0, amount: 900_000 })).toMatch(/cash/);
-    stableOf(st, 's0')!.stalls.racing = 2;
+    for (let i = 0; i < 2; i++) add(st, 's0', { age: 4 });
     expect(why(st, { type: 'bid', stable: 's0', lot: 0, amount: 100_000 })).toMatch(/stall/);
   });
   it('keeps a horse in the catalogue out of any other deal', () => {
@@ -210,7 +210,7 @@ describe('breeding', () => {
     const born = to(st, 'ranch', FOAL_WEEK), foal = horsesOf(born, 's0').find((h) => h.dam === m)!.id;
     expect(why(born, { type: 'swap', stable: 's0', horse: foal, out: m })).toMatch(/isn’t waiting/);
     born.horses[foal]!.life.age = 2;
-    stableOf(born, 's0')!.stalls.racing = 2;
+    for (let i = 0; i < 2; i++) add(born, 's0', { age: 4 });
     expect(why(born, { type: 'swap', stable: 's0', horse: foal, out: null })).toMatch(/No free/);
     const next = act(born, { type: 'swap', stable: 's0', horse: foal, out: m });
     expect([next.horses[foal]!.place, next.horses[m]!.place]).toEqual(['racing', 'field']);
@@ -230,7 +230,7 @@ describe('breeding', () => {
     st = act(st, { type: 'breed', stable: 's1', horse: mare(st, 's1').id, stud: sire });
     expect(cash(st) - was).toBe(9_000);
     expect(studs(st, 's0').find((s) => s.id === sire)!.fee).toBe(0);
-    st.horses[sire]!.covers = OUTSIDE_MARES;
+    st.horses[sire]!.covers = 3;
     expect(studs(st, 's2').some((s) => s.id === sire)).toBe(false);
     expect(studs(st, 's0').some((s) => s.id === sire)).toBe(true);
   });

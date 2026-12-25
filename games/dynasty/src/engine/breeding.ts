@@ -1,4 +1,5 @@
 // Families: who can be matched, what it costs, how closely two horses are related, and the foals.
+import { headStart, visitsOf } from './buildings';
 import { roll } from './dice';
 import { middle, type Sire } from './generator';
 import { newName } from './horseNames';
@@ -7,8 +8,6 @@ import { blank, freeStalls, inFoal, namesTaken, pay, stableOf, type GameHorse, t
 
 export const BREEDING_WEEKS = 3;
 export const FOAL_WEEK = 4;
-/** A stallion takes this many mares from other stables a year. */
-export const OUTSIDE_MARES = 3;
 
 const round = (n: number) => Math.round(n / 1_000) * 1_000;
 /** A public stallion's fee follows how good he is. */
@@ -46,7 +45,7 @@ export interface Stud {
 }
 /** Every stallion this stable could send a mare to, and what he costs it. */
 export function studs(st: Season, stable: string): Stud[] {
-  const own = Object.values(st.horses).filter((h) => h.owner && h.place === 'breeding' && h.life.sex === 'colt' && (h.owner === stable || (h.fee !== null && h.covers < OUTSIDE_MARES)));
+  const own = Object.values(st.horses).filter((h) => h.owner && h.place === 'breeding' && h.life.sex === 'colt' && (h.owner === stable || (h.fee !== null && h.covers < visitsOf(stableOf(st, h.owner)!.levels))));
   return [
     ...own.map((h) => ({ id: h.id, name: h.life.name, owner: h.owner, fee: h.owner === stable ? 0 : h.fee!, genes: h.life.genes })),
     ...st.sires.map((s) => ({ id: s.id, name: s.name, owner: null, fee: sireFee(s), genes: s.genes })),
@@ -84,9 +83,10 @@ export function foaling(st: Season) {
     genes.tough = [genes.tough[0] - weak, genes.tough[1] - weak];
     const word = st.sires.find((s) => s.id === stud)?.word;
     const name = newName(st, namesTaken(st), sex, 'plain', word);
+    const ahead = headStart(stableOf(st, mare.owner)!.levels);
     const foal: GameHorse = {
       id: `h${st.nextId++}`, owner: mare.owner, place: 'field', sire: stud, dam: id, breeder: mare.owner, marks: Math.floor(roll(st) * 9973), ...blank(),
-      life: { name, sex, genes, age: 1, trained: { speed: 0, accel: 0, stamina: 0, strength: 0, heart: 0 }, seasoning: 0, condition: 100 },
+      life: { name, sex, genes, age: 1, trained: { speed: ahead, accel: ahead, stamina: ahead, strength: ahead, heart: ahead }, seasoning: 0, condition: 100 },
     };
     st.horses[foal.id] = foal;
     st.tree[foal.id] = { name, sex, sire: stud, dam: id, wins: 0 };

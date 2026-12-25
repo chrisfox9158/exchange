@@ -145,18 +145,20 @@ const GAINS: Record<Week, number> = { rest: 25, light: 10, hard: -10 };
 /** 0.75 for the toughest horse to 1.25 for the most fragile. */
 const frail = (g: Genes) => 1.25 - toughness(g) / 200;
 
-export function afterRace(l: Life, race: 'main' | 'minor'): Life {
-  return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes), 0, 100), seasoning: learn(l, 0.06) };
+/** `ease` is what a good barn makes of the race's toll. */
+export function afterRace(l: Life, race: 'main' | 'minor', ease = 1): Life {
+  return { ...l, condition: clamp(l.condition - COSTS[race] * frail(l.genes) * ease, 0, 100), seasoning: learn(l, 0.06) };
 }
 export const likes = (g: Genes): Feed => g.feed[0];
 /** A week's work and feed. Training closes the gap to what the horse could be at its age, less each time.
- *  Schooling builds no ability, but teaches four times as much. */
-export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats'): Life {
+ *  Schooling builds no ability, but teaches four times as much. A better track makes training count for more, and
+ *  `reach` is how far it can go: 1 is the horse's natural best. */
+export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track = { drill: 1, reach: 1 }): Life {
   const gain = GAINS[week], tub = FEED[feed];
   const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
-  for (const k of on) trained[k] += (1 - trained[k]) * (week === 'hard' ? 0.3 : 0.15) * tub.gain;
+  for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * tub.gain * track.drill);
   return { ...l, condition, trained, seasoning: learn(l, (week === 'hard' ? 0.025 : 0.015) * (school ? 4 : 1)) };
 }
 /** Experience comes quickly at first. A gelding is easier to teach. */
