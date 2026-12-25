@@ -24,7 +24,7 @@ const HOOF: Record<Leg, [number, number]> = { hr: [-1.1, 0.15], hl: [-1.1, -0.15
 /** Seconds after a whip is used that the jockey's arm comes down (see `crack` in horse.js). */
 const ARM = 0.47;
 /** How far ahead footfalls are handed to the speakers, so each lands on time whatever the frame rate. */
-const AHEAD = 0.12;
+const AHEAD = 0.25;
 const FORCE: Record<Leg, number> = { hr: 0.8, hl: 0.95, fr: 1, fl: 0.9 };
 
 /** What the hooves meet. Light rain leaves dirt firm enough to sound like dirt. */

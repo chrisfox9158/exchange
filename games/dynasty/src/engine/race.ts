@@ -19,6 +19,7 @@ const POWER = 4;
 const STING = 0.7; // metres a second, at the crack of a first whip
 export const SAVE_UNTIL = 480; // metres from the wire where the whip stops costing extra
 export const SETTLE = 4; // seconds after the horn before the whip counts, so tapping for speed is safe
+export const MERCY = 0.25; // then taps do nothing for this long, so nobody mid-tap wastes a whip
 
 /** The start. The horn comes without warning, and the sooner the first tap after it the better. Times
  *  are as the TV hears them, so each allows about a quarter second for the phone, the network and the
@@ -235,6 +236,7 @@ export function apply(prev: RaceState, action: RaceAction): { state: RaceState; 
 
 function whip(st: RaceState, r: Runner, gate: number, events: RaceEvent[], seen?: number) {
   if (st.t < SETTLE) return start(st, r);
+  if (st.t < SETTLE + MERCY) return;
   if (r.whips <= 0 || r.burst > 0.75) return;
   const used = WHIPS - r.whips;
   r.whips--;
@@ -512,7 +514,7 @@ export function rideView(st: RaceState, gate: number): RideView {
       whips: r.whips,
       whipped: r.whipped,
       cue: r.cue && { id: r.cue.id, lasts: r.cue.lasts, from: r.cue.from, to: r.cue.to, bestFrom: r.cue.bestFrom, bestTo: r.cue.bestTo, ran: st.t - r.cue.start },
-      ready: (st.t >= SETTLE && r.whips > 0 && r.burst <= 0.75 && r.finish === null) || (st.t >= 0 && st.t < SETTLE),
+      ready: (st.t >= SETTLE + MERCY && r.whips > 0 && r.burst <= 0.75 && r.finish === null) || (st.t >= 0 && st.t < SETTLE),
       free: st.t >= 0 && st.t < SETTLE,
       lit: r.lit,
       time: togo(st, r) < SAVE_UNTIL && r.finish === null,
