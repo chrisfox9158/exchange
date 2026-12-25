@@ -84,7 +84,7 @@ Little-known barns, which fill the empty gates, hardly ever have a good horse an
 
 | Work | Builds |
 | --- | --- |
-| Fast work, Gate practice, Long gallops, Figure eights, Paired work | Speed, Acceleration, Stamina, Agility, Grit |
+| Fast work, Gate practice, Long gallops, Corner work, Paired work | Speed, Acceleration, Stamina, Agility, Grit |
 | Schooling | Experience, four times as fast |
 | Rest | Condition |
 
