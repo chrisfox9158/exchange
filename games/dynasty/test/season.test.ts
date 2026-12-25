@@ -156,7 +156,7 @@ describe('what a phone sees', () => {
     const view = seasonView(st, 's0', { left: null, racing: false });
     for (const s of view.table) {
       expect(Object.keys(s).sort()).toEqual(['color', 'horses', 'id', 'legend', 'name', 'owner', 'ready']);
-      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'id', 'name', 'owner', 'record', 'sire', 'style', 'tier', 'tiers', 'worth']);
+      for (const h of s.horses) expect(Object.keys(h).sort()).toEqual(['about', 'dam', 'foal', 'hide', 'hurt', 'id', 'name', 'out', 'owner', 'record', 'sire', 'style', 'tier', 'tiers', 'worth']);
     }
     expect(JSON.stringify(view)).not.toMatch(/genes|seed|trained|condition"|promise|seasoning/);
     expect(view.me.claim).toBeNull();
@@ -189,7 +189,7 @@ it('survives anything a table of players might press, for three years', () => {
         { type: 'job', stable, horse, job: { name: any(['speed', 'rest', 'school']), hard: !dice(2) } }, { type: 'feed', stable, horse, feed: any(['oats', 'mash', 'protein']) }, { type: 'enter', stable, slot: any(['main', 'minor']), horse }, { type: 'vote', stable, ride: !dice(2) },
         { type: 'claim', stable, target }, { type: 'bye', stable, on: !dice(2) }, { type: 'buy', stable, target }, { type: 'buyPlain', stable, age: 3 }, { type: 'sell', stable, horse }, { type: 'ask', stable, horse, price: dice(3) ? amount : null }, { type: 'consign', stable, horse, on: true },
         { type: 'offer', stable, target, amount }, ...(st.offers[0] ? [{ type: 'answer', stable: st.horses[st.offers[0].horse]!.owner!, horse: st.offers[0].horse, from: st.offers[0].from, yes: !dice(3) } as SeasonAction] : []), { type: 'bid', stable, lot: Math.max(0, st.sale.at), amount },
-        { type: 'breed', stable, horse, stud: any([...st.sires.map((x) => x.id), ...all]) }, { type: 'fee', stable, horse, fee: amount }, { type: 'retire', stable, horse }, { type: 'swap', stable, horse, out: own.length ? any(own) : null }, { type: 'geld', stable, horse }, { type: 'build', stable, what: any(OPEN) }, { type: 'rename', stable, horse, name: `N${dice(999)}` },
+        { type: 'breed', stable, horse, stud: any([...st.sires.map((x) => x.id), ...all]) }, { type: 'fee', stable, horse, fee: amount }, { type: 'retire', stable, horse }, { type: 'swap', stable, horse, out: own.length ? any(own) : null }, { type: 'geld', stable, horse }, { type: 'build', stable, what: any(OPEN) }, { type: 'vet', stable, horse, care: any(['check', 'ice', 'inject', 'bute']) }, { type: 'rename', stable, horse, name: `N${dice(999)}` },
       ]);
       const next = apply(st, a);
       if (next.state !== st) kinds.add(a.type);

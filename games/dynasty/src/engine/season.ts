@@ -1,11 +1,12 @@
 // The whole game between races, as pure rules: apply(state, action) → { state, events }.
 // This file is the calendar's side of it: what a stable may do in each step, and what happens as one ends.
 import { after, cardsOf, CROWN, ENTRY, LEGEND, OPENING, SEASONS, SPLIT, TEAM, WEEKS, type Moment, type Slot } from './calendar';
-import { BUILDING_NAMES, BUILDS, drillOf, easeOf, OPEN, PAIRS_AT, priceOf, reachOf, STEPS, START, type Building } from './buildings';
+import { BUILDING_NAMES, BUILDS, drillOf, easeOf, healOf, OPEN, PAIRS_AT, priceOf, reachOf, STEPS, START, type Building } from './buildings';
 import { bringIn, cantBreed, fairFee, foaling, FOAL_WEEK, mate, studs } from './breeding';
 import { groundFor } from './conditions';
 import { pick, roll } from './dice';
 import { LONGEST } from './horseNames';
+import { afterRun, ailing, billFor, CARE, CHECK, mend, misses, scratchOdds, settleLegs, type Care } from './health';
 import type { Ability } from './horse';
 import { abilitiesNow, afterRace, afterWeek, birthday, FEED, geld, raceDay, tired, type Feed, type Week } from './life';
 import { appraise, buy, buyPlain, cantBid, cantBuy, hammer, openingSale, quickSell, selling, settleClaims, stockBarn } from './market';
@@ -43,6 +44,8 @@ export type SeasonAction =
   | { type: 'geld'; stable: string; horse: string }
   | { type: 'rename'; stable: string; horse: string; name: string }
   | { type: 'name'; stable: string; name: string }
+  /** Calls the vet to look at a horse, or to treat it. */
+  | { type: 'vet'; stable: string; horse: string; care: Care | 'check' }
   /** Adds a level to a building. */
   | { type: 'build'; stable: string; what: Building }
   | { type: 'ready'; stable: string; on: boolean }
@@ -64,7 +67,7 @@ export interface Founder {
 export function newSeason(founders: Founder[], seed: number): Season {
   const st: Season = {
     seed, now: OPENING, over: false, years: SEASONS, nextId: 1, stables: [], horses: {}, tree: {}, sires: [], matings: [], sale: { lots: [], at: -1, high: null }, offers: [],
-    ready: [], wants: {}, votes: {}, claims: {}, riding: true, rain: 0, weather: 'clear', field: { main: [], minor: [] }, odds: { main: [], minor: [] }, finish: { main: null, minor: null }, news: [], awards: [],
+    ready: [], wants: {}, votes: {}, claims: {}, scratched: [], riding: true, rain: 0, weather: 'clear', field: { main: [], minor: [] }, odds: { main: [], minor: [] }, finish: { main: null, minor: null }, news: [], awards: [],
   };
   publicSires(st);
   for (const f of founders) {
@@ -149,6 +152,8 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       if (step !== 'ranch') return no('Training is set at the ranch');
       if (onBye(st, s)) return no('Everyone rests on a bye');
       if (mine!.place !== 'racing') return no('Only a horse in a racing stall can train');
+      if (mine!.out) return no('It has to rest until it heals');
+      if (mine!.care === 'ice' && action.job.hard) return no('No hard work with its legs in wraps');
       if (action.job.also && (s.levels.track < PAIRS_AT || action.job.also === action.job.name || ['rest', 'school'].includes(action.job.name))) return no('That needs a better training track');
       mine!.job = { name: action.job.name, hard: action.job.hard && action.job.name !== 'rest', ...(action.job.also && { also: action.job.also }) };
       break;
@@ -309,6 +314,20 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
       s.name = name;
       break;
     }
+    case 'vet': {
+      const care = action.care, check = care === 'check', bill = billFor(s, check ? CHECK : CARE[care].cost);
+      if (step !== 'ranch') return no('The vet comes to the ranch');
+      if (mine!.place !== 'racing') return no('The vet sees horses in racing stalls');
+      if (mine!.out) return no('It only needs rest now');
+      if (check ? mine!.checked : mine!.care) return no('Already seen this week');
+      if (s.cash < bill) return no('Not enough cash');
+      if (care === 'ice') { mine!.sore = Math.max(0, mine!.sore - 1) as 0 | 1; mine!.job.hard = false; }
+      if (care === 'inject') mine!.sore = 0;
+      if (check) mine!.checked = true;
+      else mine!.care = care;
+      pay(st, s, `Vet, ${mine!.life.name}`, -bill);
+      break;
+    }
     case 'build': {
       const level = s.levels[action.what], price = priceOf(level);
       if (step !== 'ranch') return no('Building waits until you’re back at the ranch');
@@ -346,18 +365,21 @@ function leave(st: Season) {
       pay(st, s, `Upkeep, ${home.length} ${home.length === 1 ? 'horse' : 'horses'}`, -STALL_COST * home.length);
       pay(st, s, 'Feed', -home.reduce((n, h) => n + FEED[h.feed].cost, 0));
       for (const h of home) {
-        const job: Job = onBye(st, s) || h.place !== 'racing' ? { name: 'rest', hard: false } : h.job;
-        h.life = afterWeek(h.life, ...workOf(job), h.feed, trackFor(s, h));
+        const job: Job = onBye(st, s) || h.place !== 'racing' || h.out ? { name: 'rest', hard: false } : h.job;
+        h.life = afterWeek(h.life, ...workOf(job), h.feed, trackFor(s, h), healOf(s.levels));
+        settleLegs(st, h, workOf(job)[0], s);
         if (!h.tried.includes(h.feed)) h.tried.push(h.feed);
       }
     }
-    for (const h of Object.values(st.horses)) if (!h.owner) h.life = afterWeek(h.life, 'rest');
+    for (const h of Object.values(st.horses)) if (!h.owner) { h.life = afterWeek(h.life, 'rest'); settleLegs(st, h, 'rest', null); }
     st.offers = [];
   }
   if (step === 'auction') st.offers = [];
   if (step === 'race') {
     st.news = [];
-    for (const slot of ['minor', 'main'] as Slot[]) settle(st, slot);
+    for (const h of Object.values(st.horses)) mend(h);
+    const hurt = (['minor', 'main'] as Slot[]).flatMap((slot) => settle(st, slot));
+    st.news.splice(2, 0, ...hurt);
     const price = cardsOf(st.now.week).minor.claiming;
     if (price) settleClaims(st, price);
     st.news = st.news.slice(0, 8);
@@ -374,6 +396,7 @@ function arrive(st: Season) {
     st.awards = [];
     for (const h of Object.values(st.horses)) {
       h.life = birthday(h.life);
+      Object.assign(h, { sore: 0, pushed: 0, care: null, checked: false, out: h.out?.kind === 'career' ? h.out : null });
       h.record.year = 0;
       h.covers = 0;
       if (!h.owner && h.life.age > 7) delete st.horses[h.id];
@@ -393,6 +416,7 @@ function arrive(st: Season) {
   }
   if (step === 'ranch') {
     st.wants = {};
+    for (const h of Object.values(st.horses)) Object.assign(h, { care: null, checked: false });
     if (week > 1) stockBarn(st);
     if (week === FOAL_WEEK) foaling(st);
     fillPool(st);
@@ -417,17 +441,24 @@ function draw(st: Season) {
   st.weather = wet ? (roll(st) < 0.6 ? 'light' : 'heavy') : pick(st, ['clear', 'clear', 'clear', 'overcast', 'overcast', 'fog'] as Weather[]);
   const busy = new Set<string>();
   for (const w of Object.values(st.wants)) for (const id of [w.main, w.minor]) if (id) busy.add(id);
+  st.scratched = [];
   for (const slot of ['main', 'minor'] as Slot[]) {
     const card = cardsOf(st.now.week)[slot];
     const field = st.stables.flatMap((s) => {
       const id = st.wants[s.id]?.[slot];
       if (!id) return [];
+      if (roll(st) < scratchOdds(st.horses[id]!)) {
+        // It never runs, so its owner keeps the entry fee, and another barn's horse gets the gate.
+        st.scratched.push(id);
+        st.wants[s.id]![slot] = null;
+        return [];
+      }
       pay(st, s, `Entry, ${card.name}`, -card.purse * ENTRY);
       return [id];
     });
     // The better unowned horses go for the bigger race.
     const spare = Object.values(st.horses).filter((h) => !h.owner && !busy.has(h.id) && !barred(st, h, slot));
-    const class_ = (h: GameHorse) => Object.values(abilitiesNow(h.life)).reduce((a, b) => a + b, 0) / 5 - tired(h.life.condition);
+    const class_ = (h: GameHorse) => Object.values(abilitiesNow(h.life)).reduce((a, b) => a + b, 0) / 5 - tired(h.life.condition) - ailing(h);
     spare.sort((a, b) => class_(b) - class_(a));
     // Nobody sends a good horse to a race where anyone can buy it, so a claiming race is the easiest to win.
     if (card.claiming) spare.sort((a, b) => Number(appraise(st, a) > card.claiming! * 1.6) - Number(appraise(st, b) > card.claiming! * 1.6));
@@ -443,7 +474,7 @@ function draw(st: Season) {
       [field[i], field[j]] = [field[j]!, field[i]!];
     }
     st.field[slot] = field;
-    st.odds[slot] = predict(field.map((id) => raceDay(st.horses[id]!.life, null, DAY_RIDER)), card.distance, groundFor(st.weather, card.turf)).map((f) => f.odds);
+    st.odds[slot] = predict(field.map((id) => raceDay(st.horses[id]!.life, null, DAY_RIDER, ailing(st.horses[id]!))), card.distance, groundFor(st.weather, card.turf)).map((f) => f.odds);
   }
 }
 /** Only stables with a horse in the main race have a say, and chance settles a tie. */
@@ -453,14 +484,17 @@ function vote(st: Season) {
   st.riding = say.length > 0 && (yes * 2 === say.length ? roll(st) < 0.5 : yes * 2 > say.length);
 }
 
-/** Pays out a race and writes it into the records. */
-function settle(st: Season, slot: Slot) {
+/** Pays out a race and writes it into the records. Returns the bad news from the vet. */
+function settle(st: Season, slot: Slot): string[] {
+  const hurt: string[] = [];
   const card = cardsOf(st.now.week)[slot];
   st.finish[slot]!.forEach((id, place) => {
     const h = st.horses[id]!;
     const won = Math.round(card.purse * (SPLIT[place] ?? 0));
     const points = LEGEND[card.prize][place] ?? 0;
     const s = stableOf(st, h.owner);
+    const injury = afterRun(st, h, slot, s ?? null);
+    if (injury && s) hurt.push(`${h.life.name} of ${s.name} came back with ${injury.name}. ${misses(injury)}.`);
     h.life = afterRace(h.life, slot, s ? easeOf(s.levels) : 1);
     h.record.starts++;
     h.record.earned += won;
@@ -489,6 +523,7 @@ function settle(st: Season, slot: Slot) {
       st.news.unshift(`${h.life.name} won all three classics. ${s.name} has a crown.`);
     }
   });
+  return hurt;
 }
 
 /** The year's awards. They are for show: the Legend was earned on the track. */

@@ -35,7 +35,7 @@ describe('building', () => {
   it('needs the cash, the ranch and a building that is open', () => {
     const st = ranch(fresh());
     expect(why(fresh(), build('racing'))).toMatch(/ranch/);
-    expect(why(st, { type: 'build', stable: 's0', what: 'vet' })).toMatch(/isn’t open/);
+    expect(why(st, { type: 'build', stable: 's0', what: 'office' })).toMatch(/isn’t open/);
     st.stables[0]!.cash = 10_000;
     expect(why(st, build('racing'))).toMatch(/cash/);
     expect(why(rich(st, { track: TOP }), build('track'))).toMatch(/any better/);

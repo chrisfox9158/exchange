@@ -153,9 +153,9 @@ export const likes = (g: Genes): Feed => g.feed[0];
 /** A week's work and feed. Training closes the gap to what the horse could be at its age, less each time.
  *  Schooling builds no ability, but teaches four times as much. A better track makes training count for more, and
  *  `reach` is how far it can go: 1 is the horse's natural best. */
-export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track = { drill: 1, reach: 1 }): Life {
+export function afterWeek(l: Life, week: Week, on: Ability[] = [], school = false, feed: Feed = 'oats', track = { drill: 1, reach: 1 }, heal = 1): Life {
   const gain = GAINS[week], tub = FEED[feed];
-  const condition = clamp(l.condition + (gain > 0 ? gain / frail(l.genes) : gain * frail(l.genes)) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
+  const condition = clamp(l.condition + (gain > 0 ? (gain * heal) / frail(l.genes) : gain * frail(l.genes)) + tub.condition + (likes(l.genes) === feed ? FAVORITE : 0), 0, 100);
   if (week === 'rest') return { ...l, condition };
   const trained = { ...l.trained };
   for (const k of on) trained[k] += Math.max(0, track.reach - trained[k]) * Math.min(1, (week === 'hard' ? 0.3 : 0.15) * tub.gain * track.drill);
@@ -174,9 +174,9 @@ export function geld(l: Life): Life {
 }
 export const canBreed = (l: Life) => l.sex !== 'gelding';
 
-/** The horse that goes to the gate. */
-export function raceDay(l: Life, owner: string | null, jockey: number): Horse {
-  const a = abilitiesNow(l), less = tired(l.condition);
+/** The horse that goes to the gate. `ails` is what sore legs take from every ability. */
+export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0): Horse {
+  const a = abilitiesNow(l), less = tired(l.condition) + ails;
   for (const k of ABILITIES) a[k] = Math.max(5, a[k] - less);
   return {
     name: l.name,

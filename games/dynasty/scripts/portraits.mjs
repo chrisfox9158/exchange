@@ -17,7 +17,7 @@ import { morning, pasture } from './yard';
 import { Ranch } from './ranch';
 import { COLORS } from './looks';
 import { Retro } from './kit';
-import { BUILDINGS, GROWS, OPEN, START } from '../engine/buildings';
+import { BUILDINGS, GROWS, OPEN, START, stageOf } from '../engine/buildings';
 const SHOTS = { body: [216, 162, 17.5, [-0.1, 1.5, 8.4], [0, 1.08, 0], -0.5], head: [72, 72, 7.3, [2.4, 1.9, 7], [0.74, 1.7, 0], -0.55], gallop: [150, 100, 13.5, [-0.4, 1.9, 13], [-0.05, 1.2, 0], 0], lap: [30, 24, 12, [0, 9, 12], [0, 1.2, 0], 0], mini: [30, 24, 10.5, [0, 9, 12], [0, 0.95, 0], 0.15] };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 function shoot(shot, look) {
@@ -64,7 +64,7 @@ window.make = () => {
   // Each building at each stage by itself, to lay over the empty ranch from the back to the front.
   for (const b of BUILDINGS) if (b !== 'office') GROWS[b].forEach((level, i) => { spring.build({ ...none, [b]: level }); out['lot-' + b + '-' + (i + 1)] = png(only(plain.map, still(spring, 'map'), 0)); });
   // The same stages up close, for each building's own page.
-  for (const b of OPEN) GROWS[b].forEach((level, i) => { spring.build({ ...START, [b]: level }); out['view-' + b + '-' + (i + 1)] = png(still(spring, b)); });
+  for (const b of OPEN) [...(START[b] ? [] : [0]), ...GROWS[b]].forEach((level) => { spring.build({ ...START, [b]: level }); out['view-' + b + '-' + stageOf(b, level)] = png(still(spring, b)); });
   const lots = { map: none, gate: START };
   for (const c of COLORS) { spring.show(c.main, c.trim, []); for (const v of ['map', 'gate']) { spring.build(lots[v]); out['livery-' + v + '-' + c.id] = png(only(plain[v], still(spring, v), 0)); } }
   return out;

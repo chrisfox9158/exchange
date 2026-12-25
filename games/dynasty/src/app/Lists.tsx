@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { JOB_NAMES, PLAIN_PRICE, STALL_COST } from '../engine/season';
 import type { Ask } from './host';
-import { Offer, OtherHorse, type Page } from './HorsePage';
+import { Offer, OtherHorse, type Page, State } from './HorsePage';
 import { money, short, Silks } from './pieces';
 import { Portrait } from './Portrait';
 import type { HorseView, SeasonView, Seen } from './seasonView';
@@ -25,7 +25,7 @@ export const HorseRow = ({ h, open, side }: { h: HorseView; open: Open; side?: R
   <button className="hr" onClick={() => open(h.id)}>
     <Portrait hide={h.hide} foal={h.foal} />
     <b>{h.name}{h.offers.length > 0 && <i className="dot" />}<small>{h.about}</small></b>
-    <em>{side ?? <><span className={h.shape}>{h.shape}</span><small>{h.job.name === 'rest' ? 'Resting' : `${JOB_NAMES[h.job.name]}${h.job.hard ? ', hard' : ''}`}</small></>}</em>
+    <em>{side ?? <><State h={h} /><small>{h.job.name === 'rest' ? 'Resting' : `${JOB_NAMES[h.job.name]}${h.job.hard ? ', hard' : ''}`}</small></>}</em>
   </button>
 );
 
@@ -35,7 +35,7 @@ export function Stable({ view, open, tell }: { view: SeasonView; open: Open; tel
   return (
     <>
       <h2>Racing<em>{racing.length} of {stalls.racing} stalls</em></h2>
-      <div className="stack">{racing.map((h) => <HorseRow key={h.id} h={h} open={open} side={<><span className={h.shape}>{h.shape}</span><small>{h.record}</small></>} />)}</div>
+      <div className="stack">{racing.map((h) => <HorseRow key={h.id} h={h} open={open} side={<><State h={h} /><small>{h.record}</small></>} />)}</div>
       {rest.length > 0 && <><h2>Breeding barn and field</h2><div className="stack">{rest.map((h) => <HorseRow key={h.id} h={h} open={open} side={<small>{placeOf(h)}</small>} />)}</div></>}
       <Name name={name} tell={tell} />
     </>
@@ -44,7 +44,7 @@ export function Stable({ view, open, tell }: { view: SeasonView; open: Open; tel
 export const placeOf = (h: HorseView) => (h.foal ? 'Joins next year' : h.place === 'field' ? 'Waiting for a stall' : h.carrying ? 'In foal' : h.sex === 'filly' ? (h.breed ?? 'Ready to breed') : h.fee ? `Stands for ${short(h.fee)}` : 'At stud, closed');
 
 export const SeenRow = ({ h, open, side }: { h: Seen; open: Open; side: React.ReactNode }) => (
-  <button className="hr" onClick={() => open(h.id)}><Portrait hide={h.hide} foal={h.foal} /><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}<small>{h.about}</small></b><em>{side}</em></button>
+  <button className="hr" onClick={() => open(h.id)}><Portrait hide={h.hide} foal={h.foal} /><i className={`tier t${h.tier}`}>{h.tier}</i><b>{h.name}<small>{h.about}{h.out ? `. ${h.out}` : ''}</small></b><em>{side}</em></button>
 );
 export const free = (view: SeasonView) => { const n = view.me.stalls.racing - view.me.horses.filter((h) => h.place === 'racing').length; return `${n} free ${n === 1 ? 'stall' : 'stalls'}`; };
 export function Market({ view, open, tell }: { view: SeasonView; open: Open; tell: Tell }) {

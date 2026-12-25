@@ -10,7 +10,8 @@ import { CIRCUIT, layoutOf, meeting, type TrackId } from '../engine/circuit';
 import { groundFor } from '../engine/conditions';
 import { fillField, PICKS } from '../engine/names';
 import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, togo, type RaceAction, type RaceState, type RideView, type Style } from '../engine/race';
-import { apply as applySeason, JOBS, newSeason, stableOf, type Season, type SeasonAction } from '../engine/season';
+import { CARES } from '../engine/health';
+import { apply as applySeason, blank, JOBS, newSeason, stableOf, type Season, type SeasonAction } from '../engine/season';
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
 import { nextBid, selling } from '../engine/market';
@@ -22,11 +23,12 @@ export const ROOM = 'dynasty-game-';
 const SAVE = 'dynasty.season.v2';
 const RIVALS = ['Copper Creek', 'Tall Pine Farm', 'Sorrell and Sons'];
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
   if (a.type === 'job') return JOBS.includes(a.job?.name) && (a.job.also === undefined || ABILITIES.includes(a.job.also)) ? a : null;
+  if (a.type === 'vet') return a.care === 'check' || CARES.includes(a.care) ? a : null;
   if (a.type === 'build') return OPEN.includes(a.what) ? a : null;
   if (a.type === 'enter') return a.slot === 'main' || a.slot === 'minor' ? a : null;
   if (a.type === 'buyPlain') return a.age === 2 || a.age === 3 ? a : null;
@@ -289,8 +291,10 @@ export class RaceHost {
       const { season, seats } = JSON.parse(localStorage.getItem(SAVE)!) as { season: Season; seats: Seat[] };
       // Phones already in the lobby say hello again and are matched to their old stables.
       this.seats = seats.map((s) => ({ ...s, here: false, gate: null, heard: 0 }));
-      // Games saved before buildings could grow start from the basic ranch.
+      // Games saved before buildings could grow start from the basic ranch, and their horses start sound.
       for (const s of season.stables) { s.levels ??= { ...START }; s.built ??= 0; }
+      for (const h of Object.values(season.horses)) Object.assign(h, { ...blank(), ...h });
+      season.scratched ??= [];
       this.season = season;
       this.arrive();
       this.link.drop(() => true);

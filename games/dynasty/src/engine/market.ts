@@ -18,7 +18,9 @@ export function appraise(st: Season, h: GameHorse): number {
   const proven = h.record.earned * 0.12;
   // A mare or a stallion is worth its record and what it might pass on, whatever its age.
   const run = h.place === 'breeding' ? 0.35 : (BY_AGE[h.life.age] ?? 0.12);
-  return round(base * run * blood + (h.life.sex === 'gelding' ? 0 : proven));
+  // A long injury costs a year, and one that ends a career leaves only a parent.
+  const fit = h.place === 'breeding' || !h.out ? 1 : h.out.kind === 'career' ? 0.2 : h.out.kind === 'season' ? 0.7 : 0.95;
+  return round(base * run * blood * fit + (h.life.sex === 'gelding' ? 0 : proven));
 }
 /** The sale barn takes any horse on the spot, for less than it might fetch. */
 export const quickPrice = (st: Season, h: GameHorse) => round(appraise(st, h) * 0.6);
@@ -59,7 +61,7 @@ export function quickSell(st: Season, s: Stable, h: GameHorse) {
 /** Off to a little-known barn. Horses done racing leave the game. */
 export function toBarn(st: Season, h: GameHorse) {
   st.offers = st.offers.filter((o) => o.horse !== h.id);
-  if (h.place === 'breeding' || h.life.age > 7 || h.life.age < 2) {
+  if (h.place === 'breeding' || h.life.age > 7 || h.life.age < 2 || h.out?.kind === 'career') {
     st.sale.lots = st.sale.lots.filter((l) => l.horse !== h.id);
     return void delete st.horses[h.id];
   }

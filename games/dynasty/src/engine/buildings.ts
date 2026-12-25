@@ -12,7 +12,7 @@ export const GROWS: Record<Building, number[]> = { track: [1, 3, 5, 9], racing: 
 export const stageOf = (b: Building, level: number) => GROWS[b].filter((l) => l <= level).length;
 
 /** The buildings a stable can work on now. The rest open together with what goes on inside them. */
-export const OPEN: Building[] = ['racing', 'breeding', 'track'];
+export const OPEN: Building[] = ['racing', 'breeding', 'track', 'vet'];
 export const BUILDING_NAMES: Record<Building, string> = { track: 'Training track', racing: 'Racing barn', breeding: 'Breeding barn', vet: 'Vet clinic', scouting: 'Scouting office', bunkhouse: 'Bunkhouse', office: 'Front office' };
 export const TOP = 10;
 /** Levels a stable may add in one year. */
@@ -33,6 +33,9 @@ export const easeOf = (l: Levels) => 1 - 0.04 * (l.racing - 1);
 export const headStart = (l: Levels) => 0.08 * (l.breeding - 1);
 /** Multiplies training gains. */
 export const drillOf = (l: Levels) => 1 + 0.06 * (l.track - 1);
+/** Multiplies the condition a horse gains in a week, and how often work lets sore legs mend. */
+export const healOf = (l?: Levels) => 1 + 0.05 * (l?.vet ?? 0);
+export const SEASON_HEALS_AT = 7;
 export const PAIRS_AT = 5;
 /** How far training can take an ability, where 1 is the horse's natural best. A great track takes young horses up to two points past it. */
 export const reachOf = (l: Levels, age: number) => (l.track >= 9 && age <= 3 ? 1.25 : 1);
@@ -40,12 +43,13 @@ export const reachOf = (l: Levels, age: number) => (l.track >= 9 && age <= 3 ? 1
 /** What every level adds, as it stands at this level. */
 export function gives(b: Building, level: number): string {
   const n = level - 1;
-  return b === 'racing' ? `Races tire your horses ${n * 4}% less` : b === 'breeding' ? `Foals are born ${n * 8}% trained` : b === 'track' ? `Training counts for ${n * 6}% more` : '';
+  return b === 'racing' ? `Races tire your horses ${n * 4}% less` : b === 'breeding' ? `Foals are born ${n * 8}% trained` : b === 'track' ? `Training counts for ${n * 6}% more` : b === 'vet' ? `Horses recover ${level * 5}% faster` : '';
 }
 /** The big steps, by level. */
 export const STEPS: Record<Building, Record<number, string>> = {
   racing: { 2: 'A 5th racing stall', 4: 'A 6th racing stall', 7: 'A 7th racing stall', 10: 'An 8th racing stall' },
   breeding: { 3: 'A 3rd breeding stall', 6: 'A 4th breeding stall', 8: 'Each stallion takes 5 outside mares a year, not 3' },
   track: { 5: 'Horses work on two abilities at once', 9: 'Horses of 2 and 3 can train a little past their natural best' },
-  vet: {}, scouting: {}, bunkhouse: {}, office: {},
+  vet: { 1: 'Vet bills are halved, and you see condition as a number', 3: 'You see sore legs before they get bad', 7: 'A season injury heals in three weeks' },
+  scouting: {}, bunkhouse: {}, office: {},
 };

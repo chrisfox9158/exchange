@@ -5,6 +5,7 @@ import { cardsOf, type Moment, type Slot } from './calendar';
 import { bell, roll } from './dice';
 import { GRADES, newGrade, newHorse, newSires, type Grade, type Sire } from './generator';
 import { overall, promise, type Feed, type Life, type Sex } from './life';
+import type { Care, Injury, Sore } from './health';
 import type { Ability } from './horse';
 import type { Weather } from './weather';
 
@@ -64,6 +65,13 @@ export interface GameHorse {
   /** Going to the next opening auction. */
   consigned: boolean;
   hall: boolean;
+  sore: Sore;
+  /** Races in a row it has run while very sore. */
+  pushed: number;
+  out: Injury | null;
+  /** This week's treatment, and whether a vet has looked at it this week. */
+  care: Care | null;
+  checked: boolean;
 }
 /** Every horse with a place in somebody's family, for as long as its family is around. */
 export interface Kin {
@@ -138,6 +146,8 @@ export interface Season {
   votes: Record<string, boolean>;
   /** The horse each stable is putting a claim in for. */
   claims: Record<string, string>;
+  /** Horses the track vet pulled out of this week's races. */
+  scratched: string[];
   riding: boolean;
   /** Percent chance of rain, known when entering. The weather itself comes out at the gate. */
   rain: number;
@@ -161,7 +171,7 @@ export const onBye = (st: Season, s: Stable) => s.bye === st.now.week;
 export function whereabouts(st: Season, h: GameHorse): 'paddock' | 'track' | 'barn' {
   const s = st.stables.find((x) => x.id === h.owner);
   if (!s || h.place === 'breeding') return 'barn';
-  const rests = (x: GameHorse) => x.job.name === 'rest' || onBye(st, s) || st.matings.some((m) => m.mare === x.id);
+  const rests = (x: GameHorse) => x.job.name === 'rest' || !!x.out || onBye(st, s) || st.matings.some((m) => m.mare === x.id);
   if (h.place === 'field' || rests(h)) return 'paddock';
   const draw = (x: GameHorse) => { let n = st.now.year * 6 + st.now.week; for (const c of x.id) n = Math.imul(n ^ c.charCodeAt(0), 0x5bd1e995) >>> 1; return n; };
   return horsesOf(st, s.id, 'racing').filter((x) => !rests(x)).sort((a, b) => draw(a) - draw(b))[0] === h ? 'track' : 'barn';
@@ -173,6 +183,8 @@ export function barred(st: Season, h: GameHorse, slot: Slot): string | null {
   const [low, high] = cardsOf(st.now.week)[slot].ages;
   if (h.place === 'breeding') return 'Retired';
   if (h.place === 'field') return 'Needs a stall';
+  if (h.out) return h.out.kind === 'career' ? 'Racing days are over' : h.out.weeks > 6 ? 'Out for the year' : 'Injured';
+  if (h.care === 'inject') return 'Treated this week';
   if (inFoal(st, h)) return 'Bred this year';
   if (h.life.age < low) return 'Too young';
   if (h.life.age > high) return 'Too old';
@@ -194,8 +206,8 @@ export const progress = (st: Season) => (st.now.year - 1) * 0.5;
 export function namesTaken(st: Season): Set<string> {
   return new Set([...Object.values(st.tree).map((k) => k.name), ...Object.values(st.horses).map((h) => h.life.name)]);
 }
-export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall'> => ({
-  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false,
+export const blank = (): Pick<GameHorse, 'job' | 'feed' | 'tried' | 'record' | 'bred' | 'fee' | 'covers' | 'asking' | 'consigned' | 'hall' | 'sore' | 'pushed' | 'out' | 'care' | 'checked'> => ({
+  job: { name: 'rest', hard: false }, feed: 'oats', tried: ['oats'], record: { starts: 0, wins: 0, earned: 0, year: 0, grand: 0, classics: [] }, bred: null, fee: null, covers: 0, asking: null, consigned: false, hall: false, sore: 0, pushed: 0, out: null, care: null, checked: false,
 });
 export function add(st: Season, owner: string | null, want: { age: number; sex?: 'colt' | 'filly'; grade?: Grade }): GameHorse {
   const grade = want.grade ?? newGrade(st, 'barn');

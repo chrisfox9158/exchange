@@ -32,6 +32,7 @@ export function SeasonBoard({ host }: { host: RaceHost }) {
           </header>
           {host.left !== null && host.left <= 60 && !host.held && <div className="call minute" role="status">One minute left</div>}
           {step === 'gate' && <div className="panel where big"><b className={st.weather}>{weatherName(st.weather)}</b></div>}
+          {step === 'gate' && st.scratched.length > 0 && <div className="panel scratch">Scratched: {st.scratched.map((id) => st.tree[id]!.name).join(', ')}</div>}
           <Legend host={host} />
           {step === 'gate' ? <><Field host={host} slot="main" /><Field host={host} slot="minor" /></> : step === 'results' ? <><Finish host={host} slot="main" /><Finish host={host} slot="minor" /></> : <Bulletin host={host} />}
           <Office host={host} />

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { PAIRS_AT } from '../engine/buildings';
 import { ABILITIES, type Ability } from '../engine/horse';
+import { CARE, CARES, CHECK, LEGS } from '../engine/health';
 import { FEED, FEEDS } from '../engine/life';
 import { JOB_NAMES, JOBS, type JobName } from '../engine/season';
 import { backdrop, livery, Portrait, type Place } from './Portrait';
@@ -12,7 +13,7 @@ import type { Branch, HorseView, SeasonView, Seen } from './seasonView';
 
 export const ABILITY: Record<Ability, string> = { speed: 'Speed', accel: 'Acceleration', stamina: 'Stamina', strength: 'Strength', heart: 'Heart' };
 type Tell = (a: Ask) => void;
-export type Page = 'stats' | 'train' | 'feed' | 'family' | 'more';
+export type Page = 'stats' | 'train' | 'feed' | 'vet' | 'family' | 'more';
 
 const ICONS: Record<JobName, string> = {
   speed: 'M13 2 5 13h6l-2 9 9-12h-6z',
@@ -24,6 +25,10 @@ const ICONS: Record<JobName, string> = {
   rest: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z',
 };
 const Icon = ({ name }: { name: JobName }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+
+/** The one thing to know about a horse today: an injury first, then its legs, then how fresh it is. */
+export const stateOf = (h: HorseView): [string, string] => (h.out ? [h.out, 'Exhausted'] : h.legs === 2 ? ['Very sore', 'Tired'] : h.legs === 1 ? ['Sore', 'Fair'] : [h.points === null ? h.shape : `${h.shape}, ${h.points}`, h.shape]);
+export const State = ({ h }: { h: HorseView }) => { const [says, look] = stateOf(h); return <em className={look}>{says}</em>; };
 
 /** The picture across the top of every page at the ranch, with the way back. */
 export function Scene({ place, picture = backdrop(place), color, onBack, children }: { place: Place; picture?: string; color?: string; onBack: () => void; children?: ReactNode }) {
@@ -41,17 +46,18 @@ export function OwnHorse({ h, view, tell, onBack, onBreed, first = 'stats' }: { 
   const [page, setPage] = useState<Page>(first);
   const ranch = view.now.step === 'ranch';
   const works = h.place === 'racing';
-  const tabs: [Page, string][] = [['stats', 'Stats'], ...(works ? [['train', 'Training'], ['feed', 'Feed']] as [Page, string][] : []), ['family', 'Family'], ['more', 'Options']];
+  const tabs: [Page, string][] = [['stats', 'Stats'], ...(works ? [['train', 'Training'], ['feed', 'Feed'], ['vet', 'Vet']] as [Page, string][] : []), ['family', 'Family'], ['more', 'Options']];
   return (
     <>
       <Scene place={h.place === 'breeding' ? 'white' : 'red'} onBack={onBack}><Portrait hide={h.hide} shot="body" foal={h.foal} /></Scene>
       <div className="pane">
-        <h1>{h.name}{!h.foal && <em className={h.shape}>{h.shape}</em>}</h1>
+        <h1>{h.name}{!h.foal && <State h={h} />}</h1>
         <p className="sub">{h.about}. {h.foal ? `By ${h.sire}` : h.style}</p>
         <div className="tabs" role="tablist">{tabs.map(([t, n]) => <button key={t} role="tab" aria-selected={page === t} onClick={() => setPage(t)}>{n}{t === 'more' && h.offers.length > 0 && <i className="dot" />}</button>)}</div>
         {page === 'stats' && <Stats h={h} />}
         {page === 'train' && <Training h={h} view={view} tell={tell} />}
         {page === 'feed' && <Feeding h={h} tell={tell} ranch={ranch} />}
+        {page === 'vet' && <Vet h={h} view={view} tell={tell} />}
         {page === 'family' && <Family h={h} view={view} tell={tell} onBreed={onBreed} />}
         {page === 'more' && <Options h={h} view={view} tell={tell} />}
       </div>
@@ -82,6 +88,7 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
   // Coming back from a rest goes to the work it last did here, or the one it needs most.
   const [last, setLast] = useState<JobName>(() => (rests ? WORKS.reduce((a, b) => (h.jobs[b].easy.gain > h.jobs[a].easy.gain ? b : a)) : job.name));
   if (view.me.onBye) return <p className="say">Your stable is on its bye, so every horse rests.</p>;
+  if (h.out) return <p className="say">{h.out}. It rests until it heals.</p>;
   if (h.carrying) return <p className="say">She is in foal, so she rests for the year.</p>;
   const two = view.me.levels.track >= PAIRS_AT, also = two ? job.also : undefined;
   const set = (name: JobName, hard: boolean, second?: Ability) => { if (name !== 'rest') setLast(name); tell({ type: 'job', horse: h.id, job: { name, hard, ...(second && { also: second }) } }); };
@@ -106,7 +113,7 @@ export function Training({ h, view, tell }: { h: HorseView; view: SeasonView; te
       <div className="seg3">
         <button aria-pressed={rests} disabled={!ranch} onClick={() => set('rest', false)}>Rest</button>
         <button aria-pressed={!rests && !job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, false, also)}>Easy</button>
-        <button aria-pressed={!rests && job.hard} disabled={!ranch} onClick={() => set(rests ? last : job.name, true, also)}>Hard</button>
+        <button aria-pressed={!rests && job.hard} disabled={!ranch || h.care === 'ice'} onClick={() => set(rests ? last : job.name, true, also)}>Hard</button>
       </div>
       <p className="then">{ranch ? <><b>{rests ? 'Recovers fastest' : builds.length ? builds.map(up).join(', ') : 'Calmer, and steadier in traffic'}</b><span className={now.shape}>{now.shape} by race day</span></> : 'Work is set at the ranch.'}</p>
     </>
@@ -125,6 +132,23 @@ export function Feeding({ h, tell, ranch }: { h: HorseView; tell: Tell; ranch: b
         ))}
       </div>
       <p className="fine">{h.favorite ? 'You know what it likes best.' : `Every horse has one favorite, which helps its condition more. You learn it by feeding it for a week. Tried so far: ${h.tried.map((f) => FEED[f].name.toLowerCase()).join(', ')}.`}</p>
+    </>
+  );
+}
+
+/** What the vet sees, and what can be done about it this week. */
+function Vet({ h, view, tell }: { h: HorseView; view: SeasonView; tell: Tell }) {
+  const { me, now } = view, half = me.levels.vet > 0 ? 0.5 : 1;
+  if (h.out) return <><Rows rows={[['Injury', h.hurt![0]!.toUpperCase() + h.hurt!.slice(1)], ['Back', h.out]]} /><p className="fine">{h.out === 'Racing days are over' ? h.sex === 'gelding' ? 'You can sell it under Options, to a quiet home.' : 'It can still have foals. Retire it to your breeding barn under Options.' : 'It rests until it heals. Only time helps now.'}</p></>;
+  const ranch = now.step === 'ranch', known = h.legs !== null, done = !!h.care;
+  return (
+    <>
+      <Rows rows={[['Legs', known ? LEGS[h.legs!] : 'Nothing shows', known && h.legs ? (h.legs === 2 ? 'Tired' : 'Fair') : undefined], ['Condition', h.points === null ? h.shape : `${h.shape}, ${h.points}`, h.shape]]} />
+      {!known && <button className="act" disabled={!ranch || me.cash < CHECK * half} onClick={() => tell({ type: 'vet', horse: h.id, care: 'check' })}><b>Have the vet look<small>Finds soreness before it shows</small></b><em>{money(CHECK * half)}</em></button>}
+      <div className="choices">
+        {CARES.map((c) => <button key={c} aria-pressed={h.care === c} disabled={!ranch || done || me.cash < CARE[c].cost * half || (h.legs === 0)} onClick={() => tell({ type: 'vet', horse: h.id, care: c })}><b>{CARE[c].name}<small>{CARE[c].does}</small></b><em>{h.care === c ? 'Done' : money(CARE[c].cost * half)}</em></button>)}
+      </div>
+      <p className="fine">{done && !(h.legs && h.care === 'bute') ? h.legs ? 'Treated for this week. Rest helps too.' : 'Treated, and sound again.' : h.legs === 2 && h.care !== 'bute' ? 'Racing it like this risks a bad injury, and the track vet may not let it run.' : h.legs === 0 ? 'Its legs are fine, so it needs nothing.' : 'One treatment a week. A week of rest also takes soreness down a step, for free.'}</p>
     </>
   );
 }
