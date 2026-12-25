@@ -114,6 +114,20 @@ describe('riding', () => {
     expect(rideView(st, 5).me.free).toBe(true);
   });
 
+  it('ignores taps for a quarter second after the free ones end, then counts them', () => {
+    let st = start();
+    let spent = 0;
+    while (!spent && st.t < 6) {
+      st = apply(st, { type: 'tick' }).state;
+      const tapped = st.t > 0 ? apply(st, { type: 'whip', gate: 5 }).state : st;
+      if (st.t > 4.02 && st.t < 4.24) expect(rideView(st, 5).me).toMatchObject({ free: false, ready: false, whips: 6 });
+      if (tapped.runners[5]!.whips < 6) spent = st.t;
+      st = tapped;
+    }
+    expect(spent).toBeGreaterThanOrEqual(4.24);
+    expect(spent).toBeLessThan(4.32);
+  });
+
   it('says when a whip came too soon, and stops saying it', () => {
     let st = apply(run(start(), 30), { type: 'whip', gate: 0 }).state;
     expect(rideView(st, 0).me).toMatchObject({ whipped: 'soon', time: false, ready: false });
