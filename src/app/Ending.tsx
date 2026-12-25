@@ -1,5 +1,5 @@
-// Choosing how the game ends, before it starts. Times are rough, from five-bot games at about
-// 25 seconds a turn; more players or longer talks stretch them.
+// Choosing how the game ends, before it starts: a cash goal (adjustable) or last one standing.
+// No length estimates: they vary too much from table to table to be worth showing.
 
 import type { Config } from '../engine/config';
 import { money } from './theme';
@@ -15,14 +15,6 @@ export const DEFAULT_ENDING: Ending = { mode: 'target', target: 20000, maxRounds
 const GOAL_MIN = 6000;
 const GOAL_MAX = 60000;
 const GOAL_STEP = 2000;
-
-/**
- * Roughly how many rounds a cash goal takes, from bot games: about 21 rounds for $8m, plus
- * 7½ more each time the goal doubles (late-game inflation lifts everyone's wealth fast).
- */
-function roundsFor(target: number): number {
-  return Math.min(CLOSING_BELL, Math.round(21 + 7.5 * Math.log2(target / 8000)));
-}
 
 /** One line saying how this game is won. */
 export function endingLine(e: Ending | undefined): string {
@@ -45,7 +37,7 @@ export function EndingPicker({ value, onChange, tone = 'dark' }: { value: Ending
         </button>
         <button className={!cash ? 'ending-option on' : 'ending-option'} aria-pressed={!cash} onClick={() => onChange({ mode: 'last', target: 0, maxRounds: CLOSING_BELL })}>
           <b>Last one standing</b>
-          <small>Play until everyone else is bankrupt. Usually 45–60 rounds.</small>
+          <small>Play until everyone else is bankrupt.</small>
         </button>
       </div>
       {cash && (
@@ -55,7 +47,6 @@ export function EndingPicker({ value, onChange, tone = 'dark' }: { value: Ending
           </button>
           <div className="goal-value">
             <b>{money(goal)}</b>
-            <small>About {roundsFor(goal)} rounds</small>
           </div>
           <button className="goal-step" aria-label="Raise the goal" disabled={goal >= GOAL_MAX} onClick={() => setGoal(goal + GOAL_STEP)}>
             +
