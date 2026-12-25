@@ -16,6 +16,8 @@ export interface HorseLook {
   /** Saddle, cloth and bridle without the racing jockey, so somebody else can sit on it. */
   saddled?: boolean;
   seed?: number;
+  /** The piece it races in, drawn on its head. */
+  gear?: 'blinkers' | 'roll' | 'plugs' | 'cups' | 'ring' | null;
 }
 
 export class Horse {

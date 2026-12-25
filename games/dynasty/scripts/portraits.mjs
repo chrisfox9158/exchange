@@ -49,6 +49,7 @@ window.make = () => {
   // Pure red stands for a stable's main color and pure green for its second. Portrait.tsx dyes them.
   const MAIN = '#ff0000', TRIM = '#00ff00', silks = (pattern) => ({ coat: 'bay', rider: true, silk: [MAIN, TRIM, pattern], cap: MAIN, cloth: [MAIN, TRIM], number: 1 });
   for (const [shot, name] of [['gallop', 'rider-'], ['lap', 'lapper-']]) { const bare = shoot(shot, { coat: 'bay' }); for (const p of PATTERNS) out[name + p] = png(only(bare, shoot(shot, silks(p)))); }
+  for (const gear of ['blinkers', 'roll', 'plugs', 'cups', 'ring']) { const wears = { coat: 'darkbay', silk: [MAIN, TRIM, 'plain'] }; out['gear-' + gear] = png(only(shoot('body', wears), shoot('body', { ...wears, gear }), 0)); }
   const place = (w, h, draw) => { const c = document.createElement('canvas'), retro = new Retro(c, w, h); draw(retro); const o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d'); g.drawImage(c, 0, 0); retro.dispose(); return g.getImageData(0, 0, w, h); };
   const ground = (scene, fov, at, to) => png(place(260, 130, (retro) => { const cam = new THREE.PerspectiveCamera(fov, 2, 0.1, 1400); cam.position.set(...at); cam.lookAt(...to); retro.draw(scene, cam); }));
   out['bg-red'] = ground(pasture('red'), 24, [-1.1, 1.6, 9], [0.6, 1.5, 0]);

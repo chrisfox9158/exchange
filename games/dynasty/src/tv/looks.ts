@@ -54,13 +54,15 @@ export function markings(marks: number): { blaze: boolean; socks: Leg[] } {
 export interface Hide {
   coat: Coat;
   marks: number;
+  /** What it races in. */
+  gear?: HorseLook['gear'];
 }
 /** What a runner looks like. Without a hide of its own its coat comes from its name, so it is always itself. */
 export function lookOf(name: string, gate: number, wears: Colors | null, hide?: Hide): HorseLook {
   const k = [...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973;
   const quiet = QUIET[gate % QUIET.length]!;
   return {
-    coat: hide?.coat ?? COATS[k % COATS.length]!, ...markings(hide?.marks ?? k), number: gate + 1, cloth: CLOTHS[gate]!, seed: gate * 1.7,
+    coat: hide?.coat ?? COATS[k % COATS.length]!, ...markings(hide?.marks ?? k), gear: hide?.gear, number: gate + 1, cloth: CLOTHS[gate]!, seed: gate * 1.7,
     silk: wears ? [wears.main, wears.trim, wears.pattern] : [quiet[0], quiet[1], PATTERNS[k % PATTERNS.length]!],
     cap: wears ? wears.main : quiet[1],
   };

@@ -19,6 +19,8 @@ import { storyOf } from '../engine/headlines';
 import { isPerk, PERKS, type Perk } from '../engine/perks';
 import { ABILITIES, type Horse } from '../engine/horse';
 import { FEEDS } from '../engine/life';
+import { insides } from '../engine/generator';
+import { PIECES } from '../engine/tack';
 import { nextBid, selling } from '../engine/market';
 import { LONGEST_STABLE, newStableName } from '../engine/stableNames';
 import type { Weather } from '../engine/weather';
@@ -34,12 +36,13 @@ export const FARM = LONGEST_STABLE;
 /** Strength became Agility and Heart became Grit. Older saves use the old names. */
 const updated = (save: string) => save.replaceAll('"strength"', '"agility"').replaceAll('"heart"', '"grit"');
 /** Only these may come from a phone. The rest of the season's actions belong to the TV. */
-const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'sign', 'hire', 'letGo', 'switch', 'reply', 'opinion', 'dinner', 'plan', 'sponsor', 'host', 'deal', 'sendAway', 'tipOff', 'scout', 'watch', 'shut', 'books', 'ready'] as const;
+const ASKS = ['job', 'feed', 'enter', 'vote', 'claim', 'bye', 'buy', 'buyPlain', 'sell', 'ask', 'consign', 'offer', 'answer', 'bid', 'breed', 'fee', 'retire', 'swap', 'geld', 'rename', 'name', 'build', 'vet', 'tack', 'shoes', 'sign', 'hire', 'letGo', 'switch', 'reply', 'opinion', 'dinner', 'plan', 'sponsor', 'host', 'deal', 'sendAway', 'tipOff', 'scout', 'watch', 'shut', 'books', 'ready'] as const;
 const whole = (n: unknown, most = 50_000_000) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= most;
 function asked(a: Ask | undefined): Ask | null {
   if (!a || typeof a !== 'object' || !ASKS.includes(a.type)) return null;
   if (a.type === 'job') return JOBS.includes(a.job?.name) && (a.job.also === undefined || ABILITIES.includes(a.job.also)) ? a : null;
-  if (a.type === 'vet') return a.care === 'check' || CARES.includes(a.care) ? a : null;
+  if (a.type === 'vet') return a.care === 'check' || a.care === 'blood' || CARES.includes(a.care) ? a : null;
+  if (a.type === 'tack') return a.piece === null || PIECES.includes(a.piece) ? a : null;
   if (a.type === 'build') return OPEN.includes(a.what) ? a : null;
   if (a.type === 'sponsor') return ['plain', 'fair', 'hard'].includes(a.terms) ? a : null;
   if (a.type === 'deal') return CHEATS.includes(a.what) ? a : null;
@@ -361,6 +364,8 @@ export class RaceHost {
         s.look ??= ownerLook(s);
       }
       for (const h of Object.values(season.horses)) Object.assign(h, { ...blank(), ...h });
+      // Horses from before anyone knew what was in their blood.
+      for (const g of [...Object.values(season.horses).map((h) => h.life.genes), ...season.sires.map((x) => x.genes)]) if (!g.gut) Object.assign(g, insides(season));
       season.scratched ??= [];
       const none = nobody();
       // Games saved before anyone worked for them: each stable gets a plain jockey and trainer, as in a new game.

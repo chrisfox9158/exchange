@@ -4,6 +4,7 @@ import { bidFor } from '../src/bots/stable';
 import { runSale } from '../src/bots/season';
 import { FOAL_WEEK, kinship, studs } from '../src/engine/breeding';
 import type { Step } from '../src/engine/calendar';
+import { ABILITIES } from '../src/engine/horse';
 import { newHorse, newSires } from '../src/engine/generator';
 import { LONGEST } from '../src/engine/horseNames';
 import { afterWeek, FAVORITE, FEEDS, likes, promise } from '../src/engine/life';
@@ -41,9 +42,11 @@ describe('the horse generator', () => {
   });
   it('gives a family the strengths its sire is known for', () => {
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const s = sires.find((x) => all[1]!.filter((h) => h.sire === x.id).length > 15)!, [k] = s.known;
-    const of = (yes: boolean) => mean(all[1]!.filter((h) => (h.sire === s.id) === yes).map((h) => h.life.genes.abilities[k][0] + h.life.genes.abilities[k][1]));
-    expect(of(true)).toBeGreaterThan(of(false));
+    // Each foal's ability against its own average, since some sires are better all round. Over every sire, the first
+    // thing he is known for should show.
+    const above = sires.flatMap((x) => all[1]!.filter((h) => h.sire === x.id).map((h) => { const both = (a: (typeof ABILITIES)[number]) => h.life.genes.abilities[a][0] + h.life.genes.abilities[a][1]; return both(x.known[0]) - mean(ABILITIES.map(both)); }));
+    expect(above.length).toBeGreaterThan(50);
+    expect(mean(above)).toBeGreaterThan(2);
   });
 });
 

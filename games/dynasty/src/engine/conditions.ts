@@ -1,6 +1,7 @@
 // How the ground and the pack limit a horse. Nothing here is a bonus. Each condition takes something
 // from the abilities; Grit, a feel for the wet and experience decide how much.
 import { SOFT, type Abilities, type Ability, type Horse, type Temper } from './horse';
+import { GRIP } from './tack';
 import type { Weather } from './weather';
 
 export type Mud = 'dry' | 'light' | 'heavy';
@@ -32,7 +33,7 @@ const burden = (h: Horse) => clamp(1 - (h.grit - 75) / 40, 0.5, 1.5);
 const dislike = (h: Horse) => (0.5 - 0.5 * (h.wet < 0 ? h.wet * (1 - 0.5 * h.seasoning) : h.wet)) * (h.gift === 'mud' ? 0.75 : 1);
 
 /** How much of the ground's worst a horse feels, 0 to 1.5. */
-export const limit = (h: Horse, g: Ground) => (g.mud === 'dry' ? 0 : dislike(h) * burden(h) * (g.turf ? TURF : 1));
+export const limit = (h: Horse, g: Ground) => (g.mud === 'dry' ? 0 : dislike(h) * burden(h) * (g.turf ? TURF : 1) * (h.grips ? GRIP : 1));
 
 /** The abilities a horse has on this ground, before anyone gets in its way. */
 export function onGround(h: Horse, g: Ground): Abilities {
@@ -48,7 +49,7 @@ export const SPLASH: Record<Mud, number> = { dry: 0, light: 0.5, heavy: 1 };
 
 /** How much a face full of mud troubles this horse, per unit of spray. */
 export function sprayHurts(h: Horse, g: Ground): number {
-  const flying = SPLASH[g.mud] * (g.turf ? TURF : 1);
+  const flying = SPLASH[g.mud] * (g.turf ? TURF : 1) * (h.cups ? 0.67 : 1);
   const hates = h.quirks.includes('kickback');
   if (g.mud === 'dry') return hates && !g.turf ? 0.4 : 0;
   return flying * dislike(h) * 2 * burden(h) * (hates ? 1.4 : 1);

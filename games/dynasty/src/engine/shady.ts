@@ -5,6 +5,8 @@ import { roll } from './dice';
 import { year } from './headlines';
 import { kept } from './staff';
 import { ABILITIES, type Abilities } from './horse';
+import { learn, react } from './health';
+import { answerTo, DOSE, type Family } from './life';
 import { please, staffOf } from './people';
 import { bounty, paySheet, place } from './placing';
 import { check, walkOut } from './sponsors';
@@ -15,6 +17,8 @@ export type Cheat = (typeof CHEATS)[number];
 export const SELLER = 'Ray Poole';
 export interface Ware {
   name: string;
+  /** The family of medicine it belongs to, for horses that answer well, badly or not at all. */
+  family: Family;
   does: string;
   catch: string;
   cost: number;
@@ -28,11 +32,11 @@ export interface Ware {
   heat: number;
 }
 export const WARE: Record<Cheat, Ware> = {
-  block: { name: 'Nerve block', does: 'A sore or lame horse runs as if sound this week', catch: 'It can’t feel its legs, so it is much more likely to be hurt', cost: 6_000, races: 1, lifts: {}, shows: 0.4, heat: 8 },
-  shake: { name: 'Milkshake', does: '+7 Stamina for this week’s race', catch: 'Cheap, and every track looks for it', cost: 5_000, races: 1, lifts: { stamina: 7 }, shows: 0.45, heat: 10 },
-  stim: { name: 'Stimulant', does: '+8 Acceleration and +4 Speed for this week’s race', catch: 'The easiest to find in a test', cost: 8_000, races: 1, lifts: { accel: 8, speed: 4 }, shows: 0.55, heat: 14 },
-  roids: { name: 'Steroids', does: '+8 Grit and faster recovery for the rest of the year', catch: 'People notice, and its foals will be weaker', cost: 20_000, races: 99, lifts: { grit: 8 }, shows: 0.2, heat: 20 },
-  epo: { name: 'EPO', does: '+6 Stamina for three weeks', catch: 'Hard to find, but there are three weeks to find it in', cost: 30_000, races: 3, lifts: { stamina: 6 }, shows: 0.2, heat: 12 },
+  block: { name: 'Nerve block', family: 'pain', does: 'A sore or lame horse runs as if sound this week', catch: 'It can’t feel its legs, so it is much more likely to be hurt', cost: 6_000, races: 1, lifts: {}, shows: 0.4, heat: 8 },
+  shake: { name: 'Milkshake', family: 'fluid', does: '+7 Stamina for this week’s race', catch: 'Cheap, and every track looks for it', cost: 5_000, races: 1, lifts: { stamina: 7 }, shows: 0.45, heat: 10 },
+  stim: { name: 'Stimulant', family: 'breath', does: '+8 Acceleration and +4 Speed for this week’s race', catch: 'The easiest to find in a test', cost: 8_000, races: 1, lifts: { accel: 8, speed: 4 }, shows: 0.55, heat: 14 },
+  roids: { name: 'Steroids', family: 'hormone', does: '+8 Grit and faster recovery for the rest of the year', catch: 'People notice, and its foals will be weaker', cost: 20_000, races: 99, lifts: { grit: 8 }, shows: 0.2, heat: 20 },
+  epo: { name: 'EPO', family: 'hormone', does: '+6 Stamina for three weeks', catch: 'Hard to find, but there are three weeks to find it in', cost: 30_000, races: 3, lifts: { stamina: 6 }, shows: 0.2, heat: 12 },
 };
 export interface Dope {
   what: Cheat;
@@ -49,7 +53,7 @@ const SUSPENDED = 2;
 
 export const lifted = (h: GameHorse, a: Abilities) => {
   const by = h.dope && WARE[h.dope.what].lifts;
-  if (by) for (const k of ABILITIES) a[k] = Math.min(99, a[k] + (by[k] ?? 0));
+  if (by) for (const k of ABILITIES) a[k] = Math.min(99, a[k] + (by[k] ?? 0) * DOSE[answerTo(h.life.genes, WARE[h.dope!.what].family)]);
 };
 
 // --- Suspicion ---
@@ -187,6 +191,7 @@ export function cantDope(st: Season, h: GameHorse, what: Cheat): string | null {
   if (h.place !== 'racing') return 'Only for a horse in a racing stall';
   if (h.dope) return 'One thing at a time';
   if (inFoal(st, h)) return 'She is in foal';
+  if (h.reacts.includes(WARE[what].family) && answerTo(h.life.genes, WARE[what].family) === 'allergic') return 'Allergic to it';
   if (what === 'block' ? !h.sore && h.out?.kind !== 'week' : !!h.out) return what === 'block' ? 'Its legs are fine' : 'It can’t race';
   return null;
 }
@@ -197,9 +202,13 @@ export function deal(st: Season, s: Stable, h: GameHorse, what: Cheat): string |
   if (s.cash < price) return 'Not enough cash';
   // It goes in the books as something else, and only its owner reads them.
   pay(st, s, `${SELLER}, “supplements”`, -price);
+  learn(h, WARE[what].family);
+  if (answerTo(h.life.genes, WARE[what].family) === 'allergic') { if (!h.out) react(h); }
+  else {
   h.dope = { what, left: WARE[what].races };
   if (what === 'block' && h.out) { h.out = null; h.sore = 2; }
   if (what === 'roids') h.juiced = true;
+  }
   warm(s, WARE[what].heat);
   s.ray = true;
   delete st.calls[s.id];

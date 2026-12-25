@@ -29,6 +29,9 @@ export interface Horse extends Abilities {
   seasoning: number;
   jockey: number;
   gift?: Gift;
+  /** Goggles keep dirt out of its eyes, and mud shoes grip. */
+  cups?: boolean;
+  grips?: boolean;
 }
 
 /** Everything but the abilities, for a horse with nothing unusual about it. */

@@ -12,7 +12,7 @@ const heavy: Ground = { mud: 'heavy', turf: false };
 const genes = (o: Partial<Genes> = {}): Genes => ({
   abilities: { speed: [90, 70], accel: [80, 80], stamina: [75, 85], agility: [70, 80], grit: [80, 80] },
   bloom: [0, 0], tough: [50, 50], wet: [0, 0], temper: ['calm', 'fiery'], style: ['front', 'closer'], quirks: ['quick', null],
-  feed: ['mash', 'mash'], coat: { black: [true, false], bay: [true, false], grey: [false, false], dark: [false, false] }, ...o,
+  feed: ['mash', 'mash'], gut: [null, null], takes: ['pain', 'pain'], dull: [null, null], allergy: [null, null], coat: { black: [true, false], bay: [true, false], grey: [false, false], dark: [false, false] }, ...o,
 });
 const life = (o: Partial<Life> = {}): Life => ({ name: 'Test', sex: 'colt', genes: genes(), age: 4, trained: { speed: 1, accel: 1, stamina: 1, agility: 1, grit: 1 }, seasoning: 0.4, condition: 100, ...o });
 

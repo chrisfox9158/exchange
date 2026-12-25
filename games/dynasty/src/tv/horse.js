@@ -117,10 +117,10 @@ function splatter(sh, uniforms) {
 }
 
 export class Horse {
-  constructor({ coat = 'bay', socks = [], blaze = false, number = 1, cloth = ['#fff', '#111'], silk = ['#0f6b45', '#d9a91f', 'sash'], cap, rider = true, saddled = rider, seed = 0 }) {
+  constructor({ coat = 'bay', socks = [], blaze = false, number = 1, cloth = ['#fff', '#111'], silk = ['#0f6b45', '#d9a91f', 'sash'], cap, rider = true, saddled = rider, seed = 0, gear = null }) {
     const k = COATS[coat];
     this.k = { body: col(k.body), low: col(k.low), mane: col(k.mane), belly: col(k.belly), sock: col('#d9d2c6'), hoof: col('#1d1815'), blaze: blaze ? col('#e2dccf') : null, flank: col(k.body).multiplyScalar(0.72), dark: col(k.body).lerp(col(k.low), 0.55) };
-    this.socks = new Set(socks); this.rider = rider; this.saddled = saddled; this.seed = seed;
+    this.socks = new Set(socks); this.rider = rider; this.saddled = saddled; this.seed = seed; this.gear = gear;
     this.s = { a: col(silk[0]), b: col(silk[1]), pat: silk[2], cap: col(cap || silk[1]), white: col('#e4e2dc'), boot: col('#15120f'), skin: col('#a9745a'), tack: col('#2a1a10') };
     this.m = new Mesh();
     this.group = new THREE.Group();
@@ -293,6 +293,7 @@ export class Horse {
 
     if (this.rider) this.jockey(m, s, { lift, pitch, phase, place, Y, neckAt, hd, g, drive, w, spine, crack, hold });
     if (this.saddled) this.tack(m, s, { place, Y, hd, spine }); else this.halter(m, s, hd, Y);
+    if (this.gear) this.wears(m, s, { hd, Y, ha, flick, g });
 
     if (m.first) {
       this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.p), 3));
@@ -357,6 +358,42 @@ export class Horse {
       if (z > 0) m.tube([R(fist, 0.25, tilt, 0.018, 0.018, s.tack), R([fist[0] + Math.cos(tilt) * 0.62, fist[1] + Math.sin(tilt) * 0.62], 0.3, tilt, 0.014, 0.014, s.tack)], 4);
       const r1 = m.vert(hand[0], hand[1] + 0.008, z * 0.085, s.tack), r2 = m.vert(hand[0], hand[1] - 0.012, z * 0.085, s.tack), r3 = m.vert(bit[0], Y(bit[1]) - 0.012, z * 0.06, s.tack), r4 = m.vert(bit[0], Y(bit[1]) + 0.008, z * 0.06, s.tack);
       m.quad(r1, r2, r3, r4);
+    }
+  }
+
+  /** What it races in. Hoods and roll are drawn a little proud of the head; blinkers and goggles stand out at the eye. */
+  wears(m, s, { hd, Y, ha, flick, g }) {
+    const ring = (f, u, d, v, c, o = 0) => { const [x, y] = hd(f, o); return { x, y: Y(y), z: 0, a: ha, u, ub: d, v, vt: 0.7, c }; };
+    // A flat plate beside the eye: corners as [along the head, off it, out to the side].
+    const plate = (pts, z, c) => m.quad(...pts.map(([f, o, zz]) => { const [x, y] = hd(f, o); return m.vert(x, Y(y), z * zz, c); }));
+    const hood = (to, c) => m.tube([ring(-0.05, 0.075, 0.09, 0.07, c), ring(0.06, 0.1, 0.137, 0.09, c), ring(0.2, 0.1, 0.158, 0.1, c), ring(to, 0.092, 0.13, 0.092, c)], 10);
+    const ears = (c) => { for (const z of [-1, 1]) {
+      const [ex, ey] = hd(0.03, 0.07), ea = ha + mix(98 - flick, 142, g) * D, L = 0.165;
+      const A = m.vert(ex + 0.06, Y(ey), z * 0.02, c), B = m.vert(ex - 0.065, Y(ey), z * 0.018, c), C = m.vert(ex, Y(ey - 0.012), z * 0.108, c), T = m.vert(ex + Math.cos(ea) * L, Y(ey + Math.sin(ea) * L), z * 0.066, s.b);
+      m.tri(A, B, T); m.tri(B, C, T); m.tri(C, A, T);
+    } };
+    const { gear } = this;
+    if (gear === 'blinkers') {
+      hood(0.34, s.a);
+      for (const z of [-1, 1]) {
+        plate([[0.27, 0.075, 0.075], [0.27, -0.035, 0.095], [0.36, -0.03, 0.165], [0.36, 0.07, 0.15]], z, s.b);
+        plate([[0.36, 0.07, 0.15], [0.36, -0.03, 0.165], [0.42, -0.025, 0.15], [0.42, 0.06, 0.135]], z, s.b);
+      }
+    }
+    if (gear === 'roll') m.tube([ring(0.58, 0.075, 0.085, 0.066, s.white, 0.004), ring(0.62, 0.125, 0.085, 0.088, s.white, 0.008), ring(0.7, 0.14, 0.085, 0.096, s.white, 0.01), ring(0.78, 0.125, 0.085, 0.088, s.white, 0.008), ring(0.82, 0.072, 0.08, 0.064, s.white, 0.004)], 10);
+    if (gear === 'plugs') { hood(0.16, s.a); ears(s.a); }
+    if (gear === 'cups') {
+      hood(0.2, s.a);
+      const rim = [[-0.075, 0], [-0.05, 0.05], [0.02, 0.058], [0.075, 0.01], [0.05, -0.045], [-0.03, -0.05]];
+      for (const z of [-1, 1]) {
+        const at = (k, zz, c) => rim.map(([df, o]) => { const [x, y] = hd(0.29 + df * k * 1.2, 0.03 + o * k); return m.vert(x, Y(y), z * zz, c); });
+        const a = at(1.15, 0.086, s.white), b = at(0.8, 0.128, s.white), c = at(0.76, 0.13, s.tack), [x, y] = hd(0.29, 0.03), top = m.vert(x, Y(y), z * 0.142, s.tack);
+        for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; m.quad(a[i], a[j], b[j], b[i]); m.tri(c[i], c[j], top); }
+      }
+    }
+    if (gear === 'ring') {
+      m.tube([ring(0.66, 0.076, 0.09, 0.066, s.b), ring(0.74, 0.074, 0.088, 0.066, s.b)], 10);
+      for (const z of [-1, 1]) plate([[0.86, 0.025, 0.074], [0.82, -0.02, 0.078], [0.87, -0.065, 0.078], [0.92, -0.02, 0.074]], z, s.b);
     }
   }
 

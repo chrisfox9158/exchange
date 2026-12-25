@@ -1,7 +1,7 @@
 // The front office: the year's sponsor, the books, and a page for the man with the bag.
 import { useState, type ReactNode } from 'react';
 import { stageOf } from '../engine/buildings';
-import { SELLER, type Cheat } from '../engine/shady';
+import { SELLER, WARE, type Cheat } from '../engine/shady';
 import type { Terms } from '../engine/sponsors';
 import { Face } from './Face';
 import { Scene } from './HorsePage';
@@ -93,7 +93,7 @@ export function Ray({ view, tell, onBack }: { view: SeasonView; tell: Tell; onBa
               <p className="fine">{w.catch}.</p>
               <p className="risk"><span><b>1 in {w.win}</b>{w.what === 'epo' || w.what === 'roids' ? 'caught each race it wins' : 'caught if it wins'}</span><span><b>1 in {w.lose}</b>{w.what === 'epo' || w.what === 'roids' ? 'caught each race it loses' : 'caught if it loses'}</span></p>
             </div>
-            <div className="stack">{racing.map((h) => { const no = w.horses.find((x) => x.id === h.id)?.cant; return <button key={h.id} className="hr" disabled={!!no} aria-pressed={to === h} onClick={() => setHorse(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small>{no ?? `${h.shape}. Best at ${h.best}`}</small></b><em>{to === h ? 'This one' : ''}</em></button>; })}</div>
+            <div className="stack">{racing.map((h) => { const no = w.horses.find((x) => x.id === h.id)?.cant; return <button key={h.id} className="hr" disabled={!!no} aria-pressed={to === h} onClick={() => setHorse(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small>{no ?? `${h.shape}. ${{ best: 'Answers very well to this', weak: 'This hardly works on it', fine: `Best at ${h.best}`, allergic: '' }[h.meds[WARE[w.what].family] ?? 'fine']}`}</small></b><em>{to === h ? 'This one' : ''}</em></button>; })}</div>
             <div className="pick2"><button className="no" disabled={!to || me.cash < w.price} onClick={() => { tell({ type: 'deal', horse: to!.id, what: w.what }); onBack(); }}>{me.cash < w.price ? 'Not enough cash' : to ? `Give it to ${to.name}` : 'Pick a horse'}</button><button onClick={() => setWhat(null)}>Think again</button></div>
           </>
         ) : (
