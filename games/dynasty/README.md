@@ -2,7 +2,7 @@
 
 A Thoroughbred stable game for 2 to 8 players over ten racing seasons: buy, breed, train, and ride the big races from your phone. The look and pace come from 32-bit racing games.
 
-**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed, train, and improve your two barns and your track. Jockeys, trainers, the other four buildings, medicine and events are still to come.
+**This is an early build.** You can ride single races, or run a stable through the ten-year calendar. You can buy, sell, claim, breed, feed, train, and improve your barns, your track and a vet clinic. Horses get sore and hurt, and a vet can help. Jockeys, trainers, the other three buildings and events are still to come.
 
 ## Play the race test
 
@@ -52,19 +52,20 @@ A new ranch is mostly open grass, with room for all seven buildings.
 
 ### Building
 
-The **Build** sign opens the build menu, and each building's own page leads there too. Buildings start at level 1 and stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
+The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic costs $40,000 to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
 
 | | Every level | Big steps |
 | --- | --- | --- |
 | Racing barn | Races tire your horses 4% less | A racing stall at 2, 4, 7 and 10 |
 | Breeding barn | Foals are born 8% further along in training | A breeding stall at 3 and 6. At 8, each stallion takes five outside mares a year, not three |
 | Training track | Training counts for 6% more | At 5, a horse works on two abilities at once, each at full value. At 9, horses of 2 and 3 can train up to two points past their natural best, and keep it |
+| Vet clinic | Horses recover condition 5% faster, and easy work lets sore legs mend more often | At 1, vet bills are halved and condition shows as a number. At 3, sore legs show before they get bad. At 7, a season injury heals in three weeks |
 
 | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Price | $30k | $50k | $75k | $110k | $150k | $200k | $260k | $330k | $420k |
 
-A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The vet clinic, scouting office, bunkhouse and front office are drawn (`ranch.ts`) but can't be built yet. They open with injuries, scouting, people and sponsors.
+A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3. The scouting office, bunkhouse and front office are drawn (`ranch.ts`) but can't be built yet. They open with scouting, people and sponsors.
 
 ### Horses and their families
 
@@ -97,6 +98,33 @@ A hard week builds twice as much as an easy one and tires the horse.
 | Protein mix | $1,500 | Training counts for 30% more |
 
 Each horse inherits one favorite, which adds 6 points of condition a week. You find it by feeding it. The phone shows what each choice should do, but never gives away an untried favorite.
+
+### Sore legs, injuries and the vet
+
+Legs are **Sound**, **Sore** or **Very sore**. A sore horse loses 1 point from every ability, and a very sore one 3. Anyone can see that its own horse is very sore. A little soreness stays hidden until a vet looks or the clinic reaches level 3.
+
+- **What makes a horse sore:** a main race, about 45% of the time for a fresh, average horse; a minor race, 32%; a week of hard work, 12%. Tired and fragile horses go sore more often: up to three times as often when exhausted.
+- **What mends it:** a week of rest always takes soreness down a step. Easy work sometimes does.
+- **What gets it hurt:** racing. The chance is about 4.5% for a sound, fresh, average horse, 14% if sore and 30% if very sore, and tiredness multiplies it the same way.
+
+| Injury | How long | How often |
+| --- | --- | --- |
+| Short | 1 or 2 weeks | Most injuries |
+| Season | The rest of the year | 6% of a sound horse's injuries, up to 30% of a very sore one's |
+| Career | For good, though it can still breed | Only for a horse run very sore at least twice in a row, and then 12% of its injuries |
+
+No horse ever dies. Everything but a career injury clears by the new year. Buyers can see an injury, and it lowers the price, but they can't see soreness.
+
+| From the vet, once a week per horse | Price | Effect |
+| --- | --- | --- |
+| Look it over (doesn't use up the treatment) | $1,000 | Shows sore legs |
+| Ice and wraps | $2,000 | One step better at once. No hard work that week |
+| Joint injection | $8,000 | Sound at once. Can't race that week |
+| Painkiller | $1,500 | Races as if sound, but is 30% likelier to get hurt |
+
+The track vet pulls out about one very sore horse in three before its race, or one in eight on a painkiller. Its owner loses the entry fee, and another barn's horse takes the gate, so there are always eight runners.
+
+In ten-year games between computer stables, a stable has a short injury every two or three years. One that raced its best horses every week it could had about one a year. A whole game sees one or two season injuries among the stables, and career injuries are close to never.
 
 ### Buying and selling
 
@@ -212,13 +240,13 @@ Pine Lake borrows the standard dirt shape. Real turf courses usually sit inside 
 
 ## Not built yet
 
-Jockeys, trainers, the other four buildings, medicine, injuries, tack, scouting, events, shady deals, founding perks and yearly goals. Every horse gets the same jockey for now.
+Jockeys, trainers, the other three buildings, tack, scouting, events, shady deals, founding perks and yearly goals. Every horse gets the same jockey for now.
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
+| `src/engine/` | The rules: pure TypeScript. `calendar.ts` (the year and its races), `season.ts` (the week: `apply(state, action)`), `state.ts` (what a season is made of), `market.ts` (prices, auction, offers, claims), `buildings.ts` (the seven buildings, their prices and what each level does), `health.ts` (sore legs, injuries, the vet), `breeding.ts` (stallions, foals, relatives), `prospect.ts` (what a breeder can see of a stallion), `generator.ts` and `horseNames.ts` (new horses). `track.ts` (shapes, turns, chutes), `race.ts` (`apply(state, action)`, 30 steps a second), `predict.ts` (who should win, from the numbers alone), `horse.ts` (abilities, temperaments, quirks), `conditions.ts` (mud and traffic), `life.ts` (genes, age, condition, training), `circuit.ts` (the six meetings), `names.ts` (test horses). |
 | `src/bots/` | `rider.ts`, a bare-bones computer rider that sees only what a phone sees; `run.ts` runs a race without a screen, and `simulate.ts` runs them in bulk; `stable.ts`, a plain computer stable, `season.ts`, which turns entries into races, and `seasons.ts`, which plays whole games. |
 | `src/tv/` | The three.js scene: horses, tracks, backdrops and cameras, drawn at 640 by 360, with `weather.ts` for skies and rain `ranch.ts` for the ranch, and `yard.ts` for barns up close and the sale ring. `synth.ts` makes every sound, `hearing.ts` works out how a horse sounds from the camera, and `raceSound.ts` plays the race. |
 | `src/app/` | The host, the TV and the phone. `seasonView.ts` decides what a phone may see of the season, `Yard.tsx` (the ranch), `Build.tsx` (the build menu), `SeasonPhone.tsx` (race week), `HorsePage.tsx` and `Lists.tsx` draw it, and `SeasonBoard.tsx` is the TV. The phone's pictures in `src/pictures/` are drawn from the TV's own 3D horse and ranch by `scripts/portraits.mjs`. Phones never download three.js. |

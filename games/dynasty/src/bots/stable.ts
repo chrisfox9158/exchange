@@ -3,12 +3,13 @@
 import { cardsOf, type Slot } from '../engine/calendar';
 import { BREEDING_WEEKS, cantBreed, kinship, studs } from '../engine/breeding';
 import { BUILDS, OPEN, PAIRS_AT, priceOf, stallsIn, type Building } from '../engine/buildings';
+import { ailing, legsOf } from '../engine/health';
 import { ABILITIES, type Ability } from '../engine/horse';
 import { abilitiesNow, overall, tierOf, tired } from '../engine/life';
 import { appraise, cantBid, nextBid, round } from '../engine/market';
 import { barred, freeStalls, horsesOf, inFoal, PLAIN_PRICE, stableOf, type GameHorse, type Season, type SeasonAction } from '../engine/season';
 
-const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition);
+const worth = (h: GameHorse) => ABILITIES.reduce((n, k) => n + abilitiesNow(h.life)[k], 0) / 5 - tired(h.life.condition) - ailing(h);
 /** Every stable sees a horse a little differently, and sticks to its opinion: 0 to 1. */
 function opinion(id: string, h: GameHorse): number {
   let x = 7;
@@ -55,7 +56,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     const best = horsesOf(st, id).filter((h) => h.place !== 'breeding' && h.life.age > 1).sort((x, y) => appraise(st, y) - appraise(st, x));
     let kept = 0;
     for (const h of best) {
-      const old = h.life.age >= 7 || (h.life.age >= 5 && h.life.sex === 'colt' && h.record.grand >= 2) || (h.life.age >= 5 && h.life.sex === 'filly' && beds > 0);
+      const old = h.out?.kind === 'career' || h.life.age >= 7 || (h.life.age >= 5 && h.life.sex === 'colt' && h.record.grand >= 2) || (h.life.age >= 5 && h.life.sex === 'filly' && beds > 0);
       if (!old && kept < stallsIn(s.levels).racing - (cash > 150_000 ? 2 : 1)) { kept++; continue; }
       if (h.life.age >= 3 && h.life.sex !== 'gelding' && beds > 0 && (h.life.sex === 'filly' || h.record.grand)) { out.push({ type: 'retire', stable: id, horse: h.id }); beds--; }
       else out.push({ type: 'sell', stable: id, horse: h.id });
@@ -67,7 +68,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
     let free = freeStalls(st, s);
     const bargains = Object.values(st.horses).filter((h) => h.asking !== null && h.owner !== id && h.place === 'racing' && h.life.age <= 4 && h.asking < fancy(st, id, h)).sort((a, b) => appraise(st, b) - appraise(st, a));
     for (const h of bargains) if (free > 0 && cash - h.asking! > RESERVE) { out.push({ type: 'buy', stable: id, target: h.id }); free--; cash -= h.asking!; }
-    const ready = racing.filter((h) => !inFoal(st, h));
+    const ready = racing.filter((h) => !inFoal(st, h) && !(h.out && h.out.weeks > 6));
     const plain = (age: 2 | 3) => { if (free > 0 && cash > PLAIN_PRICE * 2) { out.push({ type: 'buyPlain', stable: id, age }); free--; cash -= PLAIN_PRICE; } };
     if (week <= 3 && !ready.some((h) => h.life.age === 3)) plain(3);
     if (ready.length < 2) plain(3);
@@ -87,14 +88,18 @@ export function manage(st: Season, id: string): SeasonAction[] {
     const mean = racing.reduce((n, h) => n + h.life.condition, 0) / Math.max(1, racing.length);
     if (s.bye === null && week >= 2 && week < 6 && mean < 62) out.push({ type: 'bye', stable: id, on: true });
     else for (const h of racing) {
+      if (h.out) continue;
+      const legs = legsOf(h, s), rich = cash > 60_000;
+      // Very sore horses get what the bank allows; a little soreness gets a quiet week.
+      if (legs === 2 && rich) { out.push({ type: 'vet', stable: id, horse: h.id, care: h.life.condition < 65 ? 'inject' : 'ice' }); cash -= 8_000; }
       const [least, next] = [...ABILITIES].sort((a, b) => h.life.trained[a] - h.life.trained[b]) as [Ability, Ability];
-      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
+      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 || legs ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
       // It pays for better feed only when there is money about.
       out.push({ type: 'feed', stable: id, horse: h.id, feed: cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats' });
     }
   }
   if (step === 'prep') {
-    let left = racing.filter((h) => h.life.condition >= 45);
+    let left = racing.filter((h) => h.life.condition >= 45 && legsOf(h, s) !== 2);
     for (const slot of (['main', 'minor'] as Slot[])) {
       if (slot === 'minor' && s.bye === week) break;
       const best = left.filter((h) => !barred(st, h, slot)).sort((a, b) => worth(b) - worth(a))[0];

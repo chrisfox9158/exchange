@@ -1,8 +1,9 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
 import { cardsOf, type Moment, type RaceCard, type Slot } from '../engine/calendar';
-import { stallsIn, visitsOf, type Levels } from '../engine/buildings';
+import { healOf, stallsIn, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
+import { legsOf, outFor, type Care, type Sore } from '../engine/health';
 import { ABILITIES, QUIRK_NAMES, TEMPER_NAMES, wetName, type Abilities, type Ability } from '../engine/horse';
 import { abilitiesNow, afterWeek, bestAt, coatOf, FEEDS, likes, overall, quirksOf, shapeOf, tierOf, type Feed, type Shape, type Sex, type Tier } from '../engine/life';
 import { appraise, cantBuy, nextBid, quickPrice, raise, selling } from '../engine/market';
@@ -29,6 +30,9 @@ export interface Seen {
   /** A fair price for a horse that looks like this. */
   worth: number;
   owner: string | null;
+  /** "Out 2 weeks", when it is hurt. Anyone can see that. */
+  out: string | null;
+  hurt: string | null;
 }
 /** What a week of something would do. */
 export interface Guess {
@@ -42,6 +46,12 @@ export interface HorseView extends Seen {
   abilities: Abilities;
   best: string;
   shape: Shape;
+  /** The number behind it, for a stable with a vet clinic. */
+  points: number | null;
+  /** How its legs are, or null when nothing shows and no vet has looked. */
+  legs: Sore | null;
+  care: Care | null;
+  checked: boolean;
   /** Null until racing and schooling have shown it. */
   temper: string | null;
   mud: string | null;
@@ -133,6 +143,8 @@ export interface SeasonView {
   results: { slot: Slot; top: { name: string; stable: string }[]; mine: { name: string; place: number; why: string | null }[] }[];
   weather: Weather | null;
   rain: number;
+  /** This stable's horses that the track vet pulled out. */
+  scratched: string[];
   riding: boolean;
   racing: boolean;
   left: number | null;
@@ -157,29 +169,30 @@ export function seen(st: Season, h: GameHorse): Seen {
   const a = abilitiesNow(h.life);
   return {
     id: h.id, name: h.life.name, about: about(h), hide: hideOf(h), foal: h.life.age < 2, style: STYLE_NAMES[h.life.genes.style[0]], record: record(h), sire: st.tree[h.sire]?.name ?? 'Unknown', dam: st.tree[h.dam]?.name ?? 'Unknown',
-    tier: tierOf(overall(h.life), h.life.age), tiers: Object.fromEntries(ABILITIES.map((k) => [k, tierOf(a[k], h.life.age)])) as Record<Ability, Tier>, worth: appraise(st, h), owner: h.owner,
+    tier: tierOf(overall(h.life), h.life.age), tiers: Object.fromEntries(ABILITIES.map((k) => [k, tierOf(a[k], h.life.age)])) as Record<Ability, Tier>, worth: appraise(st, h), owner: h.owner, out: h.out && outFor(h.out), hurt: h.out?.name ?? null,
   };
 }
 
 function mine(st: Season, h: GameHorse): HorseView {
+  const owner = stableOf(st, h.owner)!;
   const l = h.life, g = l.genes, a = abilitiesNow(l), known = l.seasoning;
   for (const k of ABILITIES) a[k] = Math.round(a[k]);
   const favorite = h.tried.includes(likes(g)) ? likes(g) : null;
   /** A guess uses only what the owner knows, so an untried favorite stays a surprise. */
   const guess = (job: Job, feed: Feed): Guess => {
     const plain = { ...l, genes: { ...g, feed: (h.tried.includes(feed) || likes(g) !== feed ? g.feed : ['none', 'none']) as typeof g.feed } };
-    const next = afterWeek(plain, ...workOf(job), feed, trackFor(stableOf(st, h.owner)!, h));
+    const next = afterWeek(plain, ...workOf(job), feed, trackFor(owner, h), healOf(owner.levels));
     const was = abilitiesNow(l), now = abilitiesNow(next);
     return { gain: ABILITIES.reduce((n, k) => n + now[k] - was[k], 0), shape: shapeOf(next.condition) };
   };
   const quirks = quirksOf(g).map((q) => QUIRK_NAMES[q]);
   const mating = st.matings.find((m) => m.mare === h.id);
   return {
-    ...seen(st, h), sex: l.sex, age: l.age, place: h.place, seen: whereabouts(st, h), abilities: a, best: span(bestAt(a)), shape: shapeOf(l.condition),
+    ...seen(st, h), sex: l.sex, age: l.age, place: h.place, seen: whereabouts(st, h), abilities: a, best: span(bestAt(a)), shape: shapeOf(l.condition), points: owner.levels.vet > 0 ? Math.round(l.condition) : null, legs: legsOf(h, owner), care: h.care, checked: h.checked,
     temper: known >= 0.05 ? TEMPER_NAMES[g.temper[0]] : null, mud: known >= 0.12 ? wetName((g.wet[0] + g.wet[1]) / 2) : null, quirks: known >= 0.18 ? quirks.join(', ') || 'None' : null,
     job: h.job, feed: h.feed, favorite, tried: h.tried,
     jobs: Object.fromEntries(JOBS.map((name) => [name, { easy: guess({ name, hard: false }, h.feed), hard: guess({ name, hard: name !== 'rest' }, h.feed) }])) as HorseView['jobs'],
-    feeds: Object.fromEntries(FEEDS.map((f) => [f, guess(onBye(st, stableOf(st, h.owner)!) ? { name: 'rest', hard: false } : h.job, f)])) as HorseView['feeds'],
+    feeds: Object.fromEntries(FEEDS.map((f) => [f, guess(onBye(st, owner) || h.out ? { name: 'rest', hard: false } : h.job, f)])) as HorseView['feeds'],
     earned: h.record.earned, barred: { main: barred(st, h, 'main'), minor: barred(st, h, 'minor') }, quick: quickPrice(st, h), asking: h.asking, consigned: h.consigned,
     breed: cantBreed(st, h), carrying: mating ? st.tree[mating.stud]?.name ?? null : null, fee: h.fee, fair: fairFee(h), covers: h.covers, hint: l.age < 3 && !h.record.starts ? firstLook(h) : null,
     mayName: h.breeder === h.owner && !h.record.starts, offers: st.offers.filter((o) => o.horse === h.id).map((o) => ({ from: o.from, name: stableOf(st, o.from)!.name, amount: o.amount })), hall: h.hall,
@@ -257,9 +270,9 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
     })])) as Record<Slot, Runner[]>),
     results: step !== 'results' ? [] : (['main', 'minor'] as Slot[]).map((slot) => ({
       slot, top: st.finish[slot]!.slice(0, 3).map((x) => ({ name: st.tree[x]?.name ?? '', stable: stableOf(st, st.horses[x]?.owner ?? null)?.name ?? '' })),
-      mine: Object.entries(st.wants[id] ?? {}).filter(([k, h]) => k === slot && h).map(([, h]) => { const place = st.finish[slot]!.indexOf(h!) + 1; return { name: st.tree[h!]?.name ?? '', place, why: st.horses[h!] ? reason(st, st.horses[h!]!, slot, place) : null }; }),
+      mine: Object.entries(st.wants[id] ?? {}).filter(([k, h]) => k === slot && h).map(([, h]) => { const place = st.finish[slot]!.indexOf(h!) + 1; return { name: st.tree[h!]?.name ?? '', place, why: st.horses[h!]?.out ? `Came back with ${st.horses[h!]!.out!.name}` : st.horses[h!] ? reason(st, st.horses[h!]!, slot, place) : null }; }),
     })),
     weather: ['gate', 'race', 'results'].includes(step) ? st.weather : null,
-    rain: st.rain, riding: st.riding, racing, left, news: st.news, awards: st.awards,
+    scratched: st.scratched.filter((x) => st.horses[x]?.owner === id).map((x) => st.tree[x]!.name), rain: st.rain, riding: st.riding, racing, left, news: st.news, awards: st.awards,
   };
 }

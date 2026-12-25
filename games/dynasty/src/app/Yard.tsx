@@ -6,7 +6,7 @@ import { BUILDING_NAMES, BUILDS, OPEN, priceOf, type Building } from '../engine/
 import { ABILITIES } from '../engine/horse';
 import { JOB_NAMES } from '../engine/season';
 import type { Say, See } from './host';
-import { ABILITY, CLOSE, Feeding, OwnHorse, Scene, Tiers, Training, type Page } from './HorsePage';
+import { ABILITY, CLOSE, Feeding, OwnHorse, Scene, State, stateOf, Tiers, Training, type Page } from './HorsePage';
 import { Clock, HorseRow, Market, Money, Name, Other, placeOf, Rivals, type Tell } from './Lists';
 import { money, short, Silks } from './pieces';
 import { Build } from './Build';
@@ -14,12 +14,12 @@ import { closeUp, livery, lots, mapOf, Portrait } from './Portrait';
 import { terms } from './SeasonPhone';
 import type { HorseView, SeasonView, StudView } from './seasonView';
 
-type Spot = 'build' | 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
+type Spot = 'build' | 'vet' | 'track' | 'barn' | 'breeding' | 'paddock' | 'gate' | 'office';
 /** The money page opens from the cash at the top, until a stable has a front office. */
 type Sign = Exclude<Spot, 'office'>;
 type At = { at: Exclude<Spot, 'build'> | 'rivals' } | { at: 'build'; what: Building } | { at: 'horse'; id: string; page: Page } | { at: 'feed'; id: string } | { at: 'studs'; mare: string | null } | { at: 'stud'; id: string; mare: string | null };
 /** Where each sign stands on the picture, in hundredths of its width and height. */
-const SIGNS: Record<Sign, [number, number]> = { track: [16, 27.5], barn: [1.5, 46.5], breeding: [59, 54], paddock: [7, 69], gate: [63, 84], build: [66, 69] };
+const SIGNS: Record<Sign, [number, number]> = { track: [16, 27.5], barn: [1.5, 46.5], breeding: [66, 43.5], vet: [74, 57], paddock: [7, 69], gate: [63, 84], build: [66, 70.5] };
 /** Where horses stand on it. */
 const GRASS: [number, number][] = [[24, 62], [37, 65], [15, 65.5], [32, 59], [41, 60], [17, 60], [28, 66.5], [41, 67]];
 const RAIL: [number, number] = [56, 43.2];
@@ -34,7 +34,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
   const go = (to: At) => setPath([...path, to]);
   const back = () => setPath(path.slice(0, -1));
   const visit = (s: Spot) => { setVisited([...visited, s]); go(s === 'build' ? { at: s, what: 'racing' } : { at: s }); };
-  const improve = (what: 'racing' | 'breeding') => <button className="act" onClick={() => go({ at: 'build', what })}><b>Improve this barn<small>{BUILDING_NAMES[what]}, level {me.levels[what]}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
+  const improve = (what: 'racing' | 'breeding' | 'vet') => <button className="act" onClick={() => go({ at: 'build', what })}><b>Improve this {what === 'vet' ? 'clinic' : 'barn'}<small>{BUILDING_NAMES[what]}, level {me.levels[what]}</small></b><em>{((p) => (p ? short(p) : 'Best'))(priceOf(me.levels[what]))}</em></button>;
   const racing = me.horses.filter((h) => h.place === 'racing');
   const open = (id: string, page: Page = 'stats') => go({ at: 'horse', id, page });
 
@@ -50,7 +50,7 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
             <div className="pane">
               {h ? (
                 <>
-                  <h1>{h.name}<em className={h.shape}>{h.shape}</em></h1>
+                  <h1>{h.name}<State h={h} /></h1>
                   <div className="sub fed"><span>Best at {h.best}</span><button onClick={() => go({ at: 'build', what: 'track' })}>Improve</button><button className="feedbtn" onClick={() => go({ at: 'feed', id: h.id })}>Feed</button></div>
                   <div className="chips">{racing.map((x) => <button key={x.id} aria-pressed={x === h} aria-label={x.name} onClick={() => setChosen(x.id)}><Portrait hide={x.hide} /></button>)}</div>
                   <Training key={h.id} h={h} view={view} tell={tell} />
@@ -70,11 +70,21 @@ export function Yard({ see, say }: { see: Extract<See, { phase: 'season' }>; say
           <div className="pane">
             <h1>Racing barn<em>{racing.length} of {me.stalls.racing} stalls</em></h1>
             <div className="stack">
-              {racing.map((h) => <HorseRow key={h.id} h={h} open={(id) => open(id, h.offers.length ? 'more' : 'stats')} />)}
+              {racing.map((h) => <HorseRow key={h.id} h={h} open={(id) => open(id, h.offers.length ? 'more' : h.legs ? 'vet' : 'stats')} />)}
               {Array.from({ length: me.stalls.racing - racing.length }, (_, i) => <button key={i} className="hr empty" onClick={() => visit('gate')}><i className="portrait head" /><b>Empty stall<small>Find a horse at the front gate</small></b></button>)}
             </div>
             <Bye view={view} tell={tell} />
             {improve('racing')}
+          </div>
+        </>
+      );
+      case 'vet': return (
+        <>
+          <Scene place="red" picture={closeUp('vet', me.levels.vet)} onBack={back} />
+          <div className="pane">
+            <h1>Vet clinic<em>Level {me.levels.vet}</em></h1>
+            {racing.length ? <div className="stack">{racing.map((h) => <HorseRow key={h.id} h={h} open={(id) => open(id, 'vet')} />)}</div> : <p className="say">You have no racehorses to look after.</p>}
+            {improve('vet')}
           </div>
         </>
       );
@@ -135,10 +145,13 @@ const Empty = ({ title, text }: { title: string; text: string }) => <><h1>{title
 function needs({ me, now }: SeasonView, visited: Spot[]): Record<Spot, boolean> {
   const at = (...places: HorseView['place'][]) => me.horses.filter((h) => places.includes(h.place)), offered = (hs: HorseView[]) => hs.some((h) => h.offers.length > 0);
   const racing = at('racing'), room = racing.length < me.stalls.racing;
+  const ailing = racing.some((h) => h.legs === 2 && !h.care && !me.onBye);
   const fresh = (s: Spot, on: boolean) => on && !visited.includes(s);
   return {
     track: fresh('track', !me.onBye && racing.some((h) => h.job.name === 'rest' && h.shape === 'Peak' && !h.carrying)),
-    barn: offered(racing),
+    // Bad legs light up the clinic, or the barn while there isn't one.
+    vet: me.levels.vet > 0 && ailing,
+    barn: offered(racing) || (me.levels.vet < 1 && ailing),
     breeding: offered(at('breeding')) || fresh('breeding', at('breeding').some((h) => h.sex === 'filly' && !h.breed && !h.carrying)),
     paddock: offered(at('field')) || fresh('paddock', at('field').some((h) => (h.foal ? h.mayName && now.week === 4 : room))),
     gate: fresh('gate', racing.length === 0),
@@ -156,6 +169,7 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
   const said: Record<Sign, [string, string]> = {
     track: ['Training track', me.onBye ? 'Bye week' : working.length ? `${working.length} working` : 'All resting'],
     barn: ['Racing barn', `${racing.length} of ${me.stalls.racing} stalls`],
+    vet: ['Vet clinic', ((n) => (n ? `${n} to see` : 'All well'))(racing.filter((h) => h.legs && !h.out).length)],
     breeding: ['Breeding barn', now.week > 3 ? 'Closed for now' : now.week === 3 ? 'Last week' : ready ? `${ready} ready` : `Open to week 3`],
     paddock: ['Paddock', [foals.length && `${foals.length} ${foals.length === 1 ? 'foal' : 'foals'}`, out && `${out} resting`].filter(Boolean).join(', ') || 'Empty'],
     build: ['Build', me.built < BUILDS ? `${BUILDS - me.built} left this year` : 'Done this year'],
@@ -172,13 +186,13 @@ function Map({ view, color, visited, visit, open, tell }: { view: SeasonView; co
           {near.map((src) => <img key={src} src={src} alt="" />)}
           <img src={livery('map', color)} alt="" />
           {idle.slice(0, GRASS.length).map((h, i) => <Portrait key={h.id} hide={h.hide} shot="mini" foal={h.foal} style={spot(GRASS[i]!, i)} />)}
-          {(Object.keys(SIGNS) as Sign[]).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
+          {(Object.keys(SIGNS) as Sign[]).filter((s) => s !== 'vet' || me.levels.vet > 0).map((s) => <button key={s} className="sign" style={{ left: `${SIGNS[s][0]}%`, top: `max(${SIGNS[s][1]}%, 100% - 100cqh + 64px)` }} onClick={() => visit(s)}>{said[s][0]}<small>{said[s][1]}</small>{alert[s] && <i className="alert" role="img" aria-label="Needs you" />}</button>)}
         </div>
       </div>
       <div className="dash">
         <div className="races">{(['main', 'minor'] as Slot[]).map((slot) => <p key={slot}><b>{cards[slot].name}</b><span>{terms(view, slot)}</span></p>)}</div>
         <div className={me.stalls.racing > 4 ? 'mine2 many' : 'mine2'}>
-          {racing.map((h) => <button key={h.id} className={h.shape} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={h.shape}>{h.shape}</span>. {me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}</small></b></button>)}
+          {racing.map((h) => <button key={h.id} className={stateOf(h)[1]} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={stateOf(h)[1]}>{stateOf(h)[0].split(',')[0]}</span>{h.out ? '' : `. ${me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}`}</small></b></button>)}
           {/* A big barn shares one place for its empty stalls, to leave room for the map. */}
           {Array.from({ length: Math.min(me.stalls.racing > 4 ? 1 : 4, me.stalls.racing - racing.length) }, (_, i) => <button key={i} className="none" onClick={() => visit('gate')}><i className="portrait head" /><b>{me.stalls.racing > 4 && me.stalls.racing - racing.length > 1 ? `${me.stalls.racing - racing.length} empty stalls` : 'Empty stall'}<small>Find a horse</small></b></button>)}
         </div>

@@ -230,13 +230,14 @@ function road(scene: THREE.Object3D, points: [number, number][], wide: number, y
 
 /** Still pictures of the ranch for the phone. */
 /** A building's name is a picture of that building on its own page. */
-export type View = 'map' | 'gate' | 'racing' | 'breeding' | 'track';
+export type View = 'map' | 'gate' | 'racing' | 'breeding' | 'track' | 'vet';
 type Spot = [number, number, number];
 const VIEWS: Record<View, { fov: number; from: Spot; to: Spot }> = {
   map: { fov: 32, from: [0, 84, 104], to: [0, 0, -27] },
   gate: { fov: 30, from: [0, 3.4, 40], to: [2.4, 4.4, 0] },
   racing: { fov: 22, from: [-4, 9, 8], to: [-13.5, 4.6, -44] },
   breeding: { fov: 22, from: [6, 9, 6], to: [15, 4.6, -42] },
+  vet: { fov: 22, from: [3, 8, 12], to: [12.5, 4, -26] },
   track: { fov: 34, from: [2, 24, -16], to: [2, 1, -62] },
 };
 /** The TV's camera moves: where it starts and ends, and what it looks at. Each visit takes the next one. */

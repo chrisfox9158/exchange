@@ -439,7 +439,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .mine2 small span { font-weight: 600; }
 .yard .portrait.head { width: 46px; height: 46px; border: 0; border-radius: 50%; background: #c4d8c0; }
 .yard .none .portrait.head, .yard .empty .portrait.head { background: none; border: 2px dashed #9db3a0; }
-.main { display: block; width: 100%; min-height: 48px; border-radius: 24px; background: var(--red); color: #fff; font: 700 17px Barlow, sans-serif; }
+button.main { display: block; width: 100%; min-height: 48px; border-radius: 24px; background: var(--red); color: #fff; font: 700 17px Barlow, sans-serif; }
 .season .main.set[aria-pressed='true'] { background: var(--leaf); }
 /* A page */
 .yard .body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -643,7 +643,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 .yard .mine2.many .portrait.head { width: 36px; height: 36px; }
 .yard .mine2.many b { font-size: 13.5px; }
 .yard .mine2.many small { margin-top: 0; font-size: 12px; }
-.yard .mine2.many b { color: var(--ink); }
+.yard .mine2 b { color: var(--ink); }
 /* On a short phone a big barn is two rows of faces, ringed by how fresh each horse is, so the map keeps its room. */
 @media (max-height: 720px) {
   .mine2.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 6px; }
@@ -659,3 +659,9 @@ button:disabled { opacity: 0.35; cursor: default; }
   .works b { font-size: 13.5px; }
   .works small { font-size: 12px; }
 }
+
+.seg3.four { grid-template-columns: repeat(4, 1fr); border-radius: 16px; }
+.seg3.four button { min-height: 58px; padding: 4px 2px; border-radius: 12px; font-size: 14px; }
+.pane h1 .Exhausted, .pane h1 .Tired { text-align: right; }
+.choices button:disabled:not([aria-pressed='true']) { opacity: 0.55; }
+.scratch { left: 50%; top: 112px; transform: translateX(-50%); padding: 10px 18px; font-size: 24px; }
