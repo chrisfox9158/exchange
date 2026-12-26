@@ -121,7 +121,7 @@ export function newSeason(founders: Founder[], seed: number): Season {
   };
   publicSires(st);
   for (const f of founders) {
-    st.stables.push({ ...f, look: f.look ?? ownerLook(f), cash: START_CASH, legend: 0, before: 0, levels: { ...START }, built: 0, bye: null, book: [], ...clean(), perk: f.perk ?? null });
+    st.stables.push({ ...f, look: f.look ?? ownerLook(f), cash: START_CASH, opened: START_CASH, legend: 0, before: 0, levels: { ...START }, built: 0, bye: null, book: [], ...clean(), perk: f.perk ?? null });
     // Everyone starts level: a colt for the classics and an older filly.
     first(st, f.id, 3, 'colt');
     first(st, f.id, 4, 'filly');
@@ -583,7 +583,7 @@ function leave(st: Season) {
   if (step === 'paper') st.awards = [];
   if (step === 'ceremony') {
     closeYear(st);
-    if (st.now.year < st.years) for (const s of st.stables) pay(st, s, 'Taxes', -taxOn(s.cash));
+    if (st.now.year < st.years) for (const s of st.stables) pay(st, s, 'Taxes', -taxOn(s.cash - s.opened));
   }
   if (step === 'ceremony' && st.now.year >= st.years) st.over = true;
 }
@@ -623,6 +623,7 @@ function arrive(st: Season) {
       s.bye = null;
       s.built = 0;
       s.before = s.legend;
+      s.opened = s.cash;
       bringIn(st, s);
     }
     newTrips(st);

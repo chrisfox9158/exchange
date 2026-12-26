@@ -358,6 +358,7 @@ export class RaceHost {
       for (const s of season.stables) {
         s.levels ??= { ...START };
         s.built ??= 0;
+        s.opened ??= s.cash;
         Object.assign(s, { ...clean(), ...s });
         // Owners had no faces then, and the computers no names.
         if (s.cpu && s.owner === 'Computer') s.owner = RIVALS.find(([name]) => name === s.name)?.[1] ?? 'Dale Whitcomb';

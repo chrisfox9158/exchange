@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { opened } from './helpers';
 import { doorstep } from '../src/app/staffView';
 import { computers, gather, runSale } from '../src/bots/season';
-import { taxOn, UNTAXED, type Slot } from '../src/engine/calendar';
+import { taxOn, type Slot } from '../src/engine/calendar';
 import { roll } from '../src/engine/dice';
 import { ABILITIES } from '../src/engine/horse';
 import { raceDay } from '../src/engine/life';
@@ -47,15 +47,15 @@ describe('a year of racing stays a contest', () => {
 });
 
 describe('money', () => {
-  it('taxes half of what a stable holds over the allowance when the year ends', () => {
-    expect([0, -5_000, UNTAXED, UNTAXED + 100_000].map(taxOn)).toEqual([0, 0, 0, 50_000]);
+  it('taxes everyone on what they made that year, in brackets, and never on savings', () => {
+    expect([-5_000, 0, 100_000, 400_000, 1_000_000].map(taxOn)).toEqual([0, 0, 10_000, 70_000, 250_000]);
     let st = opened(stables(2, false), 4);
     st = structuredClone(st);
     st.now = { year: 1, week: 6, step: 'ceremony' };
-    stableOf(st, 's0')!.cash = 1_000_000;
-    stableOf(st, 's1')!.cash = 90_000;
+    Object.assign(stableOf(st, 's0')!, { opened: 900_000, cash: 1_000_000 });
+    Object.assign(stableOf(st, 's1')!, { opened: 200_000, cash: 90_000 });
     const next = apply(st, { type: 'next' }).state;
-    expect([stableOf(next, 's0')!.cash, stableOf(next, 's1')!.cash]).toEqual([700_000, 90_000]);
+    expect([stableOf(next, 's0')!.cash, stableOf(next, 's1')!.cash]).toEqual([990_000, 90_000]);
     expect(stableOf(next, 's0')!.book.at(-1)!.what).toBe('Taxes');
   });
 });

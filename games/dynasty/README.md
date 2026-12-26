@@ -54,7 +54,7 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 | Other main races | 8 | 3 | 1 |
 | Minor races | 4 | 1 | |
 
-- When a year ends, tax takes half of any cash over $400,000. The money page and the ceremony both show what you owe. There is no tax after the last year.
+- Everyone pays income tax when a year ends, on what they made that year: 10% of the first $100,000, 20% of the next $300,000 and 30% of the rest. Whatever a stable spent comes off first, and what it saved from earlier years is never taxed again. The money page and the ceremony both show what you owe. There is no tax after the last year.
 - A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
 - Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
 - You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.

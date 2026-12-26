@@ -72,9 +72,9 @@ export function agesName([low, high]: [number, number]): string {
 /** Shares of the purse for the first five. */
 export const SPLIT = [0.6, 0.2, 0.11, 0.06, 0.03];
 export const ENTRY = 0.01;
-/** When a year ends, this share of any cash over the allowance goes in tax. It keeps a rich stable from buying every good horse. */
-export const TAX = 0.5, UNTAXED = 400_000;
-export const taxOn = (cash: number) => Math.round(Math.max(0, cash - UNTAXED) * TAX);
+/** Income tax: each rate covers what a stable made that year up to the next line. Everything it spent comes off first. */
+export const BRACKETS: { from: number; rate: number }[] = [{ from: 0, rate: 0.1 }, { from: 100_000, rate: 0.2 }, { from: 400_000, rate: 0.3 }];
+export const taxOn = (made: number) => Math.round(BRACKETS.reduce((n, { from, rate }, i) => n + Math.max(0, Math.min(made, BRACKETS[i + 1]?.from ?? Infinity) - from) * rate, 0));
 /** Legend for the first three. */
 export const LEGEND: Record<Prize, number[]> = { minor: [4, 1], main: [8, 3, 1], grand: [16, 7, 4] };
 export const CROWN = 40;
