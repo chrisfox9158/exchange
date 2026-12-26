@@ -95,6 +95,8 @@ export type SeasonAction =
   /** Lets anyone see a horse's real numbers. */
   | { type: 'books'; stable: string; horse: string; on: boolean }
   | { type: 'ready'; stable: string; on: boolean }
+  /** From the TV: someone who came late takes over a computer stable as it stands. */
+  | { type: 'takeOver'; stable: string; owner: string; look?: Avatar }
   | { type: 'finish'; slot: Slot; order: string[] }
   /** From the TV: the hammer falls on the horse in the ring. */
   | { type: 'hammer' }
@@ -201,6 +203,15 @@ export function apply(prev: Season, action: SeasonAction): { state: Season; even
 
   const s = stableOf(st, action.stable);
   if (!s || st.over) return same;
+  if (action.type === 'takeOver') {
+    if (!s.cpu) return same;
+    st.news.unshift(`${action.owner} takes over ${s.name} from ${s.owner}.`);
+    s.cpu = false;
+    s.owner = action.owner;
+    if (action.look) s.look = action.look;
+    st.ready = st.ready.filter((id) => id !== s.id);
+    return done;
+  }
   const no = (why: string) => ({ state: prev, events: [{ type: 'refused', stable: s.id, why } as SeasonEvent] });
   const mine = 'horse' in action && action.horse ? st.horses[action.horse] : undefined;
   if ('horse' in action && action.horse && mine?.owner !== s.id) return no('That horse isn’t yours');

@@ -1045,3 +1045,44 @@ button.main:disabled { background: #b9c4b6; color: #33483a; opacity: 1; }
 .choices.slim button { min-height: 50px; padding-block: 6px; }
 .card.shoes { padding-block: 0; }
 .card.shoes .pickh { border: 0; }
+
+/* Coming late, and following a race without a ride ------ */
+.late { display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.late h1 { padding: 6px 16px 0; font-size: 34px; font-weight: 800; line-height: 1; color: var(--gold); }
+.late p { padding: 0 16px; font-size: 18px; color: #c8d4e4; }
+.late > button { margin: 0 16px; min-height: 52px; font-size: 21px; }
+.late > .go { margin-top: auto; }
+.choose { display: grid; gap: 8px; padding: 0 16px; }
+.choose button { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 6px 14px; border: 2px solid var(--edge); background: #0c1931; text-align: left; }
+.choose button[aria-pressed='true'] { background: var(--own); border-color: var(--gold); }
+.choose .silks { width: 38px; }
+.choose b { flex: 1; font-size: 20px; line-height: 1.15; }
+.choose em { text-align: right; font-size: 20px; font-weight: 700; line-height: 1.15; }
+.choose small { display: block; font-size: 15px; font-weight: 500; color: var(--dim); }
+.choose [aria-pressed='true'] small { color: #d6e0ee; }
+.call1 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 14px; }
+.call1 b { flex: none; font-size: 21px; font-variant-numeric: tabular-nums; }
+.call1 span { min-width: 0; overflow: hidden; color: var(--dim); white-space: nowrap; text-overflow: ellipsis; }
+.field.run p { display: flex; align-items: center; gap: 9px; height: clamp(38px, 6.4dvh, 48px); padding: 0 9px; background: #0b172d; }
+.field.run p:nth-child(even) { background: #0f1d38; }
+.field.run p.mine { background: var(--own); }
+.field.run i:first-child { width: 12px; color: var(--dim); }
+.field.run b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.field.run small { width: 34px; text-align: right; color: var(--dim); }
+.field.run em { width: 50px; }
+.invite { left: 50%; top: 50%; z-index: 20; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 44px; width: 1120px; padding: 40px 48px 40px 40px; border-left: 8px solid var(--gold); background: #0f1f3d; box-shadow: 0 20px 80px rgba(5, 12, 28, 0.5); }
+.invite .qr svg { width: 380px; height: 380px; }
+.invite small { font-size: 30px; color: var(--dim); }
+.invite strong { display: block; font: 800 120px/1 'Barlow Condensed', sans-serif; letter-spacing: 4px; }
+.invite p { margin: 10px 0 24px; font-size: 32px; line-height: 1.2; color: #d6e0ee; }
+.invite .go { padding: 12px 44px 14px; font-size: 32px; }
+
+/* Short phones: the picture gives up room first, so the signs and lists get it. */
+@media (max-height: 700px) {
+  .scene { height: 104px; }
+  .yard .mine2.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .yard .mine2.many .portrait.head { width: 38px; height: 38px; }
+  .yard .mine2.many:has(> :nth-child(7)) b, .yard .mine2.many .none b { display: none; }
+  .knock { min-height: 46px; padding-block: 2px; }
+  .knock .face { width: 40px; height: 40px; }
+}

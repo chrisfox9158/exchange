@@ -9,7 +9,7 @@ import { weatherName } from '../engine/weather';
 import { bidFor } from '../bots/stable';
 import type { RaceHost } from './host';
 import { ABILITY } from './HorsePage';
-import { Cloth, money, short, Silks } from './pieces';
+import { Cloth, money, short, Silks, Ways } from './pieces';
 import { Clock } from './Lists';
 import { seen } from './seasonView';
 import { Face } from './Face';
@@ -64,7 +64,7 @@ function RanchBoard({ host }: { host: RaceHost }) {
         {host.left !== null && host.left <= 60 && !host.held && <strong role="status">One minute left</strong>}
         <span>
           {host.left !== null && <button onClick={() => host.hold(!host.held)}>{host.held ? 'Start the clock' : 'Pause'}</button>}
-          <button onClick={() => host.leaveSeason()}>Save and leave</button>
+          <Ways host={host} />
           <button className="go" onClick={() => host.moveOn()}>End the week</button>
         </span>
       </header>
@@ -128,7 +128,7 @@ function Office({ host }: { host: RaceHost }) {
       </div>
       <footer>
         {host.left !== null && <button className="plain" onClick={() => host.hold(!host.held)}>{host.held ? 'Start the clock' : 'Pause the clock'}</button>}
-        <button className="plain" onClick={() => host.leaveSeason()}>Save and leave</button>
+        <Ways host={host} plain />
         {st.over ? <button className="go" onClick={() => host.manage({ type: 'playOn' })}>Play ten more years</button> : <button className="go" onClick={() => host.moveOn()}>{step === 'ceremony' && year >= st.years ? 'Finish the game' : step === 'results' && st.now.week === WEEKS ? 'Year end' : NEXT[step]}</button>}
       </footer>
     </section>
@@ -164,7 +164,7 @@ function Winter({ host }: { host: RaceHost }) {
         {host.held && <time>Paused</time>}
         <span>
           {(live || step === 'signed') && <button onClick={() => host.hold(!host.held)}>{host.held ? 'Go on' : 'Pause'}</button>}
-          <button onClick={() => host.leaveSeason()}>Save and leave</button>
+          <Ways host={host} />
           {!live && <button className="go" onClick={() => host.moveOn()}>{button}</button>}
         </span>
       </header>

@@ -117,6 +117,11 @@ export class HostLink<Say, See> {
     for (const { conn, playerId } of [...this.conns.values()]) if (playerId && gone(playerId)) conn.close();
   }
 
+  /** Gives a phone that is already connected another seat. */
+  move(from: string, to: string) {
+    for (const entry of this.conns.values()) if (entry.playerId === from) entry.playerId = to;
+  }
+
   connected(): Set<string> {
     return new Set([...this.conns.values()].filter((c) => c.conn.open && c.playerId).map((c) => c.playerId!));
   }

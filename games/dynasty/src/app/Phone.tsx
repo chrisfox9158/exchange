@@ -12,7 +12,7 @@ import { keep, kept, Maker, useKept } from './Maker';
 import { fetchRanch } from './Portrait';
 import { SeasonPhone } from './SeasonPhone';
 import { FARM, ROOM, type Say, type See } from './host';
-import { Cloth, conditions, ordinal, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
+import { Cloth, conditions, ordinal, short, Silks, STYLE_TIPS, TEMPER_TIPS } from './pieces';
 
 const NAME = 'dynasty.name';
 const tokenKey = (code: string) => `dynasty.token.${code}`;
@@ -63,9 +63,34 @@ function Connected({ code, name, onLeave }: { code: string; name: string; onLeav
       {see.phase === 'lobby' && see.mode === 'season' && <Maker see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'lobby' && see.mode === 'race' && <Paddock see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'race' && <Ride see={see} say={say} />}
+      {see.phase === 'late' && <Late see={see} say={say} onLeave={onLeave} />}
       {see.phase === 'season' && <SeasonPhone see={see} say={say} />}
       {see.phase === 'result' && <Done see={see} />}
     </>
+  );
+}
+
+/** For a friend who turns up once the season is on: take over a computer stable. */
+function Late({ see, say, onLeave }: { see: Extract<See, { phase: 'late' }>; say: (s: Say) => void; onLeave: () => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const mine = see.stables.find((s) => s.id === picked);
+  return (
+    <main className="phone late">
+      <header><b>Dynasty</b><span>{see.name}</span></header>
+      <h1>{see.stables.length ? 'Take over a stable' : 'Every stable is taken'}</h1>
+      <p>{see.stables.length ? 'The season has started, so you get a computer stable as it stands: its horses, cash and Legend.' : 'Someone else got there first. Watch this one, and join the next.'}</p>
+      <div className="choose">
+        {see.stables.map((s) => (
+          <button key={s.id} aria-pressed={picked === s.id} onClick={() => setPicked(s.id)}>
+            <Silks color={s.color} />
+            <b>{s.name}<small>{s.horses} {s.horses === 1 ? 'horse' : 'horses'}, {s.cash < 0 ? `owes ${short(-s.cash)}` : short(s.cash)}</small></b>
+            <em>{s.legend}<small>{ordinal(s.place)}</small></em>
+          </button>
+        ))}
+      </div>
+      {see.stables.length > 0 && <button className="go" disabled={!mine} onClick={() => { const { look } = kept(); say({ k: 'take', stable: mine!.id, ...(look && { look }) }); }}>{mine ? `Run ${mine.name}` : 'Pick one'}</button>}
+      <button className="plain" onClick={onLeave}>Leave</button>
+    </main>
   );
 }
 

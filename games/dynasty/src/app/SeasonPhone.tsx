@@ -3,9 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { agesName, ENTRY, STEP_NAMES, WEEKS, yearName, type Slot } from '../engine/calendar';
 import type { Avatar } from '../engine/avatar';
 import { lastName } from '../engine/peopleNames';
-import { distanceName } from '../engine/track';
+import { distanceName, MILE, miles } from '../engine/track';
 import { weatherName } from '../engine/weather';
-import type { Say, See } from './host';
+import type { Say, See, Watch } from './host';
 import { ABILITIES } from '../engine/horse';
 import { MUD_SHOES, TACK } from '../engine/tack';
 import { ABILITY, OwnHorse, State, Tiers, type Page } from './HorsePage';
@@ -57,7 +57,7 @@ function RaceWeek({ see, say }: Props) {
       {see.why && <p className="why" role="alert">{see.why}.</p>}
       <section className="body" key={`${tab}${open?.id ?? ''}${purse}`}>
         {purse ? <div className="pane flat"><Money view={view} /></div> : own ? <OwnHorse key={own.id} h={own} view={view} tell={tell} onBack={back} first={open!.page} /> : person ? <PersonPage p={person} view={view} tell={tell} onBack={back} flat /> : other ? <Other h={other} view={view} tell={tell} onBack={back} />
-          : tab === 'now' ? <Now view={view} tell={tell} open={show} live={live} />
+          : tab === 'now' ? (now.step === 'race' && see.watch ? <Watching view={view} watch={see.watch} /> : <Now view={view} tell={tell} open={show} live={live} />)
           : tab === 'stable' ? <div className="pane flat"><Stable view={view} open={show} tell={tell} /></div>
           : tab === 'market' ? <div className="pane flat"><Market view={view} open={show} tell={tell} /></div>
           : <div className="pane flat"><Rivals view={view} open={show} /></div>}
@@ -71,7 +71,7 @@ function RaceWeek({ see, say }: Props) {
 }
 
 function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: Open; live: boolean }) {
-  const { me, now, cards } = view;
+  const { now } = view;
   if (view.over) return <Story view={view} />;
   switch (now.step) {
     case 'auction': return live ? <Bidding view={view} tell={tell} /> : <Catalogue view={view} open={open} />;
@@ -81,7 +81,7 @@ function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: O
     case 'ranch': return null; // Yard.tsx
     case 'prep': return <Entries view={view} tell={tell} />;
     case 'gate': return <Gate view={view} tell={tell} open={open} />;
-    case 'race': return <><h2>{cards.main.name}</h2><p className="say">{me.wants.main ? 'The table voted to watch. Your horse is on the TV.' : 'You have no horse in this one. Watch the TV.'}</p></>;
+    case 'race': return null; // Watching, below
     case 'results': return <Results view={view} />;
     case 'ceremony': return <><Medal view={view} title={`${yearName(now.year)} is over`} /><div className="card">{view.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a} className="kv"><span>{t}</span><b>{w.join(': ')}</b></p>; })}</div>{view.report.slice(0, 2).map((r) => <p key={r.says} className={r.bad ? 'say Tired' : 'fine'}>{r.says}</p>)}{view.tax > 0 && <p className="say">You made {money(view.made)} this year. Tax on it is {money(view.tax)}.</p>}<p className="fine">Every horse turns a year older next, and rests until spring.</p></>;
   }
@@ -162,6 +162,20 @@ function Entries({ view, tell }: { view: SeasonView; tell: Tell }) {
 function Rider({ view: { rides, me }, slot, tell }: { view: SeasonView; slot: Slot; tell: Tell }) {
   const r = rides[slot]!, both = !!rides.main && !!rides.minor && (rides.main.hired || rides.minor.hired);
   return <p className="rideby"><span><b>{r.name}</b>{r.hired ? ` rides it at ${r.skill}` : `, skill ${r.skill}`}{r.why && <small>{r.why[0]!.toUpperCase() + r.why.slice(1)}</small>}</span>{both && slot === 'main' && <button onClick={() => tell({ type: 'switch', on: !me.switched })}>Swap riders</button>}</p>;
+}
+/** Both races as they run, for a phone that isn't riding. It opens on the one your horse is in. */
+function Watching({ view, watch }: { view: SeasonView; watch: Watch }) {
+  const { me, cards } = view;
+  const [slot, setSlot] = useState<Slot>(!me.wants.main && me.wants.minor ? 'minor' : 'main');
+  const field = view.field![slot], order = watch.order[slot];
+  const at = order.findIndex(([g]) => field[g]!.mine), home = order[0]![1] === 'Won';
+  return (
+    <>
+      <div className="pick2 seg">{(['main', 'minor'] as Slot[]).map((s) => <button key={s} aria-pressed={slot === s} onClick={() => setSlot(s)}>{cards[s].name.replace(/^The /, '')}</button>)}</div>
+      <p className="call1"><b>{home ? 'Finished' : slot === 'main' && watch.togo > MILE / 32 ? `${miles(watch.togo)} to go` : 'Running'}</b><span>{at < 0 ? 'You have no horse in this one' : `${field[order[at]![0]]!.name} is ${ordinal(at + 1)}`}</span></p>
+      <div className="field run">{order.map(([g, back], i) => { const r = field[g]!; return <p key={r.id} className={r.mine ? 'mine' : ''}><i>{i + 1}</i><Cloth gate={g} /><b>{r.name}</b>{r.color && <Silks color={r.color} />}<small>{r.odds}</small><em>{back}</em></p>; })}</div>
+    </>
+  );
 }
 function Gate({ view, tell, open }: { view: SeasonView; tell: Tell; open: Open }) {
   const { me, cards } = view;

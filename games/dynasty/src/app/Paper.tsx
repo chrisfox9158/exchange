@@ -1,7 +1,7 @@
 // The front page that opens each year, on the TV and on a phone. The paper is called The Backstretch.
 import { yearName } from '../engine/calendar';
 import type { RaceHost } from './host';
-import { Silks } from './pieces';
+import { Silks, Ways } from './pieces';
 import { paperView, type SeasonView } from './seasonView';
 
 export function FrontPage({ host }: { host: RaceHost }) {
@@ -25,7 +25,7 @@ export function FrontPage({ host }: { host: RaceHost }) {
       </section>
       <footer>
         <span>{people.map((s) => { const here = host.seats.find((x) => x.id === s.id)?.here, ok = st.ready.includes(s.id); return <i key={s.id} className={ok ? 'ok' : ''}><Silks color={s.color} />{s.owner}{!here ? ', away' : ok ? ', ready' : ''}</i>; })}</span>
-        <button onClick={() => host.leaveSeason()}>Save and leave</button>
+        <Ways host={host} />
         <button className="go" onClick={() => host.moveOn()}>{first ? 'To the auction' : 'To Signing Day'}</button>
       </footer>
     </div>
