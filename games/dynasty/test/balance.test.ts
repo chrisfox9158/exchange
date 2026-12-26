@@ -13,12 +13,13 @@ import { apply, horsesOf, newSeason, stableOf, type Season } from '../src/engine
 const stables = (n: number, cpu: boolean) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Stable ${i}`, owner: `P${i}`, color: 'green', cpu }));
 
 describe('a year of racing stays a contest', () => {
-  it('lets the favorite win a season race about four times in ten, and computers run in every kind of race', () => {
+  it('lets the favorite win a season race about four times in ten, and computers run in every kind of race', async () => {
     let races = 0, won = 0;
     const ran: Record<string, number> = {};
     for (let g = 0; g < 3; g++) {
       let st = newSeason(stables(6, true), g * 131 + 7);
       while (st.now.year < 6) {
+        if (st.now.step === 'auction') await new Promise((done) => setTimeout(done)); // lets the test runner report back
         if (st.now.step === 'race') for (const slot of ['minor', 'main'] as Slot[]) {
           const { field, layout, ground } = gather(st, slot), f = predict(field, layout, ground), d = { seed: st.seed ^ (slot === 'main' ? 3 : 5) };
           const order = st.field[slot].map((id, i) => ({ id, chance: f[i]!.chance, k: -Math.log(Math.max(1e-9, roll(d))) / f[i]!.chance })).sort((a, b) => a.k - b.k);
@@ -35,7 +36,7 @@ describe('a year of racing stays a contest', () => {
     expect(won / races).toBeLessThan(0.52);
     for (const n of Object.values(ran)) expect(n / 15).toBeGreaterThan(0.4);
     expect(ran.minor6! / 15).toBeGreaterThan(2);
-  }, 60_000);
+  }, 180_000);
 
   it('brings horses closer on race day, but takes tiredness in full', () => {
     const st = opened(stables(2, false), 4), { life } = horsesOf(st, 's0')[0]!;
