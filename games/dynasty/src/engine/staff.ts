@@ -210,6 +210,8 @@ export interface Says {
   /** What each answer leads to, in a few words. */
   ifYes: string;
 }
+/** A visit about a horse ends when the horse is sold. */
+export const stillHere = (st: Season, s: Stable, v: Visit) => !('horse' in v) || st.horses[v.horse]?.owner === s.id;
 export function visitWords(st: Season, v: Visit): Says {
   if (v.kind === 'ride') return { says: `I want to ride your horse in ${cardsOf(v.week).main.name}${v.week === st.now.week ? ' this week' : ' next week'}. Can I count on it?`, yes: 'It’s yours', no: 'No promises', ifYes: 'Keep the promise and they warm to you. Break it and they won’t forget.' };
   if (v.kind === 'rival') return { says: `${stableOf(st, v.from)!.name} has been asking about me for next year. A small bonus would settle my mind.`, yes: `Pay $${v.amount.toLocaleString('en-US')}`, no: 'Not today', ifYes: 'A bonus warms them to you. A no sends some of that warmth to the other stable.' };
@@ -221,7 +223,7 @@ const WORD: Record<Ability, string> = { speed: 'speed', accel: 'acceleration', s
 
 export function answerVisit(st: Season, s: Stable, yes: boolean): string | null {
   const v = st.visits[s.id], p = personOf(st, v?.who);
-  if (!v || !p) return 'They have gone back to work';
+  if (!v || !p || !stillHere(st, s, v)) return 'They have gone back to work';
   if (v.kind === 'rival') {
     if (yes && s.cash < v.amount) return 'Not enough cash';
     if (yes) { pay(st, s, `Bonus, ${p.name}`, -v.amount); please(p, s, 15); }

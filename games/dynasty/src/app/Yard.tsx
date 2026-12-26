@@ -194,7 +194,7 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
     build: ['Build', me.built < view.costs.builds ? `${view.costs.builds - me.built} left this year` : 'Done this year'],
     gate: ['Front gate', `${view.market.length} for sale`],
     scouting: ['Scouting', view.scouts.free ? `${view.scouts.free} free ${view.scouts.free === 1 ? 'trip' : 'trips'}` : 'No free trips'],
-    office: ['Front office', view.office.pitches.length ? '3 sponsors waiting' : view.office.deal?.met ? 'Goal met' : view.office.deal?.goal ? 'Goal open' : 'Sponsor paid'],
+    office: ['Front office', view.office.pitches.length ? '3 offers' : view.office.deal?.met ? 'Goal met' : view.office.deal?.goal ? 'Goal open' : 'Sponsor paid'],
   };
   const [back, ...near] = lots(me.levels); // the track, then everything in front of it
   const spot = ([x, y]: [number, number], n: number): CSSProperties => ({ left: `${x}%`, top: `${y}%`, transform: n % 2 ? 'scaleX(-1)' : undefined });

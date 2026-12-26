@@ -1,6 +1,6 @@
 // What one stable may see of the season: everything about itself, and only the public side of others.
 import type { Avatar } from '../engine/avatar';
-import { cardsOf, ENTRY, type Moment, type RaceCard, type Slot } from '../engine/calendar';
+import { cardsOf, ENTRY, taxOn, type Moment, type RaceCard, type Slot } from '../engine/calendar';
 import { healOf, visitsOf, type Levels } from '../engine/buildings';
 import { cantBreed, fairFee, firstLook, kinship, studs, type Closeness, type Stud } from '../engine/breeding';
 import { career, foalsOf, likely, most, prime, spread } from '../engine/prospect';
@@ -172,6 +172,8 @@ export interface SeasonView {
   now: Moment;
   over: boolean;
   years: number;
+  /** What the year's tax would take from the cash it has now. */
+  tax: number;
   cards: Record<Slot, RaceCard>;
   me: { id: string; name: string; cash: number; legend: number; place: number; stalls: { racing: number; breeding: number }; visits: number; levels: Levels; built: number; horses: HorseView[]; book: Line[]; wants: Record<Slot, string | null>; vote: boolean; claim: string | null; ready: boolean; bye: number | null; onBye: boolean; switched: boolean; project: Project | null };
   /** Everyone who rides or trains, best first. In race week, only this stable's own. */
@@ -350,7 +352,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
   const lotNow = st.sale.lots[st.sale.at];
   const next = nextBid(st);
   return {
-    now: st.now, over: st.over, years: st.years, cards: racesOf(st), office: officeView(st, s), sampled: step === 'results' ? st.samples.map((x) => x.name) : [],
+    now: st.now, over: st.over, years: st.years, tax: st.now.year < st.years ? taxOn(s.cash) : 0, cards: racesOf(st), office: officeView(st, s), sampled: step === 'results' ? st.samples.map((x) => x.name) : [],
     report: ['ranch', 'ceremony'].includes(step) ? [...st.report].map((r) => ({ bad: r.bad, mine: r.stable === id, says: r.says })).sort((a, b) => Number(b.mine) - Number(a.mine) || Number(b.bad) - Number(a.bad)) : [],
     me: {
       id, name: s.name, cash: s.cash, legend: s.legend, place: order.indexOf(s) + 1, stalls: stallsOf(s), visits: visitsOf(s.levels), levels: s.levels, built: s.built, horses: own.map((h) => mine(st, h)), book: [...s.book].reverse().slice(0, 14),

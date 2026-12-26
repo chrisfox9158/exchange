@@ -46,7 +46,15 @@ A step ends when everyone is ready or the TV moves on. The TV saves by itself: *
 
 - Everyone starts with $200,000, four racing stalls, two breeding stalls, level 1 buildings, and two horses of equal quality.
 - A filled stall costs $2,500 a week. Entering costs 1% of the purse. The first five share it 60, 20, 11, 6 and 3%, and the jockey and trainer take their part of that (see *Jockeys and trainers*).
-- Legend: 4 for a minor win; 8 for a main win; 16, 6 and 2 for the first three in the classics and the Championship; and 40 more for all three classics with one horse.
+- Legend for the first three, and 40 more for all three classics with one horse:
+
+| | 1st | 2nd | 3rd |
+| --- | --- | --- | --- |
+| Classics and the Championship | 16 | 7 | 4 |
+| Other main races | 8 | 3 | 1 |
+| Minor races | 4 | 1 | |
+
+- When a year ends, tax takes half of any cash over $400,000. The money page and the ceremony both show what you owe. There is no tax after the last year.
 - A bye rests the whole stable, though one horse may still run. An unused bye falls in week 6.
 - Below zero, cash is money owed. You can't buy until it's paid off, but nobody is knocked out: a stable with an empty barn may always take a plain horse on credit.
 - You see your own horses' numbers. Rivals' horses show a tier, S to F, against others their age.
@@ -105,20 +113,20 @@ A new ranch is mostly open grass, with room for all seven buildings.
 
 ### Building
 
-The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic, the bunkhouse and the front office cost $40,000 each to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
+The **Build** sign opens the build menu, and each building's own page leads there too. The two barns and the track start at level 1. The vet clinic, the bunkhouse and the front office cost $28,000 each to put up. All of them stop at 10. You can add two levels a year, at the ranch in any week, and the work is done at once.
 
 | | Every level | Big steps |
 | --- | --- | --- |
-| Racing barn | Races tire your horses 4% less | A racing stall at 2, 4, 7 and 10 |
-| Breeding barn | Foals are born 8% further along in training | A breeding stall at 3 and 6. At 8, each stallion takes five outside mares a year, not three |
-| Training track | Training counts for 6% more | At 5, a horse works on two abilities at once, each at full value. At 9, horses of 2 and 3 can train up to two points past their natural best, and keep it |
-| Vet clinic | Horses recover condition 5% faster, and easy work lets sore legs mend more often | At 1, vet bills are halved and condition shows as a number. At 3, sore legs show before they get bad. At 7, a season injury heals in three weeks |
-| Bunkhouse | Jockeys and trainers ask 3% less, and warm to you 10% faster | A second jockey at 4. At 7, you hear about the winter's best newcomer first, and they sign with you if you meet their price |
+| Racing barn | Races tire your horses 6% less | A racing stall at 2, 4, 7 and 10 |
+| Breeding barn | Foals are born 9% further along in training | A breeding stall at 3 and 6. At 8, each stallion takes five outside mares a year, not three |
+| Training track | Training counts for 3% more | At 5, a horse works on two abilities at once, each at full value. At 9, horses of 2 and 3 can train up to a point past their natural best, and keep it |
+| Vet clinic | Horses recover condition 7% faster, and easy work lets sore legs mend more often | At 1, vet bills are halved and condition shows as a number. At 3, sore legs show before they get bad. At 7, a season injury heals in three weeks |
+| Bunkhouse | Jockeys and trainers ask 5% less, and warm to you 10% faster | A second jockey at 4. At 7, you hear about the winter's best newcomer first, and they sign with you if you meet their price |
 | Front office | Sponsors pay 15% more | At 3, horses you sell on the spot fetch 70% of a fair price, not 60%. At 6, you can host a main race once a year, which adds half again to its purse |
 
 | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Price | $30k | $50k | $75k | $110k | $150k | $200k | $260k | $330k | $420k |
+| Price | $21k | $35k | $55k | $75k | $105k | $140k | $180k | $230k | $295k |
 
 A building looks bigger at its big steps, on the phone's map and on the TV. The track also changes at 3.
 
@@ -239,6 +247,18 @@ Little-known barns, which fill the empty gates, hardly ever have a good horse an
 | Rest | Condition |
 
 A hard week builds twice as much as an easy one and tires the horse.
+
+Condition runs from 0 to 100. This is what moves it for an average horse, before feed, buildings and people:
+
+| | Condition |
+| --- | --- |
+| A main race | -48 |
+| A minor race | -36 |
+| A week of rest | +22 |
+| A week of easy work | +5 |
+| A week of hard work | -14 |
+
+At 85 or better a horse is at its **Peak** and loses nothing. Every 10 points below that takes a point from every ability on race day. So a horse that runs every week gets slower, and the week off, the bye, the vet clinic and the racing barn are how you bring it back.
 
 | Feed | A week | Effect |
 | --- | --- | --- |
@@ -411,6 +431,8 @@ An even share is 12.5%. Each row is 2,160 simulated races.
 
 **A life** (`life.ts`) covers genes, age, training, experience and condition. The season uses all of it. Horses in single races arrive ready made.
 
+**Race day in a season** brings horses closer together: only half the distance between a horse and an average one (75) counts in the race. Tiredness and sore legs still count in full. Stables end up with far better and far worse horses than a single race does, and without this the favorite won 60% of season races.
+
 ### Prediction and luck
 
 Three steps, kept apart on purpose:
@@ -419,7 +441,7 @@ Three steps, kept apart on purpose:
 2. **The race** (`race.ts`) starts from the same numbers and adds luck: how each horse feels that day, how it breaks and what traffic it meets. This is the race on the TV.
 3. **Riding** replaces the computer rider with you. It is tuned to change the result as little as possible.
 
-The luck is set to match real betting favorites, who win about 38% of races. Over 1,600 simulated races on every kind of ground:
+In a single race the luck is set to match real betting favorites, who win about 38%. In a season the favorite wins about 46%. Over 1,600 simulated races on every kind of ground:
 
 | Predicted | 1st | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 // The whole game between races, as pure rules: apply(state, action) → { state, events }.
 // This file is the calendar's side of it: what a stable may do in each step, and what happens as one ends.
-import { after, cardsOf, ENTRY, OPENING, SEASONS, WEEKS, type Moment, type Slot } from './calendar';
+import { after, cardsOf, ENTRY, OPENING, SEASONS, taxOn, WEEKS, type Moment, type Slot } from './calendar';
 import { BUILDING_NAMES, BUILDS, drillOf, easeOf, healOf, OPEN, PAIRS_AT, priceOf, reachOf, STEPS, START, type Building } from './buildings';
 import { born, type Avatar } from './avatar';
 import { bringIn, cantBreed, fairFee, foaling, FOAL_WEEK, mate, studs } from './breeding';
@@ -581,7 +581,10 @@ function leave(st: Season) {
     st.news = st.news.slice(0, 8);
   }
   if (step === 'paper') st.awards = [];
-  if (step === 'ceremony') closeYear(st);
+  if (step === 'ceremony') {
+    closeYear(st);
+    if (st.now.year < st.years) for (const s of st.stables) pay(st, s, 'Taxes', -taxOn(s.cash));
+  }
   if (step === 'ceremony' && st.now.year >= st.years) st.over = true;
 }
 

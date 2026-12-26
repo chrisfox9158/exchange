@@ -161,12 +161,12 @@ export function abilitiesNow(l: Life): Abilities {
 export type Shape = 'Peak' | 'Fresh' | 'Fair' | 'Tired' | 'Exhausted';
 /** What an owner sees. A good vet clinic shows the number itself. */
 export const shapeOf = (condition: number): Shape => (condition >= 85 ? 'Peak' : condition >= 65 ? 'Fresh' : condition >= 45 ? 'Fair' : condition >= 25 ? 'Tired' : 'Exhausted');
-/** Points lost from every ability. Nothing above 65, then one for every ten short. */
-export const tired = (condition: number) => Math.max(0, 65 - condition) / 10;
+/** Points lost from every ability. Nothing at Peak, then one for every ten short of it. */
+export const tired = (condition: number) => Math.max(0, 85 - condition) / 10;
 
 export type Week = 'rest' | 'light' | 'hard';
-const COSTS = { main: 35, minor: 25 };
-const GAINS: Record<Week, number> = { rest: 25, light: 10, hard: -10 };
+const COSTS = { main: 48, minor: 36 };
+const GAINS: Record<Week, number> = { rest: 22, light: 5, hard: -14 };
 /** 0.75 for the toughest horse to 1.25 for the most fragile. */
 const frail = (g: Genes) => 1.25 - toughness(g) / 200;
 
@@ -227,11 +227,17 @@ export function geld(l: Life): Life {
 }
 export const canBreed = (l: Life) => l.sex !== 'gelding';
 
-/** The horse that goes to the gate. `ails` is what sore legs take from every ability, and `lift` adds what it shouldn't have. */
+/** On race day horses are closer than their numbers: this share of the distance from an average horse counts. Stables end up
+ *  with horses far better and worse than the ones in a single race, and at full strength the favorite would win 60% of the time. */
+const GAP = 0.5;
+const AVERAGE = 75;
+
+/** The horse that goes to the gate. `ails` is what sore legs take from every ability, and `lift` adds what it shouldn't have.
+ *  What tiredness and sore legs take always counts in full. */
 export function raceDay(l: Life, owner: string | null, jockey: number, ails = 0, gift?: Gift, lift?: (a: Abilities) => void): Horse {
   const a = abilitiesNow(l), less = tired(l.condition) + ails;
-  for (const k of ABILITIES) a[k] = Math.max(5, a[k] - less);
   lift?.(a);
+  for (const k of ABILITIES) a[k] = Math.max(5, AVERAGE + (a[k] - AVERAGE) * GAP - less);
   return {
     name: l.name,
     owner,

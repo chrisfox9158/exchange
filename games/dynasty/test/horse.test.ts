@@ -127,8 +127,8 @@ describe('a life', () => {
       rested = afterWeek(afterRace(rested, 'main'), 'rest');
       worked = afterWeek(afterRace(worked, 'main'), 'light', ['speed']);
     }
-    expect([rested.condition, worked.condition]).toEqual([80, 50]);
-    expect(tired(rested.condition)).toBe(0);
+    expect([rested.condition, worked.condition]).toEqual([48, 14]);
+    expect([100, 85, 65].map(tired)).toEqual([0, 0, 2]);
     expect(raceDay(worked, null, 75).speed).toBeLessThan(raceDay(rested, null, 75).speed);
     expect([95, 70, 50, 30, 5].map(shapeOf)).toEqual(['Peak', 'Fresh', 'Fair', 'Tired', 'Exhausted']);
     const tough = life({ genes: genes({ tough: [90, 90] }) }), frail = life({ genes: genes({ tough: [10, 10] }) });
