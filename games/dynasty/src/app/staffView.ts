@@ -4,7 +4,7 @@ import type { Tier } from '../engine/life';
 import { CRAFT, DAY_SKILL, feels, GIFT, NATURE, rides, SEAT, staffOf, WAY, type Craft, type Feels, type Person, type Role, type Way } from '../engine/people';
 import type { Gift, Style } from '../engine/horse';
 import { horsesOf, stableOf, type Season, type Stable } from '../engine/state';
-import { lateFee, visitWords, wants, type Says } from '../engine/staff';
+import { lateFee, stillHere, visitWords, wants, type Says } from '../engine/staff';
 
 export interface Fact {
   name: string;
@@ -80,7 +80,7 @@ export function cardFor(st: Season, s: Stable, p: Person): PersonView {
 }
 export function doorstep(st: Season, s: Stable): Door | null {
   const v = st.visits[s.id];
-  return v ? { who: v.who, ...visitWords(st, v) } : null;
+  return v && stillHere(st, s, v) ? { who: v.who, ...visitWords(st, v) } : null;
 }
 /** The same rule the gate uses: the best jockey takes the main race unless told otherwise. */
 export function ridesOut(st: Season, s: Stable): Record<Slot, RideOut | null> {

@@ -51,6 +51,10 @@ function scouting(st: Season, id: string, cash: number): SeasonAction[] {
 const RESERVE = 45_000;
 /** Money it keeps when it builds, enough to see out a bad year. */
 const NEST = 130_000;
+/** Below this a horse rests, and a stable that averages less than the second takes its bye. */
+const WEARY = 74, TIRED_STRING = 62;
+/** In a claiming race it risks a horse worth up to this many times the price. */
+const DARE = 1.6;
 
 /** The bid this stable would make on the horse in the ring, or null. */
 export function bidFor(st: Season, id: string): number | null {
@@ -110,7 +114,7 @@ function shady(st: Season, id: string, racing: GameHorse[], cash: number): Seaso
 
 /** Its favorite when that is known, and never a feed it is known to leave. Better feed waits for money. */
 function tubFor(h: GameHorse, cash: number): Feed {
-  const g = h.life.genes, bad = (f: Feed) => h.tried.includes(f) && ['dislikes', 'sick'].includes(tasteOf(g, f)), want: Feed = cash < 120_000 ? 'oats' : h.life.condition < 65 ? 'mash' : cash > 300_000 ? 'protein' : 'oats';
+  const g = h.life.genes, bad = (f: Feed) => h.tried.includes(f) && ['dislikes', 'sick'].includes(tasteOf(g, f)), want: Feed = cash < 120_000 ? 'oats' : h.life.condition < WEARY ? 'mash' : cash > 300_000 ? 'protein' : 'oats';
   if (cash > 60_000 && h.life.condition < 80 && h.tried.includes(likes(g))) return likes(g);
   return bad(want) ? 'oats' : want;
 }
@@ -185,7 +189,7 @@ export function manage(st: Season, id: string): SeasonAction[] {
       if (choice && cash - choice.fee > 10_000) { out.push({ type: 'breed', stable: id, horse: mare.id, stud: choice.id }); cash -= choice.fee; }
     }
     const mean = racing.reduce((n, h) => n + h.life.condition, 0) / Math.max(1, racing.length);
-    if (s.bye === null && week >= 2 && week < 6 && mean < 62) {
+    if (s.bye === null && week >= 2 && week < 6 && (mean < TIRED_STRING || !racing.some((h) => !barred(st, h, 'main')) || (week === 5 && racing.some((h) => h.life.age === 2 && !h.out)))) {
       out.push({ type: 'bye', stable: id, on: true });
       const odd = racing.find((h) => !h.out && badHabit(h.life)), h = odd ?? racing.find((x) => !x.out);
       if (h && trainerOf(st, id)) out.push({ type: 'plan', stable: id, project: { kind: odd ? 'cure' : 'extra', horse: h.id } });
@@ -193,16 +197,16 @@ export function manage(st: Season, id: string): SeasonAction[] {
       if (h.out) continue;
       const legs = legsOf(h, s), rich = cash > 60_000;
       // Very sore horses get what the bank allows; a little soreness gets a quiet week.
-      if (legs === 2 && rich) { out.push({ type: 'vet', stable: id, horse: h.id, care: h.life.condition < 65 ? 'inject' : 'ice' }); cash -= 8_000; }
+      if (legs === 2 && rich) { out.push({ type: 'vet', stable: id, horse: h.id, care: h.life.condition < WEARY ? 'inject' : 'ice' }); cash -= 8_000; }
       const [least, next] = [...ABILITIES].sort((a, b) => h.life.trained[a] - h.life.trained[b]) as [Ability, Ability];
-      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < 65 || legs ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 90, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
+      out.push({ type: 'job', stable: id, horse: h.id, job: h.life.condition < WEARY || legs ? { name: 'rest', hard: false } : { name: least, hard: h.life.condition > 92, ...(s.levels.track >= PAIRS_AT && { also: next }) } });
       // It pays for better feed only when there is money about.
       out.push({ type: 'feed', stable: id, horse: h.id, feed: tubFor(h, cash) });
       if (h.kit.length || cash > 80_000) { const piece = pieceFor(h); if (piece !== h.tack) out.push({ type: 'tack', stable: id, horse: h.id, piece }); }
       // A good horse is worth a blood test, and a tired one a drip, once there is money for both.
       if (cash > 200_000 && 'SAB'.includes(tierOf(overall(h.life), h.life.age))) {
         if (h.reacts.length < FAMILIES.length) out.push({ type: 'vet', stable: id, horse: h.id, care: 'blood' });
-        if (!legs && h.life.condition < 65 && h.life.condition > 35 && answerTo(h.life.genes, 'fluid') !== 'allergic' && !h.doses.drip) out.push({ type: 'vet', stable: id, horse: h.id, care: 'drip' });
+        if (!legs && h.life.condition < WEARY && h.life.condition > 35 && answerTo(h.life.genes, 'fluid') !== 'allergic' && !h.doses.drip) out.push({ type: 'vet', stable: id, horse: h.id, care: 'drip' });
       }
     }
   }
@@ -210,10 +214,10 @@ export function manage(st: Season, id: string): SeasonAction[] {
     let left = racing.filter((h) => h.life.condition >= 45 && legsOf(h, s) !== 2);
     for (const slot of (['main', 'minor'] as Slot[])) {
       if (slot === 'minor' && s.bye === week) break;
-      const best = left.filter((h) => !barred(st, h, slot)).sort((a, b) => worth(b) - worth(a))[0];
+      const best = left.filter((h) => !barred(st, h, slot) && !(slot === 'minor' && (cardsOf(week).minor.claiming ?? Infinity) * DARE < appraise(st, h))).sort((a, b) => worth(b) - worth(a))[0];
       // Short of money, it enters only where it has a chance.
       if (best && cash < 30_000 && slot === 'main' && cardsOf(week).main.prize === 'grand' && !['S', 'A', 'B'].includes(tierOf(overall(best.life), best.life.age))) continue;
-      if (!best || (slot === 'minor' && (cardsOf(week).minor.claiming ?? Infinity) < appraise(st, best))) continue; // don't risk a good one in a claimer
+      if (!best) continue;
       out.push({ type: 'enter', stable: id, slot, horse: best.id });
       left = left.filter((h) => h !== best);
     }

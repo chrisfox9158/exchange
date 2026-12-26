@@ -18,7 +18,7 @@ export const TOP = 10;
 /** Levels a stable may add in one year. */
 export const BUILDS = 2;
 /** What it costs to reach each level, from 1 to 10. */
-const PRICES = [40_000, 30_000, 50_000, 75_000, 110_000, 150_000, 200_000, 260_000, 330_000, 420_000];
+const PRICES = [28_000, 21_000, 35_000, 55_000, 75_000, 105_000, 140_000, 180_000, 230_000, 295_000];
 /** The price of the next level, or null at the top. */
 export const priceOf = (level: number): number | null => PRICES[level] ?? null;
 
@@ -28,15 +28,15 @@ export const stallsIn = (l: Levels) => ({ racing: 4 + past(l.racing, 2, 4, 7, 10
 /** Mares from other stables that each of its stallions can take in a year. */
 export const visitsOf = (l: Levels) => (l.breeding >= 8 ? 5 : 3);
 /** Multiplies how much a race tires a horse. */
-export const easeOf = (l: Levels) => 1 - 0.04 * (l.racing - 1);
+export const easeOf = (l: Levels) => 1 - 0.06 * (l.racing - 1);
 /** How much of its training a foal is born with. */
-export const headStart = (l: Levels) => 0.08 * (l.breeding - 1);
+export const headStart = (l: Levels) => 0.09 * (l.breeding - 1);
 /** Multiplies training gains. */
-export const drillOf = (l: Levels) => 1 + 0.06 * (l.track - 1);
+export const drillOf = (l: Levels) => 1 + 0.03 * (l.track - 1);
 /** Multiplies the condition a horse gains in a week, and how often work lets sore legs mend. */
-export const healOf = (l?: Levels) => 1 + 0.05 * (l?.vet ?? 0);
+export const healOf = (l?: Levels) => 1 + 0.07 * (l?.vet ?? 0);
 /** Multiplies what people ask to work here. */
-export const frugal = (l: Levels) => 1 - 0.03 * l.bunkhouse;
+export const frugal = (l: Levels) => 1 - 0.05 * l.bunkhouse;
 /** Jockeys a stable can keep under contract. */
 export const seatsIn = (l: Levels) => (l.bunkhouse >= 4 ? 2 : 1);
 /** Scouting trips a year that cost nothing. */
@@ -46,13 +46,13 @@ export const sharpOf = (l: Levels) => 1 - 0.07 * l.scouting;
 export const CATALOGUE_AT = 5, SPREAD_AT = 8;
 export const SEASON_HEALS_AT = 7;
 export const PAIRS_AT = 5;
-/** How far training can take an ability, where 1 is the horse's natural best. A great track takes young horses up to two points past it. */
-export const reachOf = (l: Levels, age: number) => (l.track >= 9 && age <= 3 ? 1.25 : 1);
+/** How far training can take an ability, where 1 is the horse's natural best. A great track takes young horses up to a point past it. */
+export const reachOf = (l: Levels, age: number) => (l.track >= 9 && age <= 3 ? 1.1 : 1);
 
 /** What every level adds, as it stands at this level. */
 export function gives(b: Building, level: number): string {
   const n = level - 1;
-  return b === 'racing' ? `Races tire your horses ${n * 4}% less` : b === 'breeding' ? `Foals are born ${n * 8}% trained` : b === 'track' ? `Training counts for ${n * 6}% more` : b === 'vet' ? `Horses recover ${level * 5}% faster` : b === 'bunkhouse' ? `People ask ${level * 3}% less, and warm to you ${level * 10}% faster` : b === 'office' ? `Sponsors pay ${level * 15}% more` : `${scoutsIn({ ...START, scouting: level })} free reports a year, and guesses ${level * 7}% closer`;
+  return b === 'racing' ? `Races tire your horses ${n * 6}% less` : b === 'breeding' ? `Foals are born ${n * 9}% trained` : b === 'track' ? `Training counts for ${n * 3}% more` : b === 'vet' ? `Horses recover ${level * 7}% faster` : b === 'bunkhouse' ? `People ask ${level * 5}% less, and warm to you ${level * 10}% faster` : b === 'office' ? `Sponsors pay ${level * 15}% more` : `${scoutsIn({ ...START, scouting: level })} free reports a year, and guesses ${level * 7}% closer`;
 }
 /** The big steps, by level. */
 export const STEPS: Record<Building, Record<number, string>> = {

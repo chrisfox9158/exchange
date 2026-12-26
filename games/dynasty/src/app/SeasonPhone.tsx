@@ -83,7 +83,7 @@ function Now({ view, tell, open, live }: { view: SeasonView; tell: Tell; open: O
     case 'gate': return <Gate view={view} tell={tell} open={open} />;
     case 'race': return <><h2>{cards.main.name}</h2><p className="say">{me.wants.main ? 'The table voted to watch. Your horse is on the TV.' : 'You have no horse in this one. Watch the TV.'}</p></>;
     case 'results': return <Results view={view} />;
-    case 'ceremony': return <><Medal view={view} title={`${yearName(now.year)} is over`} /><div className="card">{view.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a} className="kv"><span>{t}</span><b>{w.join(': ')}</b></p>; })}</div>{view.report.slice(0, 2).map((r) => <p key={r.says} className={r.bad ? 'say Tired' : 'fine'}>{r.says}</p>)}<p className="fine">Every horse turns a year older next, and rests until spring.</p></>;
+    case 'ceremony': return <><Medal view={view} title={`${yearName(now.year)} is over`} /><div className="card">{view.awards.map((a) => { const [t, ...w] = a.split(': '); return <p key={a} className="kv"><span>{t}</span><b>{w.join(': ')}</b></p>; })}</div>{view.report.slice(0, 2).map((r) => <p key={r.says} className={r.bad ? 'say Tired' : 'fine'}>{r.says}</p>)}{view.tax > 0 && <p className="say">You made {money(view.made)} this year. Tax on it is {money(view.tax)}.</p>}<p className="fine">Every horse turns a year older next, and rests until spring.</p></>;
   }
 }
 

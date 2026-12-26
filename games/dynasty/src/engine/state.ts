@@ -126,6 +126,8 @@ export interface Stable {
   legend: number;
   /** Legend as this year began. */
   before: number;
+  /** Cash as this year began. Tax is on what it made since. */
+  opened: number;
   levels: Levels;
   /** Levels added this year. */
   built: number;

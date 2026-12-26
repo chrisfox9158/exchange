@@ -1,4 +1,5 @@
 // The lists every part of a stable shares: its horses, the market, the other stables, its money and its name.
+import { BRACKETS } from '../engine/calendar';
 import { useEffect, useState } from 'react';
 import { JOB_NAMES, PLAIN_PRICE } from '../engine/season';
 import type { Ask } from './host';
@@ -104,6 +105,7 @@ export function Money({ view }: { view: SeasonView }) {
       {view.rule && <p className="fine"><b>This year:</b> {view.rule}</p>}
       {view.perk && <p className="fine"><b>{view.perk.name}:</b> {view.perk.does}.</p>}
       <p className="fine">Keeping {home} {home === 1 ? 'horse' : 'horses'} costs {money(home * view.costs.upkeep)} a week, plus feed.</p>
+      <p className="fine"><b>Tax</b> is due at the end of the year on what you made: {BRACKETS.map((b) => `${Math.round(b.rate * 100)}% ${b.from ? `over ${short(b.from)}` : 'to start'}`).join(', ')}. {view.tax > 0 ? `So far you owe ${money(view.tax)}.` : 'So far you owe nothing.'}</p>
     </>
   );
 }

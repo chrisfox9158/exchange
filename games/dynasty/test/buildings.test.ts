@@ -69,7 +69,7 @@ describe('what buildings do', () => {
       return horsesOf(st, 's0').find((h) => h.dam === mare)!.life.trained.speed;
     };
     expect(foal(1)).toBe(0);
-    expect(foal(5)).toBeCloseTo(0.32);
+    expect(foal(5)).toBeCloseTo(0.36);
   });
   it('training track: more from the same work, and two abilities at level 5', () => {
     const at = (track: number, also?: 'grit') => { const st = rich(ranch(fresh()), { track }); return { st, job: { type: 'job', stable: 's0', horse: 'h1', job: { name: 'speed', hard: true, ...(also && { also }) } } as SeasonAction }; };
