@@ -207,7 +207,7 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
         <div className="knocks">
         {notes.filter((n) => n.bad).map((n) => <button key={n.says} className={n.bad ? 'knock slim bad' : 'knock slim'} onClick={() => onRead(n.says)}><b>{n.says}<small>Tap to put away</small></b></button>)}
         {office.here && <button className="knock" onClick={ray}><Face p={RAY} /><b>{SELLER}<small>Has something for you</small></b></button>}
-        {caller && <button className="knock" onClick={() => visit('people')}><Face p={caller} color={color} /><b>{caller.name}<small>Wants a word with you</small></b></button>}
+        {caller && <button className="knock" onClick={() => visit('people')}><Face p={caller} color={color} /><b>{caller.name}<small>Wants a word</small></b></button>}
         {office.pitches.length > 0 && <button className="knock slim" onClick={() => visit('office')}><b>Three sponsors want you<small>Pick one for the year</small></b></button>}
         {fresh.length > 0 && <button className="knock slim" onClick={() => { onRead(`report ${fresh[0]!.id}`); open(fresh[0]!.id); }}><b>Your scout is back<small>{fresh[0]!.name}</small></b></button>}
         {notes.filter((n) => !n.bad).map((n) => <button key={n.says} className={n.bad ? 'knock slim bad' : 'knock slim'} onClick={() => onRead(n.says)}><b>{n.says}<small>Tap to put away</small></b></button>)}
@@ -225,9 +225,9 @@ function Map({ view, color, visited, visit, open, tell, ray, read, onRead }: { r
       <div className="dash">
         <div className="races">{(['main', 'minor'] as Slot[]).map((slot) => <p key={slot}><b>{cards[slot].name}</b><span>{terms(view, slot)}</span></p>)}</div>
         <div className={me.stalls.racing > 4 ? 'mine2 many' : 'mine2'}>
-          {racing.map((h) => <button key={h.id} className={stateOf(h)[1]} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={stateOf(h)[1]}>{stateOf(h)[0].split(',')[0]}</span>{h.out ? '' : `. ${me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}`}</small></b></button>)}
+          {racing.map((h) => <button key={h.id} className={stateOf(h)[1]} aria-label={`${h.name}, ${stateOf(h)[0]}`} onClick={() => open(h.id)}><Portrait hide={h.hide} /><b>{h.name}<small><span className={stateOf(h)[1]}>{stateOf(h)[0].split(',')[0]}</span>{h.out ? '' : `. ${me.onBye || h.job.name === 'rest' ? 'Resting' : JOB_NAMES[h.job.name]}`}</small></b></button>)}
           {/* A big barn shares one place for its empty stalls, to leave room for the map. */}
-          {Array.from({ length: Math.min(me.stalls.racing > 4 ? 1 : 4, me.stalls.racing - racing.length) }, (_, i) => <button key={i} className="none" onClick={() => visit('gate')}><i className="portrait head" /><b>{me.stalls.racing > 4 && me.stalls.racing - racing.length > 1 ? `${me.stalls.racing - racing.length} empty stalls` : 'Empty stall'}<small>Find a horse</small></b></button>)}
+          {Array.from({ length: Math.min(me.stalls.racing > 4 ? 1 : 4, me.stalls.racing - racing.length) }, (_, i) => <button key={i} className="none" aria-label="Empty stall. Find a horse" onClick={() => visit('gate')}><i className="portrait head" /><b>{me.stalls.racing > 4 && me.stalls.racing - racing.length > 1 ? `${me.stalls.racing - racing.length} empty stalls` : 'Empty stall'}<small>Find a horse</small></b></button>)}
         </div>
         <button className={me.ready ? 'main set' : 'main'} aria-pressed={me.ready} onClick={() => tell({ type: 'ready', on: !me.ready })}>{me.ready ? 'Ready. Tap to undo' : 'Done for the week'}</button>
       </div>

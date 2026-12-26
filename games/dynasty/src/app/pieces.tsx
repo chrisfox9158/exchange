@@ -4,7 +4,7 @@ import { weatherName } from '../engine/weather';
 import { distanceName } from '../engine/track';
 import { CLOTHS, colors, type Colors } from '../tv/looks';
 import type { SilkPattern } from '../tv/horse';
-import type { Card } from './host';
+import type { Card, RaceHost } from './host';
 
 export function Cloth({ gate }: { gate: number }) {
   const [bg, fg] = CLOTHS[gate]!;
@@ -68,3 +68,11 @@ export function short(n: number): string {
   if (a >= 1_000) return `${sign}$${(a / 1000).toFixed(1).replace('.0', '')}k`;
   return `${sign}$${a}`;
 }
+
+/** The TV's two side doors during a season: show the room code again, or leave. */
+export const Ways = ({ host, plain }: { host: RaceHost; plain?: boolean }) => (
+  <>
+    <button className={plain ? 'plain' : ''} onClick={() => host.invite(true)}>Add a phone</button>
+    <button className={plain ? 'plain' : ''} onClick={() => host.leaveSeason()}>Save and leave</button>
+  </>
+);

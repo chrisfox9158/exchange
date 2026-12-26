@@ -377,7 +377,7 @@ export function seasonView(st: Season, id: string, { left, racing, lot = 0, live
       high: st.sale.high && { name: stableOf(st, st.sale.high.stable)!.name, amount: st.sale.high.amount, mine: st.sale.high.stable === id }, next, steps: [next, next + raise(next), next + raise(next) * 3],
       cant: !lotNow ? null : lotNow.seller === id ? 'You are selling this one' : cantBuy(st, s, st.horses[lotNow.horse]!, next), live, left: lot,
     },
-    field: step !== 'gate' ? null : (Object.fromEntries((['main', 'minor'] as Slot[]).map((slot) => [slot, st.field[slot].map((x, i) => {
+    field: step !== 'gate' && step !== 'race' ? null : (Object.fromEntries((['main', 'minor'] as Slot[]).map((slot) => [slot, st.field[slot].map((x, i) => {
       const h = st.horses[x]!, price = cardsOf(st.now.week)[slot].claiming;
       return { ...seen(st, h, s), color: stableOf(st, h.owner)?.color ?? null, mine: h.owner === id, rider: riderOf(st, st.riders[slot][i]).name, odds: st.odds[slot][i] ?? '', cant: price ? cantBuy(st, s, h, price) : 'Not a claiming race' };
     })])) as Record<Slot, Runner[]>),

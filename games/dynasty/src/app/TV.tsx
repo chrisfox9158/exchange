@@ -254,6 +254,7 @@ export function TV({ onExit }: { onExit: () => void }) {
         {host.phase === 'lobby' && host.mode === 'season' && <><div className="tags" ref={tags}>{host.seats.filter((s) => s.here).map((s) => <div key={s.id}><Silks color={s.color} /><b>{s.farm}<small>{s.name}</small></b></div>)}</div><Opening host={host} onExit={onExit} /></>}
         {host.phase === 'lobby' && host.mode === 'race' && <Lobby host={host} onStart={go} />}
         {host.phase === 'season' && host.season && <SeasonBoard host={host} />}
+        {host.phase === 'season' && host.inviting && <Invite host={host} />}
         {host.phase === 'race' && host.now && <RaceHud host={host} />}
         {host.phase === 'result' && <Result host={host} onStart={go} />}
       </div>
@@ -271,6 +272,21 @@ function useQr(code: string) {
 function useLoud(): [boolean, () => void] {
   const [loud, setLoud] = useState(() => soundSettings().on);
   return [loud, () => { setSoundSettings({ ...soundSettings(), on: !loud }); setLoud(!loud); }];
+}
+
+/** The room code during a season, for a friend who came late or a phone that lost its place. */
+function Invite({ host }: { host: RaceHost }) {
+  const qr = useQr(host.code), open = host.season!.stables.filter((s) => s.cpu);
+  return (
+    <section className="panel invite" role="dialog" aria-label="Add a phone">
+      <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
+      <div>
+        <small>Room</small><strong>{host.code}</strong>
+        <p>{open.length ? `Scan to take over ${open.length === 1 ? open[0]!.name : 'a computer stable'}.` : 'Every stable has an owner.'} To get your own stable back, join with the same name.</p>
+        <button className="go" onClick={() => host.invite(false)}>Close</button>
+      </div>
+    </section>
+  );
 }
 
 /** Before a season: the owners stand together while everyone joins and picks their colors. */

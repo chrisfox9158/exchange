@@ -14,7 +14,7 @@ import { apply, behind, clock, GATES, margin, order, rideView, startRace, TICK, 
 import { CARES } from '../engine/health';
 import { CHEATS } from '../engine/shady';
 import { firstPeople, seatRiders } from '../engine/people';
-import { apply as applySeason, blank, JOBS, newSeason, clean, nobody, ownerLook, paySheet, racesOf, stableOf, type Season, type SeasonAction } from '../engine/season';
+import { apply as applySeason, blank, horsesOf, JOBS, newSeason, clean, nobody, ownerLook, paySheet, racesOf, stableOf, standings, type Season, type SeasonAction } from '../engine/season';
 import { storyOf } from '../engine/headlines';
 import { isPerk, PERKS, type Perk } from '../engine/perks';
 import { ABILITIES, type Horse } from '../engine/horse';
@@ -76,8 +76,14 @@ const NAME_SECONDS = 4;
 const PAGE_SECONDS = 14;
 
 /** What a phone may ask for in the season. The host fills in whose stable it is. */
-export type Ask = SeasonAction extends infer A ? (A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
-export type Say = { k: 'season'; ask: Ask } | { k: 'setup'; style?: Style; color?: string; farm?: string; look?: Avatar; perk?: Perk } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
+export type Ask = SeasonAction extends infer A ? (A extends { type: 'takeOver' } ? never : A extends { stable: string } ? Omit<A, 'stable'> : never) : never;
+export type Say = { k: 'season'; ask: Ask } | { k: 'take'; stable: string; look?: Avatar } | { k: 'setup'; style?: Style; color?: string; farm?: string; look?: Avatar; perk?: Perk } | { k: 'ride'; steer: -1 | 0 | 1; reins: boolean } | { k: 'whip'; seen?: number };
+
+/** Both races as they run, for a phone that isn't riding: gates in running order, with how far back each is. */
+export interface Watch {
+  togo: number;
+  order: Record<Slot, [gate: number, gap: string][]>;
+}
 
 export interface Card {
   race: string;
@@ -100,7 +106,9 @@ export type See =
   /** `taken` is the main colors other stables wear. */
   | { phase: 'lobby'; mode: 'season' | 'race'; card: Card; style: Style; color: string; farm: string; look: Avatar; perk: Perk; taken: string[] }
   | { phase: 'race'; card: Card; color: string; ride: RideView }
-  | { phase: 'season'; color: string; view: SeasonView; why: string | null }
+  | { phase: 'season'; color: string; view: SeasonView; why: string | null; watch: Watch | null }
+  /** Someone who came after the season began: the computer stables they could take over. */
+  | { phase: 'late'; name: string; stables: { id: string; name: string; owner: string; color: string; legend: number; place: number; cash: number; horses: number }[] }
   | { phase: 'result'; card: Card; color: string; gate: number; rows: ResultRow[] };
 
 export interface Seat {
@@ -161,6 +169,10 @@ export class RaceHost {
   timing = true;
   weather: Weather = 'clear';
   seats: Seat[] = [];
+  /** Phones that came after the season began and haven't picked a stable yet. */
+  private guests: { id: string; token: string; name: string }[] = [];
+  /** The TV is showing the room code during a season. */
+  inviting = false;
   status = 'Opening the room…';
   prev: RaceState | null = null;
   now: RaceState | null = null;
@@ -182,6 +194,7 @@ export class RaceHost {
       onSeated: () => this.changed(),
       onSay: (id, say) => this.hear(id, say),
       onGone: (id) => {
+        this.guests = this.guests.filter((g) => g.id !== id);
         const s = this.seats.find((x) => x.id === id);
         if (!s) return;
         s.here = false;
@@ -217,7 +230,13 @@ export class RaceHost {
     if (this.season) {
       // A saved season opens under a new room code, so an empty seat is known by its name.
       const mine = this.seats.find((s) => !s.here && s.name.toLowerCase() === name.toLowerCase());
-      if (!mine) return { refuse: 'This season has already started. To take back a stable, join with the same name as before.' };
+      if (!mine) {
+        if (!this.season.stables.some((s) => s.cpu)) return { refuse: 'This season has started, and every stable has an owner. To take back your own, join with the same name as before.' };
+        const guest = this.guests.find((g) => g.token === token) ?? { id: `g${token}`, token, name };
+        guest.name = name || 'Rider';
+        this.guests = [...this.guests.filter((g) => g !== guest), guest];
+        return { playerId: guest.id };
+      }
       mine.token = token;
       mine.here = true;
       return { playerId: mine.id };
@@ -228,6 +247,25 @@ export class RaceHost {
     this.seats.push(seat);
     this.greets = seat.id;
     return { playerId: seat.id };
+  }
+
+  /** A guest takes over a computer stable, with everything it owns and owes. */
+  private take(id: string, say: Extract<Say, { k: 'take' }>) {
+    const guest = this.guests.find((g) => g.id === id), own = this.season && stableOf(this.season, say.stable);
+    if (!guest || !own?.cpu) return;
+    const look = lookFrom(say.look);
+    this.season = applySeason(this.season!, { type: 'takeOver', stable: own.id, owner: guest.name, ...(look && { look }) }).state;
+    if (stableOf(this.season, own.id)!.cpu) return;
+    this.guests = this.guests.filter((g) => g !== guest);
+    this.seats.push({ id: own.id, token: guest.token, name: guest.name, style: PICKS[0]!.style, color: own.color, farm: own.name, look: look ?? own.look, perk: own.perk ?? PERKS[0]!, here: true, gate: null, heard: 0 });
+    this.link.move(guest.id, own.id);
+    this.inviting = false;
+    this.save();
+    this.changed();
+  }
+  invite(on: boolean) {
+    this.inviting = on;
+    this.changed();
   }
 
   private freeColors = () => COLORS.filter((c) => !this.seats.some((s) => mainOf(s.color) === mainOf(c)));
@@ -249,6 +287,7 @@ export class RaceHost {
   }
 
   private hear(id: string, say: Say) {
+    if (say.k === 'take') return this.take(id, say);
     const s = this.seats.find((x) => x.id === id);
     if (!s) return;
     if (say.k === 'season') {
@@ -392,7 +431,12 @@ export class RaceHost {
   }
   leaveSeason() {
     this.season = null;
+    this.inviting = false;
     this.lobby();
+    // Anyone still choosing a stable says hello again, and joins the lobby.
+    const waiting = this.guests.map((g) => g.id);
+    this.guests = [];
+    this.link.drop((id) => waiting.includes(id));
   }
   private save() {
     if (this.season) localStorage.setItem(SAVE, JSON.stringify({ season: this.season, seats: this.seats }));
@@ -627,7 +671,9 @@ export class RaceHost {
           const r = s.gate === null || s.token === 'keyboard' ? null : this.now.runners[s.gate];
           if (r && (r.steer || r.reins) && this.now.t - s.heard > 2.5) this.act(s, { type: 'ride', gate: s.gate!, steer: 0, reins: false });
         }
-        this.link.broadcast((id) => (this.phase === 'race' ? this.see(id) : null));
+        // Riders hear ten times a second. Anyone watching hears twice.
+        const slow = this.ticks % 15 === 0;
+        this.link.broadcast((id) => (this.phase === 'race' && (slow || (!this.auto && this.seats.some((s) => s.id === id && s.gate !== null))) ? this.see(id) : null));
       }
       if (this.phase === 'race' && this.now.finished === GATES) {
         this.rest += TICK;
@@ -668,10 +714,11 @@ export class RaceHost {
     });
   }
   private see(id: string): See | null {
-    const s = this.seats.find((x) => x.id === id);
+    const s = this.seats.find((x) => x.id === id), guest = !s && this.guests.find((g) => g.id === id);
+    if (guest && this.season) return { phase: 'late', name: guest.name, stables: standings(this.season).flatMap((o, i) => (o.cpu ? [{ id: o.id, name: o.name, owner: o.owner, color: o.color, legend: o.legend, place: i + 1, cash: o.cash, horses: horsesOf(this.season!, o.id).length }] : [])) };
     if (!s) return null;
     if (this.season && (this.phase === 'season' || s.gate === null || (this.auto && this.phase === 'race')))
-      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold, shown: this.shown }), why: this.whys.get(s.id) ?? null };
+      return { phase: 'season', color: s.color, view: seasonView(this.season, s.id, { left: this.left, racing: this.phase !== 'season', lot: this.lot, live: selling(this.season) && !this.sold, shown: this.shown }), why: this.whys.get(s.id) ?? null, watch: this.watch() };
     const card = this.card();
     if (this.phase === 'lobby' || s.gate === null)
       return { phase: 'lobby', mode: this.mode, card, style: s.style, color: s.color, farm: s.farm, look: s.look, perk: s.perk, taken: this.seats.filter((o) => o !== s && o.here).map((o) => mainOf(o.color)) };
@@ -680,6 +727,12 @@ export class RaceHost {
     const names = new Map(this.seats.map((x) => [x.id, x.name]));
     ride.order = ride.order.map((o) => ({ ...o, owner: o.owner ? (names.get(o.owner) ?? null) : null }));
     return { phase: 'race', card, color: s.color, ride };
+  }
+
+  private watch(): Watch | null {
+    if (this.phase === 'season' || !this.now || !this.minor) return null;
+    const line = (st: RaceState) => order(st).map((g, i): [number, string] => [g, i ? margin(behind(st, g)) : st.runners[g]!.place ? 'Won' : 'Leads']);
+    return { togo: Math.max(0, Math.min(...this.now.runners.map((r) => togo(this.now!, r)))), order: { main: line(this.now), minor: line(this.minor) } };
   }
 
   close() {

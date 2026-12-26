@@ -35,6 +35,10 @@ Each year opens with a newspaper, then has an auction, six weeks and a year-end 
 
 A step ends when everyone is ready or the TV moves on. The TV saves by itself: **Resume the saved one** in the lobby brings a season back, and players get their stables back by joining with the same names.
 
+**Coming late.** Press **Add a phone** on the TV between races to show the room code again. A friend who joins with a new name picks one of the computer stables and runs it from then on, with its horses, buildings, people, cash, debts and Legend as they stand. The computer never takes it back, and once every stable has an owner nobody else can join.
+
+**Without a ride.** While a race is on, a phone that isn't riding follows both of the week's races: the running order, how far back each horse is, its odds and whose it is. It opens on the race your horse is in.
+
 | Week | Main race | Runs | Purse | Minor race | Runs | Purse |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Seed Money Stakes | 3 and up | $100,000 | Furrow Stakes | 3-year-olds | $50,000 |

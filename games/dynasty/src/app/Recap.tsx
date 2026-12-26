@@ -5,7 +5,7 @@ import { recap, type Feat, type Recap, type Star } from '../engine/saga';
 import { standings, type Season } from '../engine/season';
 import { colors } from '../tv/looks';
 import type { RaceHost } from './host';
-import { money, ordinal, short, Silks } from './pieces';
+import { money, ordinal, short, Silks, Ways } from './pieces';
 import { Portrait } from './Portrait';
 import type { SeasonView } from './seasonView';
 
@@ -29,7 +29,7 @@ export function Finale({ host }: { host: RaceHost }) {
         <b>{yearName(st.now.year - 9 > 0 ? st.now.year - 9 : 1)} to {yearName(st.now.year)}</b>
         <span>
           {s && <button onClick={() => host.turn(-1)}>Final standings</button>}
-          <button onClick={() => host.leaveSeason()}>Save and leave</button>
+          <Ways host={host} />
           <button className="go" onClick={() => host.manage({ type: 'playOn' })}>Play ten more years</button>
         </span>
       </header>
